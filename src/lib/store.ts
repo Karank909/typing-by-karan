@@ -39,6 +39,7 @@ export interface AppState {
   customPassages: Passage[]
   passageEdits?: Record<string, string>
   uiV2?: boolean
+  bookV2?: boolean
   cls?: ClassCfg
 }
 
@@ -73,6 +74,9 @@ function load(): AppState {
         if (!s.uiV2) s.data[p.id].settings.fontSize = Math.max(30, s.data[p.id].settings.fontSize)
       }
       s.uiV2 = true
+      // book pages were re-typed from the scan: drop old fixes made to the OCR text
+      if (!s.bookV2 && s.passageEdits) for (const k of Object.keys(s.passageEdits)) if (/^bk-(hi|rg)-p/.test(k)) delete s.passageEdits[k]
+      s.bookV2 = true
       return s
     }
   } catch { /* storage unavailable or corrupt */ }
