@@ -13,7 +13,7 @@ import './looks.css'
 
 applyTheme(initialTheme())
 applyLook()
-import { useProfile, useStore, setState, loadSavedFont, saveFontFile, krutidevInstalled } from './lib/store'
+import { useProfile, useStore, setState, loadSavedFont, loadExtraFonts, saveFontFile, krutidevInstalled } from './lib/store'
 
 const GROUP_START: Record<string, string> = { home: 'Practice', progress: 'Track', settings: 'Account' }
 const SHORT: Record<string, string> = { mistakes: 'Mistakes', altcodes: 'Alt', library: 'Passages' }
@@ -76,7 +76,7 @@ export default function App() {
   useEffect(() => { document.title = `${PAGE_NAMES[tab] ?? 'Home'} · Typing by Karan` }, [tab])
 
   const checkFont = () => setFontOk(krutidevInstalled())
-  useEffect(() => { loadSavedFont().then(() => document.fonts.ready).then(checkFont) }, [])
+  useEffect(() => { loadExtraFonts(); loadSavedFont().then(() => document.fonts.ready).then(checkFont) }, [])
 
   const start: Starter = c => {
     const st = p.settings

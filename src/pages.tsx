@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { BUILTIN, buildBank } from './data'
 import {
-  useProfile, useLang, useStore, updateProfile, editPassage, resetPassage, setState, getState, replaceState, addProfile, deleteProfile, uid, saveFontFile,
+  useProfile, useLang, useStore, updateProfile, editPassage, resetPassage, setState, getState, replaceState, addProfile, deleteProfile, uid, saveFontFile, saveExtraFont,
   type Lang, type Mode, type Passage, type Result, type Settings, type ClassCfg,
 } from './lib/store'
 import { isAdmin, saveClass, useCloud, changeMyPassword } from './lib/cloud'
@@ -760,23 +760,57 @@ export const ACCENTS: [string, string, string, string][] = [
 export const STYLES: [string, string, string][] = [
   ['modern', 'Modern', 'Clean white cards with soft shadows'],
   ['neu', 'Neumorphism', 'Soft raised and pressed surfaces, one calm colour'],
+  ['glass', 'Glass', 'Frosted see-through cards on a colourful background'],
+  ['exam', 'Classic exam', 'Navy and white, square corners — like CPCT / court software'],
+  ['contrast', 'High contrast', 'Black and white, bold text — for weak eyesight or bright rooms'],
   ['flat', 'Flat', 'No shadows, simple borders — fastest on old PCs'],
 ]
+/** [key, label, CSS font stack] */
+export const APP_FONTS: [string, string, string][] = [
+  ['inter', 'Inter', "'Inter', system-ui, sans-serif"], ['poppins', 'Poppins', "'Poppins', system-ui, sans-serif"],
+  ['nunito', 'Nunito', "'Nunito', system-ui, sans-serif"], ['mukta', 'Mukta', "'Mukta', 'Noto Sans Devanagari', sans-serif"],
+  ['noto', 'Noto Sans', "'Noto Sans', 'Noto Sans Devanagari', sans-serif"],
+]
+export const EN_FONTS: [string, string, string][] = [
+  ['inter', 'Inter (clean)', "'Inter', system-ui, sans-serif"], ['arial', 'Arial (exam software)', "Arial, 'Helvetica Neue', sans-serif"],
+  ['courier', 'Courier (typewriter)', "'Courier Prime', 'Courier New', monospace"], ['mono', 'Roboto Mono', "'Roboto Mono', Consolas, monospace"],
+  ['times', 'Times New Roman', "'Times New Roman', Times, serif"],
+]
+export const HI_FONTS: [string, string, string][] = [
+  ['mangal', 'Mangal (exam standard)', "'Mangal', 'MangalWeb', 'Nirmala UI', 'Noto Sans Devanagari', sans-serif"],
+  ['vedmata', 'Vedmata', "'VedmataUser', 'Vedmata', 'VedmataWeb', 'Mangal', 'Noto Sans Devanagari', sans-serif"],
+  ['noto', 'Noto Sans Devanagari', "'Noto Sans Devanagari', sans-serif"], ['mukta', 'Mukta', "'Mukta', 'Noto Sans Devanagari', sans-serif"],
+  ['hind', 'Hind', "'Hind', 'Noto Sans Devanagari', sans-serif"], ['tiro', 'Tiro (book style)', "'Tiro Devanagari Hindi', serif"],
+]
+const stackOf = (list: [string, string, string][], k?: string) => (list.find(x => x[0] === k) ?? list[0])[2]
+type Look = { accent: string; style: string; font: string; en: string; hi: string }
 const LOOK_KEY = 'tbk-look'
-export function applyLook(look?: { accent?: string; style?: string }) {
-  let cur = { accent: 'indigo', style: 'modern' }
+export function applyLook(look?: Partial<Look>): Look {
+  let cur: Look = { accent: 'indigo', style: 'modern', font: 'inter', en: 'inter', hi: 'mangal' }
   try { cur = { ...cur, ...JSON.parse(localStorage.getItem(LOOK_KEY) ?? '{}') } } catch { /* ignore */ }
   const next = { ...cur, ...(look ?? {}) }
   document.documentElement.dataset.accent = next.accent
   document.documentElement.dataset.style = next.style
+  const st = document.documentElement.style
+  st.setProperty('--app-font', stackOf(APP_FONTS, next.font))
+  st.setProperty('--en-type', stackOf(EN_FONTS, next.en))
+  st.setProperty('--hi-type', stackOf(HI_FONTS, next.hi))
   try { localStorage.setItem(LOOK_KEY, JSON.stringify(next)) } catch { /* ignore */ }
   window.dispatchEvent(new Event('tbk-theme'))
   return next
 }
+function hasFont(name: string) {
+  try {
+    const c = document.createElement('canvas').getContext('2d')!; const t = 'भारत एक विशाल देश abc'
+    c.font = '40px monospace'; const a = c.measureText(t).width; c.font = `40px '${name}', monospace`; return Math.abs(c.measureText(t).width - a) > 0.5
+  } catch { return false }
+}
 function Appearance() {
   const [t, set] = useTheme()
   const [look, setLook] = useState(() => applyLook())
-  const pick = (l: { accent?: string; style?: string }) => setLook(applyLook(l))
+  const [vedOk, setVedOk] = useState(true)
+  useEffect(() => { document.fonts.ready.then(() => setVedOk(hasFont('VedmataUser') || hasFont('Vedmata') || hasFont('VedmataWeb'))) }, [look.hi])
+  const pick = (l: Partial<Look>) => setLook(applyLook(l))
   return <div className="panel"><h2 className="h-sub"><Icon name="magic" size={16} />Appearance</h2>
     <div className="field"><span className="field-label"><Icon name="sun" size={14} />Mode</span>
       <div className="choices">
@@ -789,7 +823,19 @@ function Appearance() {
     <div className="field"><span className="field-label"><Icon name="highlight" size={14} />Colour</span>
       <div className="swatches">{ACCENTS.map(([k, n, a, b]) => <button key={k} className={`swatch ${look.accent === k ? 'on' : ''}`} onClick={() => pick({ accent: k })} title={n}>
         <span style={{ background: `linear-gradient(135deg, ${a}, ${b})` }}>{look.accent === k && <Icon name="check" size={14} />}</span>{n}</button>)}</div></div>
-    <p className="muted small">Saved on this computer. Each student can choose their own look.</p>
+    <div className="field"><span className="field-label"><Icon name="font" size={14} />App font</span>
+      <div className="pill-row">{APP_FONTS.map(([k, n, f]) => <button key={k} className={`pill ${look.font === k ? 'on' : ''}`} style={{ fontFamily: f }} onClick={() => pick({ font: k })}>{n}</button>)}</div></div>
+    <div className="font-grid">
+      <div className="field"><span className="field-label"><Icon name="font" size={14} />English typing font</span>
+        <select className="inp" value={look.en} onChange={e => pick({ en: e.target.value })}>{EN_FONTS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+        <div className="font-sample" style={{ fontFamily: stackOf(EN_FONTS, look.en) }}>The quick brown fox jumps over the lazy dog. 1234</div></div>
+      <div className="field"><span className="field-label"><Icon name="lang" size={14} />Hindi Unicode font (Remington Gail)</span>
+        <select className="inp" value={look.hi} onChange={e => pick({ hi: e.target.value })}>{HI_FONTS.map(([k, n]) => <option key={k} value={k}>{n}</option>)}</select>
+        <div className="font-sample dev-sample" style={{ fontFamily: stackOf(HI_FONTS, look.hi) }}>भारत एक विशाल देश है। क्षत्रिय, ज्ञान, श्रम, द्वार</div>
+        {look.hi === 'vedmata' && !vedOk && <span className="bad-txt small"><Icon name="info" size={12} /> Vedmata is not on this computer — showing Mangal for now. Load the Vedmata font file once:</span>}
+        {look.hi === 'vedmata' && <label className="btn sm" style={{ alignSelf: 'flex-start' }}><Icon name="upload" size={12} />Load Vedmata font (.ttf)<input type="file" accept=".ttf,.otf,.woff,.woff2" hidden onChange={async e => { const f = e.target.files?.[0]; if (f) { try { await saveExtraFont('VedmataUser', f); setVedOk(true) } catch { alert('Could not read that font file.') } } }} /></label>}</div>
+    </div>
+    <p className="muted small">Kruti Dev lessons always use the Kruti Dev 010 font, like the exam. Saved on this computer — each student can choose their own look.</p>
   </div>
 }
 

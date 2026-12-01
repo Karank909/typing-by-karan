@@ -167,8 +167,21 @@ export async function saveFontFile(file: File): Promise<void> {
   for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
   try { localStorage.setItem(FONT_KEY, btoa(bin)) } catch { /* too big to keep; works this session only */ }
 }
-async function registerFont(buf: ArrayBuffer) {
-  const face = new FontFace('KrutiDevUser', buf)
+/** Any other font a user loads (e.g. Vedmata), kept per computer. */
+export async function saveExtraFont(family: string, file: File) {
+  const buf = await file.arrayBuffer()
+  await registerFont(buf, family)
+  let bin = ''; const bytes = new Uint8Array(buf)
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  try { localStorage.setItem('tbk-font-' + family, btoa(bin)) } catch { /* too big */ }
+}
+export async function loadExtraFonts() {
+  for (const family of ['VedmataUser']) {
+    try { const b64 = localStorage.getItem('tbk-font-' + family); if (b64) await registerFont(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer, family) } catch { /* ignore */ }
+  }
+}
+async function registerFont(buf: ArrayBuffer, family = 'KrutiDevUser') {
+  const face = new FontFace(family, buf)
   await face.load()
   document.fonts.add(face)
 }

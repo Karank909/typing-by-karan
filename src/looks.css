@@ -108,3 +108,95 @@ html[data-style='neu'] .hero .btn.primary, html[data-style='neu'] .summary-card 
 html[data-style='neu'] .hero .btn.light { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); color: #fff; box-shadow: none; }
 html[data-style='neu'] .hero .btn.light:hover:not(:disabled) { background: rgba(255,255,255,.26); color: #fff; }
 html[data-theme='dark'] .hero .btn.primary { color: #1e2550; }
+
+/* ================= fonts ================= */
+:root { --app-font: 'Inter', system-ui, sans-serif; --en-type: 'Inter', system-ui, sans-serif; --hi-type: 'Mangal', 'Nirmala UI', 'Noto Sans Devanagari', sans-serif; }
+:root, body, .btn, .seg button, .side nav button, .pill, .choice, .admin-tabs button, .theme-btn, .inp, select, textarea { font-family: var(--app-font); }
+.passage:not(.kd):not(.dev), .typebox:not(.kd):not(.dev), .passage.big-pass:not(.kd):not(.dev), .checked:not(.kd):not(.dev) { font-family: var(--en-type) !important; }
+.dev, .passage.dev, .typebox.dev, .checked.dev, td.dev, .inp.dev { font-family: var(--hi-type) !important; }
+.font-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.font-sample { background: var(--bg); border-radius: 12px; padding: 12px 14px; font-size: 19px; color: var(--ink); }
+.dev-sample { font-size: 22px; }
+.sp-glass { background: linear-gradient(135deg, #c7d2fe, #f5d0fe, #bae6fd); } .sp-glass i { background: rgba(255,255,255,.55); border: 1px solid rgba(255,255,255,.8); backdrop-filter: blur(6px); }
+.sp-exam { background: #e9edf3; } .sp-exam i { background: #fff; border: 1.5px solid #1e3a8a; border-radius: 2px; } .sp-exam i + i { background: #1e3a8a; }
+.sp-contrast { background: #000; } .sp-contrast i { background: #000; border: 2px solid #fff; border-radius: 4px; } .sp-contrast i + i { background: #ffeb3b; border-color: #ffeb3b; }
+
+/* ================= GLASS ================= */
+html[data-style='glass'] { --panel: rgba(255,255,255,.58); --side: rgba(255,255,255,.55); --line: rgba(255,255,255,.7); --line-2: rgba(120,130,170,.28);
+  --shadow: 0 8px 32px rgba(31, 38, 135, .12); --shadow-lg: 0 14px 44px rgba(31, 38, 135, .2); }
+html[data-style='glass'] body { background:
+  radial-gradient(40% 50% at 10% 10%, rgba(var(--glow), .35), transparent 70%),
+  radial-gradient(45% 55% at 90% 20%, rgba(236, 72, 153, .22), transparent 70%),
+  radial-gradient(50% 60% at 60% 100%, rgba(20, 184, 166, .22), transparent 70%), #eef1fb; background-attachment: fixed; }
+html[data-style='glass'][data-theme='dark'] { --panel: rgba(30, 36, 62, .55); --side: rgba(20, 24, 44, .6); --line: rgba(255,255,255,.08); --line-2: rgba(255,255,255,.14); --shadow: 0 8px 32px rgba(0,0,0,.35); }
+html[data-style='glass'][data-theme='dark'] body { background:
+  radial-gradient(40% 50% at 10% 10%, rgba(var(--glow), .35), transparent 70%),
+  radial-gradient(45% 55% at 90% 20%, rgba(236, 72, 153, .18), transparent 70%),
+  radial-gradient(50% 60% at 60% 100%, rgba(20, 184, 166, .16), transparent 70%), #0b0f1f; background-attachment: fixed; }
+html[data-style='glass'] .panel, html[data-style='glass'] .card:not(.big), html[data-style='glass'] .stat, html[data-style='glass'] .tile, html[data-style='glass'] .tbl,
+html[data-style='glass'] .chart, html[data-style='glass'] .kb, html[data-style='glass'] .alt-card, html[data-style='glass'] .step, html[data-style='glass'] .passage,
+html[data-style='glass'] .checked, html[data-style='glass'] .runner-bar, html[data-style='glass'] .empty, html[data-style='glass'] .lib-group, html[data-style='glass'] .continue-card,
+html[data-style='glass'] .result-hero, html[data-style='glass'] .routine-step, html[data-style='glass'] .course-progress, html[data-style='glass'] .login, html[data-style='glass'] .toggle-row,
+html[data-style='glass'] .choice, html[data-style='glass'] .tools-menu, html[data-style='glass'] .side, html[data-style='glass'] .typebox, html[data-style='glass'] .btn:not(.primary),
+html[data-style='glass'] .seg, html[data-style='glass'] .admin-tabs button:not(.on), html[data-style='glass'] .pill:not(.on), html[data-style='glass'] .inp {
+  background: var(--panel); backdrop-filter: blur(16px) saturate(160%); -webkit-backdrop-filter: blur(16px) saturate(160%); border-color: var(--line); }
+html[data-style='glass'] .tbl th, html[data-style='glass'] .lib-group .lib-item { background: rgba(255,255,255,.25); }
+html[data-style='glass'][data-theme='dark'] .tbl th, html[data-style='glass'][data-theme='dark'] .lib-group .lib-item { background: rgba(255,255,255,.04); }
+html[data-style='glass'] .login-wrap { background: transparent; }
+
+/* ================= CLASSIC EXAM ================= */
+html[data-style='exam'] { --bg: #e9edf3; --panel: #ffffff; --side: #10265e; --side-ink: #c8d3ef; --line: #c3ccdb; --line-2: #9fadc4;
+  --brand: #1e3a8a; --brand-2: #172e6e; --brand-soft: #e3e9f6; --brand-ink: #1e3a8a; --g1: #1e3a8a; --g2: #1e3a8a; --glow: 30, 58, 138;
+  --r: 4px; --r-sm: 3px; --shadow: none; --shadow-lg: none; }
+html[data-style='exam'][data-theme='dark'] { --bg: #0e1626; --panel: #16213a; --side: #0a1124; --line: #2a3a5c; --line-2: #3a4d75; --brand: #6c8fe0; --brand-soft: #1c2b4f; --brand-ink: #a9bff2; --g1: #2b4ea8; --g2: #2b4ea8; }
+html[data-style='exam'] * { border-radius: 3px !important; }
+html[data-style='exam'] .who .av, html[data-style='exam'] .stu-av, html[data-style='exam'] .switch, html[data-style='exam'] .switch::after, html[data-style='exam'] .routine-step .num, html[data-style='exam'] .score-ring, html[data-style='exam'] .ring { border-radius: 50% !important; }
+html[data-style='exam'] .side { border-right: 0; }
+html[data-style='exam'] .wordmark, html[data-style='exam'] .wordmark b, html[data-style='exam'] .logo .wordmark b { color: #fff !important; }
+html[data-style='exam'] .wordmark span { color: #9fb6f0 !important; }
+html[data-style='exam'] .who b { color: #fff; } html[data-style='exam'] .nav-label { color: #8ea3d4; }
+html[data-style='exam'] .side nav button:hover { background: rgba(255,255,255,.08); color: #fff; }
+html[data-style='exam'] .side nav button svg { color: #8ea3d4; }
+html[data-style='exam'] .side nav button.on { background: #fff; color: #10265e; box-shadow: none; }
+html[data-style='exam'] .side nav button.on svg { color: #10265e; }
+html[data-style='exam'] .theme-btn, html[data-style='exam'] .profile { background: rgba(255,255,255,.08); color: #fff; border-color: rgba(255,255,255,.2); }
+html[data-style='exam'] .panel, html[data-style='exam'] .card, html[data-style='exam'] .stat, html[data-style='exam'] .tile, html[data-style='exam'] .tbl, html[data-style='exam'] .passage,
+html[data-style='exam'] .runner-bar, html[data-style='exam'] .step, html[data-style='exam'] .choice, html[data-style='exam'] .lib-group, html[data-style='exam'] .continue-card, html[data-style='exam'] .result-hero { border: 1px solid var(--line); }
+html[data-style='exam'] .tbl th { background: #10265e; color: #fff; }
+html[data-style='exam'] .hero { background: #10265e; } html[data-style='exam'] .hero::after, html[data-style='exam'] .hero::before { display: none; }
+html[data-style='exam'] .passage.big-pass { border-left: 1px solid var(--line); border-top: 4px solid var(--brand); }
+html[data-style='exam'] .typebox { border: 2px solid var(--line-2); }
+html[data-style='exam'] .timer { background: #10265e; }
+html[data-style='exam'] h1, html[data-style='exam'] h2, html[data-style='exam'] h3 { font-family: var(--app-font); letter-spacing: 0; }
+
+/* ================= HIGH CONTRAST ================= */
+html[data-style='contrast'] { --bg: #000; --panel: #000; --side: #000; --ink: #fff; --ink-2: #fff; --muted: #e6e6e6; --line: #fff; --line-2: #fff;
+  --brand: #ffeb3b; --brand-2: #ffe000; --brand-soft: #333000; --brand-ink: #ffeb3b; --g1: #ffeb3b; --g2: #ffeb3b; --glow: 255, 235, 59;
+  --ok: #4dff88; --ok-soft: #003314; --bad: #ff5c5c; --bad-soft: #3d0000; --warn: #ffb74d; --warn-soft: #332200; --orange: #ffb74d; --orange-soft: #332200;
+  --violet: #ffeb3b; --violet-soft: #333000; --teal: #4dfff0; --teal-soft: #003330; --pink: #ff80c0; --pink-soft: #330018;
+  --shadow: none; --shadow-lg: none; font-size: 16.5px; color-scheme: dark; }
+html[data-style='contrast'] body { background: #000; color: #fff; font-weight: 500; }
+html[data-style='contrast'] .panel, html[data-style='contrast'] .card, html[data-style='contrast'] .stat, html[data-style='contrast'] .tile, html[data-style='contrast'] .tbl, html[data-style='contrast'] .passage,
+html[data-style='contrast'] .runner-bar, html[data-style='contrast'] .step, html[data-style='contrast'] .choice, html[data-style='contrast'] .lib-group, html[data-style='contrast'] .continue-card,
+html[data-style='contrast'] .result-hero, html[data-style='contrast'] .typebox, html[data-style='contrast'] .inp, html[data-style='contrast'] .btn, html[data-style='contrast'] .toggle-row,
+html[data-style='contrast'] .side, html[data-style='contrast'] .checked, html[data-style='contrast'] .routine-step, html[data-style='contrast'] .login, html[data-style='contrast'] .key { border: 2px solid #fff !important; background: #000 !important; color: #fff; }
+html[data-style='contrast'] .btn.primary, html[data-style='contrast'] .side nav button.on, html[data-style='contrast'] .seg button.on, html[data-style='contrast'] .pill.on, html[data-style='contrast'] .admin-tabs button.on, html[data-style='contrast'] .key.target {
+  background: #ffeb3b !important; color: #000 !important; border-color: #ffeb3b !important; }
+html[data-style='contrast'] .side nav button.on svg, html[data-style='contrast'] .admin-tabs button.on svg { color: #000; }
+html[data-style='contrast'] .hero, html[data-style='contrast'] .summary-card, html[data-style='contrast'] .card.big { background: #000 !important; border: 3px solid #ffeb3b !important; }
+html[data-style='contrast'] .hero::before, html[data-style='contrast'] .hero::after { display: none; }
+html[data-style='contrast'] .wordmark, html[data-style='contrast'] .wordmark b, html[data-style='contrast'] .who b { color: #fff !important; }
+html[data-style='contrast'] .tbl th { background: #000; color: #ffeb3b; }
+html[data-style='contrast'] .w-cur, html[data-style='contrast'] .big-pass .w-cur { background: #ffeb3b !important; color: #000 !important; box-shadow: none; }
+html[data-style='contrast'] .passage.big-pass, html[data-style='contrast'] .typebox { font-weight: 700; }
+html[data-style='contrast'] .muted, html[data-style='contrast'] .small { color: #e6e6e6; }
+html[data-style='contrast'] a, html[data-style='contrast'] .link { color: #ffeb3b; text-decoration: underline; }
+html[data-style='contrast'] .key .nm, html[data-style='contrast'] .key .sh { color: #fff; }
+html[data-style='contrast'] .key.target .nm, html[data-style='contrast'] .key.target .sh { color: #000; }
+html[data-style='contrast'] .score-ring .bg { stroke: #333; }
+html[data-style='glass'] .hero .btn.light { background: rgba(255,255,255,.16) !important; color: #fff !important; border: 1px solid rgba(255,255,255,.4); backdrop-filter: none; }
+html[data-style='contrast'] { --side-ink: #fff; }
+html[data-style='contrast'] .side nav button { color: #fff; } html[data-style='contrast'] .side nav button svg { color: #fff; }
+html[data-style='contrast'] .theme-btn.login-btn { background: #ffeb3b !important; color: #000 !important; }
+html[data-style='contrast'] .theme-btn { color: #fff; background: #000; border: 2px solid #fff; }
+html[data-style='exam'] .logo-sub, html[data-style='exam'] .side-foot .muted { color: #8ea3d4 !important; }
