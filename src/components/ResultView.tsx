@@ -3,6 +3,7 @@ import type { Op } from '../lib/diff'
 import type { Lang, Result } from '../lib/store'
 import { charDiff } from '../lib/diff'
 import { describeKey } from '../lib/coach'
+import { Icon } from './ui'
 
 export default function ResultView({ r, ops, notReached, target, onRetry, onDrill, onNew, backLabel, onBack, next, nextLabel, onFixWord, lockNote, goodNote, dayNote }: {
   r: Result; ops: Op[]; notReached: string[]; target: number
@@ -17,33 +18,45 @@ export default function ResultView({ r, ops, notReached, target, onRetry, onDril
   let pos = 0
   const indexed = ops.map(o => { const at = pos; if (o.type !== 'extra') pos++; return { o, at } })
   const mistakes = indexed.filter(x => x.o.type !== 'ok')
+  const C = 2 * Math.PI * 50
   return (
     <div className="result">
-      <div className={`verdict ${pass ? 'pass' : 'fail'}`}>
-        {pass ? `✔ Passed your target of ${target} WPM` : `Target ${target} WPM with 90%+ accuracy — keep practising`}
+      <div className={`result-hero ${pass ? 'pass' : ''}`}>
+        <div className="score-ring">
+          <svg viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4f63ff" /><stop offset="1" stopColor="#8b5cf6" /></linearGradient></defs>
+            <circle cx="60" cy="60" r="50" className="bg" /><circle cx="60" cy="60" r="50" className="fg" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, s.netWpm / Math.max(1, target)))} /></svg>
+          <div className="lbl"><b>{s.netWpm}</b><span>net WPM</span></div>
+        </div>
+        <div className="rh-text">
+          <h2><Icon name={pass ? 'trophy' : 'target'} size={20} /> {pass ? `Target passed — ${target} WPM!` : s.accuracy >= 90 ? 'Good accuracy — now build speed' : 'Keep practising — accuracy first'}</h2>
+          <p>Target {target} WPM with 90%+ accuracy · {r.title}</p>
+          <div className="rh-chips">
+            <span className="stat-pill"><Icon name="target" size={13} /><b>{s.accuracy}%</b> accuracy</span>
+            <span className="stat-pill"><Icon name="bad" size={13} /><b>{s.mistakes}</b> mistakes</span>
+            <span className="stat-pill"><Icon name="timer" size={13} /><b>{Math.floor(s.seconds / 60)}m {Math.round(s.seconds % 60)}s</b></span>
+          </div>
+        </div>
       </div>
       <div className="cards">
-        <Card big label="Net speed" value={`${s.netWpm}`} unit="WPM" />
-        <Card label="Gross speed" value={`${s.grossWpm}`} unit="WPM" />
-        <Card label="Accuracy" value={`${s.accuracy}%`} />
-        <Card label="Mistakes" value={`${s.mistakes}`} bad={s.mistakes > 0} />
-        <Card label="Wrong / Missed / Extra" value={`${s.wrong} / ${s.missed} / ${s.extra}`} />
-        <Card label="Time" value={`${Math.floor(s.seconds / 60)}m ${Math.round(s.seconds % 60)}s`} />
-        <Card label="Court-style marks" value={`${s.marks} / ${s.totalWords}`} hint="1 mark cut per mistake or untyped word" />
+        <Card icon="bolt" label="Gross speed" value={`${s.grossWpm}`} unit="WPM" />
+        <Card icon="ok" label="Correct words" value={`${s.correct}`} />
+        <Card icon="bad" label="Mistakes" value={`${s.mistakes}`} bad={s.mistakes > 0} />
+        <Card icon="spell" label="Wrong / Missed / Extra" value={`${s.wrong} / ${s.missed} / ${s.extra}`} />
+        <Card icon="medal" label="Court-style marks" value={`${s.marks} / ${s.totalWords}`} hint="1 mark cut per mistake or untyped word" />
       </div>
 
-      {dayNote && <div className={`day-note ${dayNote.startsWith('✔') ? 'done' : ''}`}>{dayNote}</div>}
-      {goodNote && <div className="unlock-note ok">🎉 {goodNote}</div>}
-      {lockNote && <div className="unlock-note">🔒 {lockNote}</div>}
-      {nextLabel && (next ? <button className="btn primary lg" style={{ alignSelf: 'flex-start' }} onClick={next}>{nextLabel}</button> : <div className="muted">🔒 {nextLabel}</div>)}
+      {dayNote && <div className={`day-note ${dayNote.startsWith('✔') ? 'done' : ''}`}><Icon name="today" size={15} />{dayNote.replace('✔ ', '')}</div>}
+      {goodNote && <div className="unlock-note ok"><Icon name="unlock" size={16} />{goodNote}</div>}
+      {lockNote && <div className="unlock-note"><Icon name="lock" size={15} /><span>{lockNote}</span></div>}
       <div className="row gap wrap">
-        {mistakes.length > 0 && <button className="btn primary" onClick={onDrill}>Practise my mistakes now</button>}
-        <button className="btn" onClick={onRetry}>Retry same passage</button>
-        <button className="btn ghost" onClick={onNew}>New test</button>
-        {backLabel && onBack && <button className="btn ghost" onClick={onBack}>← {backLabel}</button>}
+        {nextLabel && (next ? <button className="btn primary lg" onClick={next}>{nextLabel.replace(/ →$/, '')} <Icon name="next" size={14} /></button> : <span className="muted"><Icon name="lock" size={13} /> {nextLabel}</span>)}
+        {mistakes.length > 0 && <button className={`btn ${next ? '' : 'primary'}`} onClick={onDrill}><Icon name="mistakes" size={14} />Practise my mistakes</button>}
+        <button className="btn" onClick={onRetry}><Icon name="retry" size={14} />Retry</button>
+        <button className="btn ghost" onClick={onNew}><Icon name="add" size={14} />New test</button>
+        {backLabel && onBack && <button className="btn ghost" onClick={onBack}><Icon name="back" size={14} />{backLabel}</button>}
       </div>
 
-      <h3>Your text checked word by word</h3>
+      <h3 className="h-sub"><Icon name="spell" size={16} />Your text checked word by word</h3>
       <div className="legend"><span className="w-ok">correct</span><span className="d-wrong">wrong</span><span className="d-missed">missed</span><span className="d-extra">extra</span><span className="d-nr">not reached</span></div>
       <div className={`checked ${kd}`}>
         {ops.map((o, i) => o.type === 'ok' ? <span key={i}>{o.expected} </span>
@@ -54,7 +67,7 @@ export default function ResultView({ r, ops, notReached, target, onRetry, onDril
       </div>
 
       {mistakes.length > 0 && <>
-        <h3>Mistake list</h3>
+        <h3 className="h-sub"><Icon name="list" size={16} />Mistake list</h3>
         {onFixWord && <p className="muted small">Typing from the book? If our copy of the passage has a word wrong (the book text was scanned), press the button in the last column to correct the passage — your result updates straight away.</p>}
         <table className="tbl">
           <thead><tr><th>Correct word</th><th>You typed</th><th>What went wrong</th>{onFixWord && <th>Passage text wrong?</th>}</tr></thead>
@@ -65,9 +78,9 @@ export default function ResultView({ r, ops, notReached, target, onRetry, onDril
                 <td className={kd}>{o.type === 'missed' ? <i className="muted">skipped</i> : o.typed}</td>
                 <td>{explain(o, r.lang)}</td>
                 {onFixWord && <td>
-                  {o.type === 'wrong' && <button className="btn sm ghost" onClick={() => onFixWord(at, 'replace', o.typed!)} title="The book has what I typed — correct the passage">Use my word</button>}
-                  {o.type === 'missed' && <button className="btn sm ghost" onClick={() => onFixWord(at, 'remove', '')} title="This word is not in the book — remove it">Not in book</button>}
-                  {o.type === 'extra' && <button className="btn sm ghost" onClick={() => onFixWord(at, 'insert', o.typed!)} title="The book has this word — add it to the passage">Add to text</button>}
+                  {o.type === 'wrong' && <button className="btn sm ghost" onClick={() => onFixWord(at, 'replace', o.typed!)} title="The book has what I typed — correct the passage"><Icon name="check" size={12} />Use my word</button>}
+                  {o.type === 'missed' && <button className="btn sm ghost" onClick={() => onFixWord(at, 'remove', '')} title="This word is not in the book — remove it"><Icon name="trash" size={12} />Not in book</button>}
+                  {o.type === 'extra' && <button className="btn sm ghost" onClick={() => onFixWord(at, 'insert', o.typed!)} title="The book has this word — add it to the passage"><Icon name="add" size={12} />Add to text</button>}
                 </td>}
               </tr>
             ))}
@@ -89,6 +102,6 @@ function explain(o: Op, lang: Lang) {
   return <>{parts}</>
 }
 
-function Card({ label, value, unit, big, bad, hint }: { label: string; value: string; unit?: string; big?: boolean; bad?: boolean; hint?: string }) {
-  return <div className={`card ${big ? 'big' : ''} ${bad ? 'bad' : ''}`} title={hint}><div className="lbl">{label}</div><div className="val">{value}{unit && <small> {unit}</small>}</div>{hint && <div className="hint">{hint}</div>}</div>
+function Card({ label, value, unit, big, bad, hint, icon }: { label: string; value: string; unit?: string; big?: boolean; bad?: boolean; hint?: string; icon?: string }) {
+  return <div className={`card ${big ? 'big' : ''} ${bad ? 'bad' : ''}`} title={hint}><div className="lbl">{icon && <Icon name={icon} size={13} />}{label}</div><div className="val">{value}{unit && <small> {unit}</small>}</div>{hint && <div className="hint">{hint}</div>}</div>
 }

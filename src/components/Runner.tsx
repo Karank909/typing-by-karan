@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useProfile, updateProfile, type Lang, type Mode } from '../lib/store'
 import { splitWords, compareWords } from '../lib/diff'
 import Keyboard from './Keyboard'
+import { Icon } from './ui'
 import { krutidevToUnicode, unicodeToKrutidev } from '../lib/krutidev'
 
 export interface TestConfig {
@@ -137,26 +138,29 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
   return (
     <div className="runner">
       <div className="runner-bar">
-        <div><b>{cfg.title}</b> <span className="muted">· {cfg.lang === 'hi' ? 'Hindi (Kruti Dev)' : rg ? 'Hindi (Remington Gail)' : 'English'} · {learn ? 'Learning mode' : 'Exam mode'}</span></div>
+        <div className="rb-title"><span className={`badge-ic tone-${learn ? 'green' : 'orange'}`}><Icon name={learn ? 'highlight' : 'timer'} size={16} /></span>
+          <div><b>{cfg.title}</b><span className="muted">{cfg.lang === 'hi' ? 'Kruti Dev' : rg ? 'Remington Gail' : 'English'} · {learn ? 'Learning mode' : 'Exam mode'}</span></div></div>
         <div className="runner-stats">
-          {(learn || settings.liveStats) && <span>Speed <b>{liveWpm}</b> WPM</span>}
-          {settings.liveStats && <span>Errors <b>{live.errors}</b> · <b>{live.acc}%</b></span>}
-          <span>Words <b>{Math.min(curIndex, words.length)}</b>/{words.length}</span>
-          <span className={`timer ${limit && left < 60 && startedAt ? 'warn' : ''}`}>{limit ? mm(startedAt ? left : limit) : mm(elapsed)}</span>
+          {(learn || settings.liveStats) && <span className="stat-pill"><Icon name="gauge" size={13} /><b>{liveWpm}</b> WPM</span>}
+          {settings.liveStats && <span className="stat-pill"><Icon name="target" size={13} /><b>{live.acc}%</b> · {live.errors} err</span>}
+          <span className="stat-pill"><Icon name="list" size={13} /><b>{Math.min(curIndex, words.length)}</b>/{words.length}</span>
+          <span className={`timer ${limit && left < 60 && startedAt ? 'warn' : ''}`}><Icon name="timer" size={16} />{limit ? mm(startedAt ? left : limit) : mm(elapsed)}</span>
           <span className="size-btns" role="group" aria-label="Text size"><button className="btn ghost sm" onClick={() => bump(-2)} title="Smaller text">A−</button><button className="btn ghost sm" onClick={() => bump(2)} title="Bigger text">A+</button></span>
-          <details className="tools"><summary className="btn ghost">Options ▾</summary><div className="tools-menu">
+          {learn && <button className={`btn ghost icon-btn ${highlight ? 'on' : ''}`} onClick={() => { toggleHighlight(); taRef.current?.focus() }} title={highlight ? 'Highlight words: on' : 'Highlight words: off'}><Icon name="highlight" size={15} /><span className="sr">{highlight ? 'Highlight: On' : 'Highlight: Off'}</span></button>}
+          <button className={`btn ghost icon-btn ${hidden ? 'on' : ''}`} onClick={() => { setHidden(h => !h); taRef.current?.focus() }} title={hidden ? 'Show my typing' : 'Hide my typing'}><Icon name={hidden ? 'eyeoff' : 'eye'} size={15} /><span className="sr">{hidden ? 'Show typing' : 'Hide typing'}</span></button>
+          <button className={`btn ghost icon-btn ${settings.sound ? 'on' : ''}`} onClick={() => { setSetting({ sound: !settings.sound }); taRef.current?.focus() }} title={settings.sound ? 'Key sounds: on' : 'Key sounds: off'}><Icon name={settings.sound ? 'sound' : 'mute'} size={15} /></button>
+          <details className="tools"><summary className="btn ghost icon-btn" title="More options"><Icon name="rules" size={15} /><span className="sr">Options</span></summary><div className="tools-menu">
             <label className="chk"><input type="checkbox" checked={settings.liveStats} onChange={e => setSetting({ liveStats: e.target.checked })} /> Live speed &amp; errors</label>
             <label className="chk"><input type="checkbox" checked={settings.sound} onChange={e => setSetting({ sound: e.target.checked })} /> Key sounds</label>
             <label className="chk"><input type="checkbox" checked={passageHidden} onChange={e => setPassageHidden(e.target.checked)} /> Hide passage (typing from book)</label>
           </div></details>
-          {learn && <button className="btn ghost" onClick={() => { toggleHighlight(); taRef.current?.focus() }} title="Colour words green / red while typing">{highlight ? 'Highlight: On' : 'Highlight: Off'}</button>}
-          <button className="btn ghost" onClick={() => { setHidden(h => !h); taRef.current?.focus() }} title="Hide or show what you type">{hidden ? 'Show typing' : 'Hide typing'}</button>
-          <button className="btn" onClick={finish} disabled={!startedAt}>Submit</button>
-          <button className="btn ghost" onClick={onCancel}>Cancel</button>
+          <button className="btn primary" onClick={finish} disabled={!startedAt}><Icon name="finish" size={14} />Submit</button>
+          <button className="btn ghost icon-btn" onClick={onCancel} title="Cancel test"><Icon name="close" size={16} /><span className="sr">Cancel</span></button>
         </div>
       </div>
+      <div className="progress-line"><div style={{ width: `${Math.min(100, (curIndex / Math.max(1, words.length)) * 100)}%` }} /></div>
 
-      {passageHidden ? <div className="passage book-note">📖 Passage hidden — type from your book. Every word is checked when you submit. <button className="link" onClick={() => setPassageHidden(false)}>Show passage</button></div> :
+      {passageHidden ? <div className="passage book-note"><span className="badge-ic tone-orange"><Icon name="book" /></span><span style={{ flex: 1 }}><b>Passage hidden — type from your book.</b><br /><span className="muted">Every word is checked when you submit.</span></span><button className="btn sm" onClick={() => setPassageHidden(false)}><Icon name="eye" size={13} />Show passage</button></div> :
       <div className={`passage big-pass ${kd}`} style={{ fontSize: fs }}>
         {learn && highlight ? words.map((w, i) => {
           let cls = ''

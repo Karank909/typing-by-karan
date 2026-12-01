@@ -67,7 +67,7 @@ export function useBank(lang: Lang) {
 }
 
 function LangToggle({ lang, set }: { lang: Lang; set: (l: Lang) => void }) {
-  return <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => set(l)}>{langName(l)}</button>)}</div>
+  return <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => set(l)}><Icon name={l === 'en' ? 'font' : 'keyboard'} size={13} />{langName(l)}</button>)}</div>
 }
 
 function streakDays(results: Result[]): number {
@@ -101,55 +101,78 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
   const hour = new Date().getHours()
   const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
   const R = 46, C = 2 * Math.PI * R
+  // ring: daily words if the teacher set a target, else minutes
+  const ringPct = daily ? Math.min(100, Math.round(wordsToday / daily * 100)) : pct
+  const done = daily ? wordsToday >= daily : mins >= goal
+  const lang = p.settings.lastLang
+  const course = courseFor(lang)
+  const open = firstOpenLesson(p, cls, lang)
+  const bank = useBank(lang)
+  const startLesson = () => { const l = course[open]; start({ lang, mode: 'learn', duration: 0, hideText: p.settings.hideTextInLessons, text: lessonText(l, lang, bank), title: `Lesson ${open + 1}: ${l.name}`, source: `course-${l.id}-${lang}` }) }
+  const passedCount = open < 0 ? course.length : open
+  const TILES: [string, string, string, string, string][] = [
+    ['lessons', 'lessons', 'violet', 'Lessons', 'Step-by-step course from F J to the full keyboard'],
+    ['practice', 'test', 'blue', 'Custom test', 'Choose passage, time and exam or learning mode'],
+    ['library', 'book', 'teal', 'Type from the book', 'Pick a book page, hide it on screen, every word checked'],
+    ['mistakes', 'mistakes', 'red', 'Fix my mistakes', 'Personal drill built from your wrong words'],
+    ['progress', 'progress', 'green', 'My progress', 'Speed and accuracy graph, full history'],
+    ['altcodes', 'altcodes', 'orange', 'Alt codes', 'क्र, द्र, ऊ and other special letters'],
+  ]
   return (
     <div className="page">
-      {notice && <div className="notice"><b>📢 Notice from Karan</b><p>{notice}</p></div>}
+      {notice && <div className="notice"><span className="badge-ic tone-orange"><Icon name="notice" /></span><div><b>Notice from Karan</b><p>{notice}</p></div></div>}
       <div className="hero">
         <div className="hero-text">
-          <span className="hero-kicker">{greet}{name ? `, ${name}` : ''}</span>
-          <h1>{mins >= goal ? 'Goal done for today. Great work!' : `${Math.max(0, goal - mins)} minutes of practice left today`}</h1>
+          <span className="hero-kicker"><Icon name={hour < 17 ? 'sun' : 'moon'} size={13} />{greet}{name ? `, ${name}` : ''}</span>
+          <h1>{done ? 'Target done for today — great work!' : daily ? `${daily - wordsToday} more words to reach today's target` : `${Math.max(0, goal - mins)} minutes of practice left today`}</h1>
           <p>Accuracy first, speed later. Keep your eyes on the passage, not on the keys.</p>
           <div className="hero-actions">
-            <button className="btn primary lg" onClick={() => quick('hi')}><Icon name="play" size={18} /> Kruti Dev test</button>
-            <button className="btn light lg" onClick={() => quick('rg')}><Icon name="play" size={18} /> Remington Gail test</button>
-            <button className="btn light lg" onClick={() => quick('en')}><Icon name="play" size={18} /> English test</button>
+            <button className="btn primary lg" onClick={() => quick('hi')}><Icon name="play" size={15} /> Kruti Dev test</button>
+            <button className="btn light lg" onClick={() => quick('rg')}><Icon name="play" size={15} /> Remington Gail</button>
+            <button className="btn light lg" onClick={() => quick('en')}><Icon name="play" size={15} /> English</button>
           </div>
         </div>
-        <div className="ring" aria-label={`${pct}% of daily goal`}>
-          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r={R} className="ring-bg" /><circle cx="60" cy="60" r={R} className="ring-fg" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} /></svg>
-          <div className="ring-label"><b>{mins}</b><span>of {goal} min</span></div>
+        <div className="ring" aria-label={`${ringPct}% of today's target`}>
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r={R} className="ring-bg" /><circle cx="60" cy="60" r={R} className="ring-fg" strokeDasharray={C} strokeDashoffset={C * (1 - ringPct / 100)} /></svg>
+          <div className="ring-label">{daily ? <><b>{wordsToday}</b><span>of {daily} words</span></> : <><b>{mins}</b><span>of {goal} min</span></>}</div>
         </div>
       </div>
 
+      {open >= 0 && <div className="continue-card">
+        <div className="cc-left"><span className="badge-ic tone-violet" style={{ width: 52, height: 52, borderRadius: 16 }}><Icon name="lessons" size={22} /></span>
+          <div><span className="muted small">{langName(lang)} course · {passedCount} of {course.length} lessons passed</span><b>Next up: Lesson {open + 1} — {course[open].name}</b>
+            <div className="progress-line" style={{ marginTop: 8, maxWidth: 320 }}><div style={{ width: `${passedCount / course.length * 100}%` }} /></div></div></div>
+        <button className="btn primary" onClick={startLesson}>Continue lesson <Icon name="next" size={14} /></button>
+      </div>}
+
       <div className="stat-row">
-        <div className={`stat words-stat ${daily && wordsToday >= daily ? 'done' : ''}`}><span className="stat-ic blue"><Icon name="keyboard" /></span><div style={{ flex: 1 }}>
-          <b>{wordsToday}{daily ? ` / ${daily}` : ''} words</b><span>{daily ? (wordsToday >= daily ? 'Daily target done ✔' : `Typed today · ${daily - wordsToday} more to go`) : 'Correct words typed today'}</span>
+        <div className={`stat words-stat ${daily && wordsToday >= daily ? 'done' : ''}`}><span className="stat-ic blue"><Icon name="keyboard" size={20} /></span><div style={{ flex: 1 }}>
+          <b>{wordsToday}{daily ? ` / ${daily}` : ''}</b><span>{daily ? (wordsToday >= daily ? 'Words today — target done' : `Words today · ${daily - wordsToday} to go`) : 'Correct words today'}</span>
           {daily > 0 && <div className="bar"><div style={{ width: `${Math.min(100, wordsToday / daily * 100)}%` }} /></div>}</div></div>
-        <div className="stat"><span className="stat-ic orange"><Icon name="flame" /></span><div><b>{streakDays(p.results)} days</b><span>Practice streak</span></div></div>
-        <div className="stat"><span className="stat-ic blue"><Icon name="bolt" /></span><div><b>{best('hi')} / {best('rg')} WPM</b><span>Best Kruti Dev / Remington Gail</span></div></div>
-        <div className="stat"><span className="stat-ic green"><Icon name="bolt" /></span><div><b>{best('en')} WPM</b><span>Best English · last accuracy {lastAcc('en')}%</span></div></div>
-        <div className="stat"><span className="stat-ic red"><Icon name="mistakes" /></span><div><b>{weakHi + weakEn} words</b><span>To fix · {weakHi} Hindi, {weakEn} English</span></div></div>
+        <div className="stat"><span className="stat-ic orange"><Icon name="flame" size={20} /></span><div><b>{streakDays(p.results)} {streakDays(p.results) === 1 ? "day" : "days"}</b><span>Practice streak</span></div></div>
+        <div className="stat"><span className="stat-ic violet"><Icon name="bolt" size={20} /></span><div><b>{Math.max(best('hi'), best('rg'))} WPM</b><span>Best Hindi · {best('hi')} KD / {best('rg')} RG</span></div></div>
+        <div className="stat"><span className="stat-ic green"><Icon name="gauge" size={20} /></span><div><b>{best('en')} WPM</b><span>Best English · last {lastAcc('en')}% acc.</span></div></div>
+        <div className="stat"><span className="stat-ic red"><Icon name="spell" size={20} /></span><div><b>{weakHi + weakEn} words</b><span>To fix · {weakHi} Hindi, {weakEn} English</span></div></div>
       </div>
 
-      <Section title="Practice">
+      <Section title="What do you want to practise?" icon="target">
         <div className="tiles">
-          <button className="tile" onClick={() => go('lessons')}><span className="tile-ic blue"><Icon name="lessons" /></span><b>Lessons</b><span>Step-by-step course, F J to full keyboard</span></button>
-          <button className="tile" onClick={() => go('mistakes')}><span className="tile-ic red"><Icon name="mistakes" /></span><b>Fix my mistakes</b><span>Personal drill from your wrong words</span></button>
-          <button className="tile" onClick={() => go('practice')}><span className="tile-ic green"><Icon name="test" /></span><b>Custom test</b><span>Choose passage, time and mode</span></button>
-          <button className="tile" onClick={() => go('library')}><span className="tile-ic blue"><Icon name="library" /></span><b>Type from the book</b><span>Pick a book page, hide the passage, type from the book — every word checked</span></button>
-          <button className="tile" onClick={() => go('altcodes')}><span className="tile-ic orange"><Icon name="altcodes" /></span><b>Alt codes</b><span>क्र, द्र, ऊ and other special letters</span></button>
+          {TILES.map(([to, ic, tone, t, d]) => <button key={to} className="tile" onClick={() => go(to)}>
+            <span className={`tile-ic tone-${tone}`}><Icon name={ic} size={21} /></span><b>{t}</b><span>{d}</span><span className="tile-go"><Icon name="next" size={14} /></span></button>)}
         </div>
       </Section>
 
-      <Section title="Recent tests" right={p.results.length > 0 ? <button className="btn sm ghost" onClick={() => go('progress')}>See all</button> : undefined}>
-        {p.results.length === 0 ? <div className="empty">No tests yet. If you are new, start with <b>Finger lessons → Home row</b>. Otherwise take an exam test to see where you stand.</div> :
+      <Section title="Recent tests" icon="list" right={p.results.length > 0 ? <button className="btn sm ghost" onClick={() => go('progress')}>See all <Icon name="next" size={12} /></button> : undefined}>
+        {p.results.length === 0 ? <div className="empty"><Icon name="info" size={16} /> No tests yet. New to typing? Start with <b>Lessons → Lesson 1</b>. Otherwise take an exam test to see where you stand.</div> :
           <ResultTable results={p.results.slice(-6).reverse()} />}
       </Section>
 
-      <div className="tipbox">
-        <b>Daily routine</b>
-        <ol><li>10 min finger lesson</li><li>One Hindi and one English exam test</li><li>5 min "Fix my mistakes" drill</li></ol>
-      </div>
+      <Section title="Daily routine" icon="tasks">
+        <div className="routine">
+          {[['10 min finger lesson', 'lessons'], ['One Hindi + one English exam test', 'test'], ['5 min "Fix my mistakes" drill', 'mistakes']].map(([t], i) =>
+            <div key={i} className="routine-step"><span className="num">{i + 1}</span><span>{t}</span></div>)}
+        </div>
+      </Section>
     </div>
   )
 }
@@ -161,10 +184,10 @@ export function ResultTable({ results, onDelete }: { results: Result[]; onDelete
       <tbody>{results.map(r => (
         <tr key={r.id}>
           <td>{new Date(r.date).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
-          <td>{r.lang === 'hi' ? 'Kruti Dev' : r.lang === 'rg' ? 'Remington' : 'English'}</td><td>{r.mode === 'exam' ? 'Exam' : 'Learn'}</td>
+          <td><span className={`tag lang-${r.lang}`}>{r.lang === 'hi' ? 'Kruti Dev' : r.lang === 'rg' ? 'Remington' : 'English'}</span></td><td><span className="muted"><Icon name={r.mode === 'exam' ? 'timer' : 'lessons'} size={12} /> {r.mode === 'exam' ? 'Exam' : 'Learn'}</span></td>
           <td>{r.title}</td>
-          <td><b>{r.stats.netWpm}</b></td><td>{r.stats.accuracy}%</td><td>{r.stats.mistakes}</td>
-          {onDelete && <td><button className="link" onClick={() => onDelete(r.id)}>delete</button></td>}
+          <td><b>{r.stats.netWpm}</b></td><td><span className={r.stats.accuracy >= 90 ? 'ok-txt' : r.stats.accuracy < 75 ? 'bad-txt' : ''}>{r.stats.accuracy}%</span></td><td>{r.stats.mistakes}</td>
+          {onDelete && <td><button className="btn sm ghost icon-btn" title="Delete this result" onClick={() => onDelete(r.id)}><Icon name="trash" size={13} /><span className="sr">delete</span></button></td>}
         </tr>))}</tbody>
     </table>
   )
@@ -298,44 +321,71 @@ function Setup({ onStart }: { onStart: (c: TestConfig) => void }) {
     onStart({ lang, mode, text, title, source, duration, allowBackspace: backspace && !noBs, hideText: hide, hidePassage, showKeyboard: st.showKeyboard, fontSize: st.fontSize })
   }
 
+  const LANGS: [Lang, string, string, string][] = [
+    ['hi', 'Kruti Dev', 'Hindi, typewriter font (most govt exams)', 'violet'],
+    ['rg', 'Remington Gail', 'Typewriter keys → Unicode Hindi (CPCT, court)', 'teal'],
+    ['en', 'English', 'Normal English typing', 'blue'],
+  ]
+  const SRCS: [typeof src, string, string, string][] = [
+    ['random', 'magic', 'Random passage', 'Avoids ones you did recently'],
+    ['pick', 'book', 'Choose passage', 'Book pages, class and practice passages'],
+    ['words', 'repeat', 'Common words', 'New random words every time'],
+    ['drill', 'mistakes', 'My mistakes', `${weakCount} weak words + similar words`],
+  ]
+  const chosen = src === 'pick' ? list.find(x => x.id === pick)?.title ?? 'Random (none picked)' : SRCS.find(x => x[0] === src)![2]
   return (
-    <div className="page setup">
-      <PageHead title="New test" sub="Pick a language, mode and passage. The timer starts with your first key." />
-      <div className="panel">
-      <label className="fld"><span>Language</span><LangToggle lang={lang} set={l => { setLang(l); setPick('') }} /></label>
-      {lang === 'rg' && <p className="muted small">Remington Gail = typewriter (Kruti Dev) keys, but the text comes out in Unicode Hindi (Mangal), like CPCT and many court / govt exam software. No font file needed.</p>}
-      <label className="fld"><span>Mode</span>
-        <div className="seg">
-          <button className={mode === 'exam' ? 'on' : ''} onClick={() => setMode('exam')}>Exam mode</button>
-          <button className={mode === 'learn' ? 'on' : ''} onClick={() => setMode('learn')}>Learning mode</button>
+    <div className="page">
+      <PageHead title="New test" icon="test" sub="Pick a language, mode and passage. The timer starts with your first key." />
+      <div className="setup-grid">
+        <div className="panel">
+          <div className="field"><span className="field-label"><Icon name="lang" size={14} />Language</span>
+            <div className="choices">{LANGS.map(([l, n, d, tone]) => <button key={l} className={`choice ${lang === l ? 'on' : ''}`} onClick={() => { setLang(l); setPick('') }}>
+              <span className={`badge-ic tone-${tone}`}><Icon name={l === 'en' ? 'font' : 'keyboard'} size={16} /></span><b>{n}</b><span className="muted">{d}</span></button>)}</div></div>
+
+          <div className="field"><span className="field-label"><Icon name="target" size={14} />Mode</span>
+            <div className="choices">
+              <button className={`choice ${mode === 'exam' ? 'on' : ''}`} onClick={() => setMode('exam')}><span className="badge-ic tone-orange"><Icon name="timer" size={16} /></span><b>Exam mode</b><span className="muted">Like the real test — result only at the end</span></button>
+              <button className={`choice ${mode === 'learn' ? 'on' : ''}`} onClick={() => setMode('learn')}><span className="badge-ic tone-green"><Icon name="highlight" size={16} /></span><b>Learning mode</b><span className="muted">Words turn green / red, keyboard shows next key</span></button>
+            </div></div>
+
+          <div className="field"><span className="field-label"><Icon name="passage" size={14} />Passage</span>
+            <div className="choices four">{SRCS.map(([k, ic, n, d]) => <button key={k} className={`choice ${src === k ? 'on' : ''}`} disabled={k === 'drill' && weakCount === 0} onClick={() => setSrc(k)}>
+              <span className="badge-ic tone-blue"><Icon name={ic} size={16} /></span><b>{n}</b><span className="muted">{d}</span></button>)}</div>
+            {src === 'pick' && <select className="inp" value={pick} onChange={e => setPick(e.target.value)}>
+              <option value="">— select a passage —</option>
+              {groupsOf(list).map(([g, ps]) => <optgroup key={g} label={g}>{ps.map(x => <option key={x.id} value={x.id}>{x.title}{x.custom ? ' ★' : ''}</option>)}</optgroup>)}
+            </select>}</div>
+
+          <div className="field"><span className="field-label"><Icon name="clock" size={14} />Time</span>
+            <div className="pill-row">{[1, 2, 5, 10, 15, 30, 0].map(m => <button key={m} className={`pill ${duration === m ? 'on' : ''}`} onClick={() => setDuration(m)}>{m ? `${m} min` : 'No limit'}</button>)}</div></div>
+
+          <div className="field"><span className="field-label"><Icon name="rules" size={14} />Options</span>
+            <div className="toggles">
+              <Toggle icon="eraser" title="Allow Backspace" sub={noBs ? 'Turned off for exams by your teacher' : 'Let me correct typing mistakes'} checked={backspace && !noBs} disabled={noBs} onChange={setBackspace} />
+              <Toggle icon="book" title="Type from the book" sub="Hide the passage on screen — every word checked at the end" checked={hidePassage} onChange={setHidePassage} />
+              <Toggle icon="eyeoff" title="Hide my typing" sub="Keeps your eyes on the passage, like copying from paper" checked={hide} onChange={setHide} />
+            </div></div>
         </div>
-      </label>
-      <p className="muted small">{mode === 'exam' ? 'Like the real test: passage on top, plain typing box, result only at the end.' : 'Shows each word green/red as you go, live speed and the keyboard map with the next key.'}</p>
-      <label className="fld"><span>Passage</span>
-        <select value={src} onChange={e => setSrc(e.target.value as typeof src)}>
-          <option value="random">Random passage (avoids recent ones)</option>
-          <option value="pick">Choose a passage</option>
-          <option value="words">Random common words (new every time)</option>
-          <option value="drill" disabled={weakCount === 0}>My mistakes drill ({weakCount} weak words)</option>
-        </select>
-      </label>
-      {src === 'pick' && <label className="fld"><span>Which one</span>
-        <select value={pick} onChange={e => setPick(e.target.value)}>
-          <option value="">— select —</option>
-          {groupsOf(list).map(([g, ps]) => <optgroup key={g} label={g}>{ps.map(x => <option key={x.id} value={x.id}>{x.title}{x.custom ? ' ★' : ''}</option>)}</optgroup>)}
-        </select></label>}
-      <label className="fld"><span>Time</span>
-        <select value={duration} onChange={e => setDuration(+e.target.value)}>
-          {[1, 2, 5, 10, 15, 30].map(m => <option key={m} value={m}>{m} minutes</option>)}
-          <option value={0}>No time limit</option>
-        </select></label>
-      <label className="chk"><input type="checkbox" checked={backspace && !noBs} disabled={noBs} onChange={e => setBackspace(e.target.checked)} /> Allow Backspace{noBs && <span className="muted small"> — turned off for exams by your teacher</span>}</label>
-      <label className="chk"><input type="checkbox" checked={hidePassage} onChange={e => setHidePassage(e.target.checked)} /> 📖 Hide passage — I am typing from the book (every word is checked at the end)</label>
-      <label className="chk"><input type="checkbox" checked={hide} onChange={e => setHide(e.target.checked)} /> Hide my typing (forces eyes on the passage — you can also switch it during the test)</label>
-      <button className="btn primary lg" onClick={go}>Start test</button>
+
+        <aside className="summary-card">
+          <h3><Icon name="submit" size={16} /> Your test</h3>
+          <div className="sum-row"><span>Language</span><b>{langName(lang)}</b></div>
+          <div className="sum-row"><span>Mode</span><b>{mode === 'exam' ? 'Exam' : 'Learning'}</b></div>
+          <div className="sum-row"><span>Passage</span><b>{chosen}</b></div>
+          <div className="sum-row"><span>Time</span><b>{duration ? `${duration} minutes` : 'No limit'}</b></div>
+          <div className="sum-row"><span>Backspace</span><b>{backspace && !noBs ? 'Allowed' : 'Off'}</b></div>
+          <button className="btn lg" onClick={go}><Icon name="play" size={15} /> Start test</button>
+          <span style={{ fontSize: 12.5, color: '#dfe3ff' }}>Timer starts with your first key.</span>
+        </aside>
       </div>
     </div>
   )
+}
+
+export function Toggle({ icon, title, sub, checked, onChange, disabled }: { icon?: string; title: string; sub?: string; checked: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+  return <label className="toggle-row">{icon && <span className="badge-ic tone-blue" style={{ width: 36, height: 36 }}><Icon name={icon} size={15} /></span>}
+    <span className="tr-text"><b>{title}</b>{sub && <span>{sub}</span>}</span>
+    <input type="checkbox" className="switch" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} /></label>
 }
 
 // ---------------------------------------------------------------- Lessons
@@ -363,38 +413,41 @@ export function Lessons({ start }: { start: Starter }) {
   const defaultRule = (cls?.unlock ? ruleText({ acc: cls.unlock.acc ?? 90, wpm: cls.unlock.wpm ?? 0, words: 0 }) : '90% accuracy') + (lw ? `, ${lw} words of practice` : '')
   return (
     <div className="page">
-      <PageHead title="Lessons" sub={unlockAll ? 'A step-by-step course. All lessons are open.' : `A step-by-step course. Pass each lesson (${defaultRule}) to unlock the next one.`} />
-      <div className="row gap wrap"><LangToggle lang={lang} set={setLang} />
-        <label className="chk"><input type="checkbox" checked={hide} onChange={e => setHide(e.target.checked)} /> Hide my typing in lessons</label></div>
-      <p className="muted small">Fingers on the home row (A S D F — J K L ;), feel the bumps on F and J, and use the on-screen keyboard instead of looking down.{lang !== 'en' && ' In Kruti Dev and Remington Gail the same keys type Hindi letters — the keyboard map shows which.'}</p>
+      <PageHead title="Lessons" icon="lessons" tone="violet" sub={unlockAll ? 'A step-by-step course. All lessons are open.' : `A step-by-step course. Pass each lesson (${defaultRule}) to unlock the next one.`} />
+      <div className="row gap wrap between"><LangToggle lang={lang} set={setLang} />
+        <div style={{ minWidth: 280 }}><Toggle icon="eyeoff" title="Hide my typing in lessons" checked={hide} onChange={setHide} /></div></div>
+      <div className="course-progress"><span className="badge-ic tone-grad" style={{ width: 46, height: 46, borderRadius: 14 }}><Icon name="trophy" size={19} /></span>
+        <div className="cp-bar"><b>{status.filter(x => x.passed).length} of {course.length} lessons passed</b><div className="progress-line" style={{ marginTop: 8 }}><div style={{ width: `${status.filter(x => x.passed).length / course.length * 100}%` }} /></div></div>
+        {firstOpen >= 0 && !(cur && cur.lessonOk) && <button className="btn primary" onClick={() => startStep(firstOpen)}>Continue: Lesson {firstOpen + 1} <Icon name="next" size={13} /></button>}</div>
+      <p className="muted small"><Icon name="info" size={13} /> Fingers on the home row (A S D F — J K L ;), feel the bumps on F and J, and use the on-screen keyboard instead of looking down.{lang !== 'en' && ' In Kruti Dev and Remington Gail the same keys type Hindi letters — the keyboard map shows which.'}</p>
       <div className="course">
         {course.map((l, i) => {
           const st = status[i], passed = st.passed, half = st.lessonOk && !st.passed, locked = !unlockAll && firstOpen >= 0 && i > firstOpen
           return (
             <button key={l.id} className={`step ${passed ? 'passed' : ''} ${half ? 'half' : ''} ${locked ? 'locked' : ''} ${i === firstOpen ? 'current' : ''}`} disabled={locked} onClick={() => startStep(i)} title={locked ? 'Finish the earlier lessons first' : ''}>
-              <span className="step-no">{passed ? '✓' : locked ? '🔒' : i + 1}</span>
+              <span className="step-no">{passed ? <Icon name="check" size={15} /> : locked ? <Icon name="lock" size={14} /> : i + 1}</span>
               <span className="step-body"><b>{l.name}</b>
                 <span className={lang === 'hi' ? 'kd' : lang === 'rg' ? 'dev' : 'mono'}>{lang === 'rg' ? [...l.newKeys.slice(0, 12)].map(c => krutidevToUnicode(c)).join(' ') : l.newKeys.slice(0, 12)}</span>
-                <span className="need">🎯 {st.rule.acc}%{st.rule.wpm ? ` · ${st.rule.wpm} WPM` : ''}</span>
-                {st.rule.passageId && <span className="need pass-need" title={titleOf(st.rule.passageId)}>📖 + {titleOf(st.rule.passageId)}</span>}
-                {st.rule.words > 0 && <span className="need words-need">✍ {Math.min(st.practised, st.rule.words)} / {st.rule.words} words{st.wordsOk && ' ✓'}</span>}
+                <span className="need"><Icon name="target" size={11} /> {st.rule.acc}%{st.rule.wpm ? ` · ${st.rule.wpm} WPM` : ''}</span>
+                {st.rule.passageId && <span className="need pass-need" title={titleOf(st.rule.passageId)}><Icon name="book" size={11} /> + {titleOf(st.rule.passageId)}</span>}
+                {st.rule.words > 0 && <span className="need words-need"><Icon name="keyboard" size={11} /> {Math.min(st.practised, st.rule.words)} / {st.rule.words} words{st.wordsOk && ' ✓'}</span>}
                 <span className="muted small">{passed ? `Passed · best ${st.bestAcc}% · ${st.bestWpm} WPM` : half ? (!st.passageOk ? 'Lesson done — type the passage' : 'Lesson done — practise more words') : st.tried ? `Best ${st.bestAcc}% · ${st.bestWpm} WPM` : locked ? 'Locked' : 'Not started'}</span></span>
             </button>)
         })}
       </div>
       {cur && (cur.lessonOk && !cur.passageOk
-        ? <div className="unlock-note"><span>🔒 Lesson {firstOpen + 1} done. To unlock Lesson {firstOpen + 2}, type <b>{titleOf(cur.rule.passageId)}</b> with {ruleText(cur.rule)}.</span>
-            <button className="btn primary" onClick={() => typePassage(cur.rule.passageId!)}>Type it now →</button></div>
+        ? <div className="unlock-note"><Icon name="lock" size={15} /><span style={{ flex: 1 }}>Lesson {firstOpen + 1} done. To unlock Lesson {firstOpen + 2}, type <b>{titleOf(cur.rule.passageId)}</b> with {ruleText(cur.rule)}.</span>
+            <button className="btn primary" onClick={() => typePassage(cur.rule.passageId!)}><Icon name="book" size={13} />Type it now</button></div>
         : cur.lessonOk && !cur.wordsOk
-        ? <div className="unlock-note"><span>✍ Lesson {firstOpen + 1}: you have practised {cur.practised} of {cur.rule.words} words. Type it {Math.ceil((cur.rule.words - cur.practised) / Math.max(1, splitWords(lessonText(course[firstOpen], lang, bank)).length))} more time(s) to unlock Lesson {firstOpen + 2}.</span>
-            <button className="btn primary" onClick={() => startStep(firstOpen)}>Practise now →</button></div>
-        : <button className="btn primary lg" style={{ alignSelf: 'flex-start' }} onClick={() => startStep(firstOpen)}>Continue: Lesson {firstOpen + 1} →</button>)}
+        ? <div className="unlock-note"><Icon name="keyboard" size={15} /><span style={{ flex: 1 }}>Lesson {firstOpen + 1}: you have practised {cur.practised} of {cur.rule.words} words. Type it {Math.ceil((cur.rule.words - cur.practised) / Math.max(1, splitWords(lessonText(course[firstOpen], lang, bank)).length))} more time(s) to unlock Lesson {firstOpen + 2}.</span>
+            <button className="btn primary" onClick={() => startStep(firstOpen)}><Icon name="repeat" size={13} />Practise now</button></div>
+        : null)}
 
-      <div className="panel"><h2 className="h-sub">Word repeat drill (book style)</h2>
+      <div className="panel"><h2 className="h-sub"><Icon name="repeat" size={16} />Word repeat drill (book style)</h2>
         <p className="muted small">Each word is typed 6 times in a row, like पाठ 1–13 in the book. Use your weak words, common words, or type your own list.</p>
         <div className="row gap wrap">
-          <button className="btn" disabled={!weak.length} onClick={() => runRepeat(weak.slice(0, 12), 'Repeat drill: my weak words')}>My weak words ({weak.length})</button>
-          <button className="btn" onClick={() => runRepeat([...bank].sort(() => Math.random() - 0.5).slice(0, 12), 'Repeat drill: common words')}>12 common words</button>
+          <button className="btn" disabled={!weak.length} onClick={() => runRepeat(weak.slice(0, 12), 'Repeat drill: my weak words')}><Icon name="mistakes" size={13} />My weak words ({weak.length})</button>
+          <button className="btn" onClick={() => runRepeat([...bank].sort(() => Math.random() - 0.5).slice(0, 12), 'Repeat drill: common words')}><Icon name="magic" size={13} />12 common words</button>
         </div>
         <input className={`inp ${kd}`} placeholder={lang === 'en' ? 'Your own words, separated by spaces' : 'Your own words (Kruti Dev keys or Hindi), separated by spaces'} value={drillWords} onChange={e => setDrillWords(e.target.value)} />
         <button className="btn" style={{ alignSelf: 'flex-start' }} disabled={!drillWords.trim()} onClick={() => {
@@ -402,7 +455,7 @@ export function Lessons({ start }: { start: Starter }) {
           if (lang === 'hi' && isDevanagari(drillWords)) ws = ws.map(unicodeToKrutidev)
           if (lang === 'rg' && !isDevanagari(drillWords)) ws = ws.map(krutidevToUnicode)
           runRepeat(ws, 'Repeat drill: my words')
-        }}>Start my word drill</button>
+        }}><Icon name="play" size={12} />Start my word drill</button>
       </div>
     </div>
   )
@@ -418,20 +471,25 @@ export function Mistakes({ start }: { start: Starter }) {
   const kd = fontCls(lang)
   return (
     <div className="page">
-      <PageHead title="My mistakes" sub="Every wrong word is saved here automatically, with drills to fix it." />
+      <PageHead title="My mistakes" icon="mistakes" tone="red" sub="Every wrong word is saved here automatically, with drills to fix it." />
       <LangToggle lang={lang} set={setLang} />
-      {weak.length === 0 && keys.length === 0 ? <p className="muted">No mistakes recorded yet in {langName(lang)}. Take a test and your wrong words will appear here automatically.</p> : <>
-        <div className="row gap">
+      <div className="cards">
+        <div className="card"><div className="lbl"><Icon name="spell" size={13} />Weak words</div><div className="val">{weak.length}</div></div>
+        <div className="card"><div className="lbl"><Icon name="keyboard" size={13} />Problem keys</div><div className="val">{keys.length}</div></div>
+        <div className="card"><div className="lbl"><Icon name="medal" size={13} />Mastered</div><div className="val">{mastered.length}</div></div>
+      </div>
+      {weak.length === 0 && keys.length === 0 ? <div className="empty"><Icon name="ok" size={16} />No mistakes recorded yet in {langName(lang)}. Take a test and your wrong words will appear here automatically.</div> : <>
+        <div className="continue-card">
+          <div className="cc-left"><span className="badge-ic tone-red" style={{ width: 50, height: 50, borderRadius: 15 }}><Icon name="target" size={20} /></span><div><b>Personal drill</b><span className="muted small">Your weak words twice each + similar words with the same problem keys. A word is "mastered" after {MASTERED_STREAK} correct in a row.</span></div></div>
           <button className="btn primary" onClick={() => start({ lang, mode: 'learn', duration: 0, text: buildDrill(p, lang, bank), title: 'My mistakes drill', source: 'drill' })}>
-            Start personal drill</button>
-          <span className="muted small">Your weak words twice each + similar words with the same problem keys. A word is "mastered" after {MASTERED_STREAK} correct in a row.</span>
+            <Icon name="play" size={13} />Start personal drill</button>
         </div>
 
-        {keys.length > 0 && <><h2 className="h-sub">Problem keys</h2>
+        {keys.length > 0 && <><h2 className="h-sub"><Icon name="keyboard" size={16} />Problem keys</h2>
           <div className="chips">{keys.map(k => { const d = describeKey(k.key, lang); return (
             <span key={k.key} className="chip lg">{d.glyph && <span className="kd big-kd">{d.glyph}</span>} {d.label} <b>×{k.count}</b></span>) })}</div></>}
 
-        <h2 className="h-sub">Weak words ({weak.length})</h2>
+        <h2 className="h-sub"><Icon name="spell" size={16} />Weak words ({weak.length})</h2>
         <table className="tbl">
           <thead><tr><th>Word</th><th>Times wrong</th><th>Last typed</th><th>Progress</th><th>Similar words to practise</th></tr></thead>
           <tbody>{weak.slice(0, 60).map(w => (
@@ -442,13 +500,15 @@ export function Mistakes({ start }: { start: Starter }) {
             </tr>))}</tbody>
         </table>
         {mastered.length > 0 && <p className="muted small">Mastered: <span className={kd}>{mastered.map(m => m.word).join('  ')}</span></p>}
-        <button className="btn ghost" onClick={() => { if (confirm('Clear all mistake history for ' + langName(lang) + '?')) updateProfile(pr => ({ ...pr, weak: Object.fromEntries(Object.entries(pr.weak).filter(([, w]) => w.lang !== lang)), charStats: { ...pr.charStats, [lang]: {} } })) }}>Reset mistake history</button>
+        <button className="btn ghost" onClick={() => { if (confirm('Clear all mistake history for ' + langName(lang) + '?')) updateProfile(pr => ({ ...pr, weak: Object.fromEntries(Object.entries(pr.weak).filter(([, w]) => w.lang !== lang)), charStats: { ...pr.charStats, [lang]: {} } })) }}><Icon name="eraser" size={13} />Reset mistake history</button>
       </>}
     </div>
   )
 }
 
 // ---------------------------------------------------------------- Library
+const groupIcon = (g: string) => g.startsWith('Class') ? 'teacher' : g.includes('पाठ') ? 'repeat' : g.includes('पत्र') ? 'passage' : g.includes('गति') ? 'bolt' : g.includes('प्रेक्टिस') ? 'medal' : g.startsWith('Book') ? 'book' : g.startsWith('My') ? 'star' : 'list'
+const groupTone = (g: string) => g.startsWith('Class') ? 'orange' : g.includes('पत्र') ? 'pink' : g.includes('गति') ? 'violet' : g.startsWith('Book') ? 'teal' : g.startsWith('My') ? 'orange' : 'blue'
 export function Library({ start }: { start: Starter }) {
   const passages = usePassages()
   const [lang, setLang] = useLang()
@@ -478,22 +538,23 @@ export function Library({ start }: { start: Starter }) {
 
   return (
     <div className="page">
-      <PageHead title="Passages" sub="Built-in passages, your own passages and Unicode ⇄ Kruti Dev converters." />
-      <div className="panel">
+      <PageHead title="Passages" icon="library" tone="teal" sub="Book pages, class passages, your own passages and Unicode ⇄ Kruti Dev converters." />
       <div className="row gap wrap between"><LangToggle lang={lang} set={setLang} />
-        <input className="inp search" placeholder="Search title or book page no. (e.g. 24)" value={q} onChange={e => setQ(e.target.value)} /></div>
+        <span className="search-box"><Icon name="search" size={14} /><input className="inp search" placeholder="Search title or book page no. (e.g. 24)" value={q} onChange={e => setQ(e.target.value)} /></span></div>
+      <div className="lib" style={{ gap: 12 }}>
       {groupsOf(list).map(([g, ps]) => <details key={g} className="lib-group" open={!!q || !g.startsWith('Book') || ps.length < 8}>
-      <summary><b>{g}</b> <span className="muted small">· {ps.length}</span></summary>
+      <summary><span className={`badge-ic tone-${groupTone(g)}`} style={{ width: 36, height: 36 }}><Icon name={groupIcon(g)} size={15} /></span><b>{g}</b> <span className="muted small">{ps.length} passages</span><Icon name="next" size={13} className="chev" /></summary>
       <div className="lib">
         {ps.map(p => (
           <div key={p.id} className="lib-item">
             <div className="row between">
-              <button className="link strong" onClick={() => setOpen(open === p.id ? null : p.id)}><span>{p.title}</span> {p.custom && '★'} <span className="muted small">· {splitWords(p.text).length} words</span></button>
-              <div className="row gap">
-                <button className="btn sm" onClick={() => start({ lang, mode: 'exam', text: p.text, title: p.title, source: p.id })}>Exam</button>
-                <button className="btn sm ghost" onClick={() => start({ lang, mode: 'learn', duration: 0, text: p.text, title: p.title, source: p.id })}>Learn</button>
-                <button className="link" onClick={() => setEditing({ id: p.id, text: p.text })}>edit</button>
-                {p.custom && <button className="link" onClick={() => setState(s => ({ ...s, customPassages: s.customPassages.filter(x => x.id !== p.id) }))}>delete</button>}
+              <button className="link strong" onClick={() => setOpen(open === p.id ? null : p.id)}><Icon name={open === p.id ? 'eyeoff' : 'eye'} size={13} /> <span>{p.title}</span> {p.custom && <Icon name="star" size={12} />} <span className="muted small">· {splitWords(p.text).length} words</span></button>
+              <div className="row gap wrap">
+                <button className="btn sm primary" onClick={() => start({ lang, mode: 'exam', text: p.text, title: p.title, source: p.id })}><Icon name="timer" size={12} />Exam</button>
+                <button className="btn sm" onClick={() => start({ lang, mode: 'learn', duration: 0, text: p.text, title: p.title, source: p.id })}><Icon name="highlight" size={12} />Learn</button>
+                {p.page && <button className="btn sm" title="Hide the passage and type from the printed book" onClick={() => start({ lang, mode: 'exam', text: p.text, title: p.title, source: p.id, hidePassage: true })}><Icon name="book" size={12} />From book</button>}
+                <button className="btn sm ghost icon-btn" title="Edit text" onClick={() => setEditing({ id: p.id, text: p.text })}><Icon name="edit" size={13} /><span className="sr">edit</span></button>
+                {p.custom && <button className="btn sm ghost icon-btn danger" title="Delete" onClick={() => setState(s => ({ ...s, customPassages: s.customPassages.filter(x => x.id !== p.id) }))}><Icon name="trash" size={13} /><span className="sr">delete</span></button>}
               </div>
             </div>
             {open === p.id && editing?.id !== p.id && <div className={`passage small-pass ${kd}`}>{p.text}</div>}
@@ -507,28 +568,28 @@ export function Library({ start }: { start: Starter }) {
           </div>))}
       </div></details>)}
 
-      </div><div className="panel"><h2 className="h-sub">Add your own passage</h2>
+      </div><div className="panel"><h2 className="h-sub"><Icon name="add" size={16} />Add your own passage</h2>
       <p className="muted small">{lang === 'rg' ? 'Paste Unicode Hindi from anywhere (or Kruti Dev text — it is converted to Unicode).' : lang === 'hi' ? 'Paste Hindi from anywhere — normal Unicode Hindi (from websites, news) is converted to Kruti Dev automatically. Kruti Dev text can be pasted as it is.' : 'Paste any English paragraph from a newspaper, book or old exam paper.'}</p>
       <input className="inp" placeholder="Title (optional)" value={title} onChange={e => setTitle(e.target.value)} />
       <textarea className="inp area" placeholder="Paste passage here…" value={text} onChange={e => setText(e.target.value)} />
       {text && lang !== 'en' && <div className={`passage small-pass ${kd}`}>{preview}</div>}
       <div className="row gap">
-        <button className="btn primary" onClick={() => { add(title, text); setTitle(''); setText('') }} disabled={!text.trim()}>Save passage</button>
-        <label className="btn ghost">Import .txt file<input type="file" accept=".txt,text/plain" hidden onChange={e => e.target.files?.[0] && importFile(e.target.files[0])} /></label>
+        <button className="btn primary" onClick={() => { add(title, text); setTitle(''); setText('') }} disabled={!text.trim()}><Icon name="check" size={13} />Save passage</button>
+        <label className="btn ghost"><Icon name="import" size={13} />Import .txt file<input type="file" accept=".txt,text/plain" hidden onChange={e => e.target.files?.[0] && importFile(e.target.files[0])} /></label>
       </div>
 
-      </div><div className="panel"><h2 className="h-sub">Unicode → Kruti Dev converter</h2>
+      </div><div className="panel"><h2 className="h-sub"><Icon name="sync" size={16} />Unicode → Kruti Dev converter</h2>
       <textarea className="inp area" placeholder="Paste Unicode Hindi (e.g. from Google, news websites)…" value={conv} onChange={e => setConv(e.target.value)} />
       {conv && <>
         <div className="passage small-pass kd">{unicodeToKrutidev(conv)}</div>
-        <button className="btn sm" onClick={() => navigator.clipboard?.writeText(unicodeToKrutidev(conv))}>Copy Kruti Dev text</button>
+        <button className="btn sm" onClick={() => navigator.clipboard?.writeText(unicodeToKrutidev(conv))}><Icon name="copy" size={12} />Copy Kruti Dev text</button>
       </>}
 
-      </div><div className="panel"><h2 className="h-sub">Kruti Dev → Unicode converter</h2>
+      </div><div className="panel"><h2 className="h-sub"><Icon name="sync" size={16} />Kruti Dev → Unicode converter</h2>
       <textarea className="inp area kd" placeholder="Paste Kruti Dev text…" value={conv2} onChange={e => setConv2(e.target.value)} />
       {conv2 && <>
         <div className="passage small-pass dev">{krutidevToUnicode(conv2)}</div>
-        <button className="btn sm" onClick={() => navigator.clipboard?.writeText(krutidevToUnicode(conv2))}>Copy Unicode text</button>
+        <button className="btn sm" onClick={() => navigator.clipboard?.writeText(krutidevToUnicode(conv2))}><Icon name="copy" size={12} />Copy Unicode text</button>
       </>}
       </div>
     </div>
@@ -553,17 +614,17 @@ export function Progress() {
   }
   return (
     <div className="page">
-      <PageHead title="Progress" sub="Your speed and accuracy over time." />
+      <PageHead title="Progress" icon="progress" tone="green" sub="Your speed and accuracy over time." />
       <div className="row gap wrap"><LangToggle lang={lang} set={setLang} />
         <div className="seg">{(['exam', 'learn', 'all'] as const).map(m => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{m === 'exam' ? 'Exam tests' : m === 'learn' ? 'Learning' : 'All'}</button>)}</div></div>
       <div className="cards">
-        <div className="card"><div className="lbl">Tests</div><div className="val">{rs.length}</div></div>
-        <div className="card"><div className="lbl">This week avg</div><div className="val">{avg(week.map(r => r.stats.netWpm))}<small> WPM</small></div></div>
-        <div className="card"><div className="lbl">This week accuracy</div><div className="val">{avg(week.map(r => r.stats.accuracy))}%</div></div>
-        <div className="card"><div className="lbl">Total practice (all)</div><div className="val">{totalMin}<small> min</small></div></div>
+        <div className="card"><div className="lbl"><Icon name="list" size={13} />Tests</div><div className="val">{rs.length}</div></div>
+        <div className="card"><div className="lbl"><Icon name="gauge" size={13} />This week avg</div><div className="val">{avg(week.map(r => r.stats.netWpm))}<small> WPM</small></div></div>
+        <div className="card"><div className="lbl"><Icon name="target" size={13} />This week accuracy</div><div className="val">{avg(week.map(r => r.stats.accuracy))}%</div></div>
+        <div className="card"><div className="lbl"><Icon name="clock" size={13} />Total practice (all)</div><div className="val">{totalMin}<small> min</small></div></div>
       </div>
       {last.length >= 2 ? <Chart data={last} target={lang === 'en' ? p.settings.targetEn : p.settings.targetHi} /> : <p className="muted">Take at least 2 tests to see your graph.</p>}
-      <div className="row between"><h2 className="h-sub">History</h2><button className="btn sm ghost" onClick={exportCsv}>Export CSV</button></div>
+      <div className="row between"><h2 className="h-sub"><Icon name="list" size={16} />History</h2><button className="btn sm" onClick={exportCsv}><Icon name="export" size={12} />Export CSV</button></div>
       <ResultTable results={rs.slice().reverse()} onDelete={id => updateProfile(pr => ({ ...pr, results: pr.results.filter(r => r.id !== id) }))} />
     </div>
   )
@@ -611,28 +672,30 @@ export function SettingsPage({ fontOk, onFont }: { fontOk: boolean; onFont: () =
   const me = useCloud().me
   return (
     <div className="page setup">
-      <PageHead title="Settings" sub="Font, test defaults, student profiles and backup." />
-      <div className="panel"><h2 className="h-sub">Kruti Dev font</h2>
-      <p className={fontOk ? 'ok-txt' : 'bad-txt'}>{fontOk ? '✔ Kruti Dev font is working on this computer.' : '✖ Kruti Dev font not found. Kruti Dev Hindi will show as English letters.'}</p>
+      <PageHead title="Settings" icon="settings" tone="violet" sub="Font, test defaults, student profiles and backup." />
+      <div className="panel"><h2 className="h-sub"><Icon name="font" size={16} />Kruti Dev font</h2>
+      <p className={fontOk ? 'ok-txt' : 'bad-txt'}><Icon name={fontOk ? 'ok' : 'bad'} size={15} /> {fontOk ? 'Kruti Dev font is working on this computer.' : 'Kruti Dev font not found. Kruti Dev Hindi will show as English letters.'}</p>
       <p className="muted small">Choose the Kruti Dev 010 font file (usually <code>K010.TTF</code>, from C:\Windows\Fonts or any typing software). It is saved inside this app, so you only do it once per computer/browser. Remington Gail does not need it.</p>
-      <label className="btn">Load font file (.ttf)<input type="file" accept=".ttf,.otf,.woff,.woff2" hidden onChange={async e => { const f = e.target.files?.[0]; if (f) { try { await saveFontFile(f); onFont() } catch { alert('Could not read that font file.') } } }} /></label>
+      <label className="btn"><Icon name="upload" size={13} />Load font file (.ttf)<input type="file" accept=".ttf,.otf,.woff,.woff2" hidden onChange={async e => { const f = e.target.files?.[0]; if (f) { try { await saveFontFile(f); onFont() } catch { alert('Could not read that font file.') } } }} /></label>
 
-      </div><div className="panel"><h2 className="h-sub">Test defaults</h2>
+      </div><div className="panel"><h2 className="h-sub"><Icon name="rules" size={16} />Test defaults</h2>
       <ThemePicker />
       <label className="fld"><span>Default time</span><select value={st.duration} onChange={e => set({ duration: +e.target.value })}>{[1, 2, 5, 10, 15, 30].map(m => <option key={m} value={m}>{m} minutes</option>)}</select></label>
       <label className="fld"><span>Hindi target (WPM)</span><input className="inp num" type="number" value={st.targetHi} onChange={e => set({ targetHi: +e.target.value })} /></label>
       <label className="fld"><span>English target (WPM)</span><input className="inp num" type="number" value={st.targetEn} onChange={e => set({ targetEn: +e.target.value })} /></label>
       <label className="fld"><span>Daily goal (minutes)</span><input className="inp num" type="number" value={st.dailyGoalMin} onChange={e => set({ dailyGoalMin: +e.target.value })} /></label>
       <label className="fld"><span>Text size</span><input type="range" min={18} max={44} value={st.fontSize} onChange={e => set({ fontSize: +e.target.value })} /> {st.fontSize}px</label>
-      <label className="chk"><input type="checkbox" checked={st.allowBackspace} onChange={e => set({ allowBackspace: e.target.checked })} /> Allow Backspace by default</label>
-      <label className="chk"><input type="checkbox" checked={st.hideTextInExam} onChange={e => set({ hideTextInExam: e.target.checked })} /> Hide typing in exam mode by default</label>
-      <label className="chk"><input type="checkbox" checked={st.hideTextInLessons} onChange={e => set({ hideTextInLessons: e.target.checked })} /> Hide typing in lessons and learning mode by default</label>
-      <label className="chk"><input type="checkbox" checked={st.highlightWords} onChange={e => set({ highlightWords: e.target.checked })} /> Highlight right / wrong words while typing (learning mode)</label>
-      <label className="chk"><input type="checkbox" checked={st.liveStats} onChange={e => set({ liveStats: e.target.checked })} /> Show live speed, errors and accuracy while typing (exam and learning)</label>
-      <label className="chk"><input type="checkbox" checked={st.sound} onChange={e => set({ sound: e.target.checked })} /> Key sounds (click when right, buzz when wrong)</label>
-      <label className="chk"><input type="checkbox" checked={st.showKeyboard} onChange={e => set({ showKeyboard: e.target.checked })} /> Show keyboard map in learning mode</label>
+      <div className="toggles">
+      <Toggle icon="eraser" title="Allow Backspace by default" checked={st.allowBackspace} onChange={v => set({ allowBackspace: v })} />
+      <Toggle icon="eyeoff" title="Hide typing in exam mode by default" checked={st.hideTextInExam} onChange={v => set({ hideTextInExam: v })} />
+      <Toggle icon="eyeoff" title="Hide typing in lessons and learning mode by default" checked={st.hideTextInLessons} onChange={v => set({ hideTextInLessons: v })} />
+      <Toggle icon="highlight" title="Highlight right / wrong words while typing (learning mode)" checked={st.highlightWords} onChange={v => set({ highlightWords: v })} />
+      <Toggle icon="gauge" title="Show live speed, errors and accuracy while typing (exam and learning)" checked={st.liveStats} onChange={v => set({ liveStats: v })} />
+      <Toggle icon="sound" title="Key sounds (click when right, buzz when wrong)" checked={st.sound} onChange={v => set({ sound: v })} />
+      <Toggle icon="keyboard" title="Show keyboard map in learning mode" checked={st.showKeyboard} onChange={v => set({ showKeyboard: v })} />
+      </div>
 
-      </div>{me ? <AccountPanel /> : <div className="panel"><h2 className="h-sub">Offline profiles (this computer only)</h2>
+      </div>{me ? <AccountPanel /> : <div className="panel"><h2 className="h-sub"><Icon name="users" size={16} />Offline profiles (this computer only)</h2>
       <p className="muted small">For practice without an account. Students of the class should log in instead, so Karan can see their progress.</p>
       <table className="tbl"><tbody>{profiles.filter(pr => !pr.cloud).map(pr => (
         <tr key={pr.id}><td>{pr.name} {pr.id === current && <b>(active)</b>}</td>
@@ -641,11 +704,11 @@ export function SettingsPage({ fontOk, onFont }: { fontOk: boolean; onFont: () =
       <div className="row gap"><input className="inp" placeholder="New profile name" value={newName} onChange={e => setNewName(e.target.value)} />
         <button className="btn" disabled={!newName.trim()} onClick={() => { addProfile(newName.trim()); setNewName('') }}>Add</button></div>
       </div>}
-      {!me && <div className="panel"><h2 className="h-sub">Backup</h2>
+      {!me && <div className="panel"><h2 className="h-sub"><Icon name="download" size={16} />Backup</h2>
       <p className="muted small">Offline profiles are stored in this browser only. Take a backup to move them to another computer.</p>
       <div className="row gap">
-        <button className="btn" onClick={() => download(`typing-backup-${todayKey()}.json`, JSON.stringify(getState()), 'application/json')}>Download backup</button>
-        <label className="btn ghost">Restore backup<input type="file" accept=".json" hidden onChange={async e => {
+        <button className="btn" onClick={() => download(`typing-backup-${todayKey()}.json`, JSON.stringify(getState()), 'application/json')}><Icon name="download" size={13} />Download backup</button>
+        <label className="btn ghost"><Icon name="upload" size={13} />Restore backup<input type="file" accept=".json" hidden onChange={async e => {
           const f = e.target.files?.[0]; if (!f) return
           try { const s = JSON.parse(await f.text()); if (!s.profiles || !s.data) throw 0; if (confirm('Replace all current data with this backup?')) { replaceState(s); location.reload() } }
           catch { alert('That is not a valid backup file.') }
@@ -660,14 +723,14 @@ function AccountPanel() {
   const me = useCloud().me!
   const [pw, setPw] = useState(''), [pw2, setPw2] = useState(''), [msg, setMsg] = useState('')
   return (
-    <div className="panel"><h2 className="h-sub">My account</h2>
+    <div className="panel"><h2 className="h-sub"><Icon name="key" size={16} />My account</h2>
       <p><b>{me.full_name}</b> <span className="muted">· username <code>{me.username}</code>{me.batch && ` · ${me.batch}`}{me.role === 'admin' && ' · Admin'}</span></p>
       <p className="muted small">Your results are saved online. Log in on any computer or phone to continue where you left off.</p>
       <h3 className="h-sub" style={{ fontSize: 15 }}>Change password</h3>
       <div className="row gap wrap">
         <input className="inp" style={{ maxWidth: 220 }} type="password" placeholder="New password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" />
         <input className="inp" style={{ maxWidth: 220 }} type="password" placeholder="Repeat new password" value={pw2} onChange={e => setPw2(e.target.value)} autoComplete="new-password" />
-        <button className="btn" disabled={pw.length < 6 || pw !== pw2} onClick={async () => { try { await changeMyPassword(pw); setPw(''); setPw2(''); setMsg('✔ Password changed.') } catch (e) { setMsg('✖ ' + (e as Error).message) } }}>Save password</button>
+        <button className="btn" disabled={pw.length < 6 || pw !== pw2} onClick={async () => { try { await changeMyPassword(pw); setPw(''); setPw2(''); setMsg('✔ Password changed.') } catch (e) { setMsg('✖ ' + (e as Error).message) } }}><Icon name="check" size={13} />Save password</button>
       </div>
       <p className="muted small">{pw && pw.length < 6 ? 'At least 6 characters.' : pw2 && pw !== pw2 ? 'The two passwords do not match.' : msg}</p>
     </div>
@@ -693,8 +756,8 @@ export function useTheme(): [Theme, (t: Theme) => void] {
 function ThemePicker() {
   const [t, set] = useTheme()
   return <label className="fld"><span>Look</span><div className="seg">
-    <button className={t === 'light' ? 'on' : ''} onClick={() => set('light')}>☀️ Day mode</button>
-    <button className={t === 'dark' ? 'on' : ''} onClick={() => set('dark')}>🌙 Night mode</button></div></label>
+    <button className={t === 'light' ? 'on' : ''} onClick={() => set('light')}><Icon name="sun" size={13} />Day mode</button>
+    <button className={t === 'dark' ? 'on' : ''} onClick={() => set('dark')}><Icon name="moon" size={13} />Night mode</button></div></label>
 }
 
 // ---------------------------------------------------------------- Alt codes
@@ -709,11 +772,11 @@ export function AltCodes() {
   const enAlt = EN_ALT.filter(x => m(x.name + x.code + x.ch))
   return (
     <div className="page">
-      <PageHead title="Alt codes & special keys" sub="Hold Alt, type the number on the numpad (Num Lock on), then release Alt. Works in MS Word, LibreOffice on Windows and in this app.">
-        <input className="inp search" placeholder="Search… e.g. क्र, ऊ, bracket, rupee" value={q} onChange={e => setQ(e.target.value)} />
+      <PageHead title="Alt codes & special keys" icon="altcodes" tone="orange" sub="Hold Alt, type the number on the numpad (Num Lock on), then release Alt. Works in MS Word, LibreOffice on Windows and in this app.">
+        <span className="search-box"><Icon name="search" size={14} /><input className="inp search" placeholder="Search… e.g. क्र, ऊ, bracket, rupee" value={q} onChange={e => setQ(e.target.value)} /></span>
       </PageHead>
 
-      <Section title="Kruti Dev — Alt codes" sub="Letters that are not printed on any key. The same codes work in Remington Gail mode here.">
+      <Section icon="altcodes" title="Kruti Dev — Alt codes" sub="Letters that are not printed on any key. The same codes work in Remington Gail mode here.">
         <div className="alt-grid">
           {kdAlt.map(x => (
             <button key={x.ch} className="alt-card" onClick={() => copy(x.ch)} title="Click to copy">
@@ -724,7 +787,7 @@ export function AltCodes() {
         </div>
       </Section>
 
-      <Section title="Kruti Dev — tricky keys" sub="These are on the keyboard but students often can't find them.">
+      <Section icon="keyboard" title="Kruti Dev — tricky keys" sub="These are on the keyboard but students often can't find them.">
         <table className="tbl">
           <thead><tr><th>Hindi</th><th>Press</th><th>Looks like</th></tr></thead>
           <tbody>{kdKeys.map(x => (
@@ -732,11 +795,11 @@ export function AltCodes() {
         </table>
       </Section>
 
-      <Section title="Try it here" sub="Type with the Kruti Dev font — try Alt + 0216 for क्र.">
+      <Section icon="edit" title="Try it here" sub="Type with the Kruti Dev font — try Alt + 0216 for क्र.">
         <textarea className="typebox kd short" value={tryKd} onChange={e => setTryKd(e.target.value)} placeholder="Practice Alt codes here…" />
       </Section>
 
-      <Section title="English — common Alt codes" sub="Useful for office, court and form-filling work.">
+      <Section icon="font" title="English — common Alt codes" sub="Useful for office, court and form-filling work.">
         <div className="alt-grid">
           {enAlt.map(x => (
             <button key={x.code} className="alt-card" onClick={() => copy(x.ch)} title="Click to copy">

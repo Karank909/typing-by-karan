@@ -8,10 +8,12 @@ import { Icon } from './components/ui'
 import { LogoMark, Wordmark } from './components/Logo'
 import './extra.css'
 import './theme.css'
+import './design.css'
 
 applyTheme(initialTheme())
 import { useProfile, useStore, setState, loadSavedFont, saveFontFile, krutidevInstalled } from './lib/store'
 
+const GROUP_START: Record<string, string> = { home: 'Practice', progress: 'Track', settings: 'Account' }
 const SHORT: Record<string, string> = { mistakes: 'Mistakes', altcodes: 'Alt', library: 'Passages' }
 const TABS = [
   ['home', 'Home'], ['practice', 'Test'], ['lessons', 'Lessons'], ['mistakes', 'My mistakes'],
@@ -90,7 +92,7 @@ export default function App() {
   if (cloud.status === 'loading') return <div className="login-wrap"><div className="muted">Loading…</div></div>
   // logged out (or first visit): a clean full-page login, no sidebar
   if (!me && (tab === 'login' || !guestChosen())) return <Login canSkip onDone={() => navTo('home')}
-    corner={<button className="theme-btn corner" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀️ Day' : '🌙 Night'}</button>} />
+    corner={<button className="theme-btn corner" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />{theme === 'dark' ? 'Day' : 'Night'}</button>} />
 
   return (
     <div className="shell">
@@ -98,24 +100,25 @@ export default function App() {
         <button className="logo" onClick={() => navTo('home')} aria-label="Typing by Karan home">
           <LogoMark size={42} /><div><Wordmark /><span className="logo-sub">Kruti Dev · Remington · English</span></div>
         </button>
-        <nav aria-label="Main">{tabs.map(([k, n]) => (
-          <button key={k} className={highlighted === k ? 'on' : ''} aria-current={highlighted === k ? 'page' : undefined} title={n} onClick={() => navTo(k)}>
-            <Icon name={k === 'practice' ? 'test' : k} size={19} /><span className="lbl-long">{n}</span><span className="lbl-short">{SHORT[k] ?? n}</span>
-          </button>
+        <nav aria-label="Main">{tabs.map(([k, n]) => (<span key={k} style={{ display: 'contents' }}>
+          {GROUP_START[k] && <div className="nav-label">{GROUP_START[k]}</div>}
+          <button className={highlighted === k ? 'on' : ''} aria-current={highlighted === k ? 'page' : undefined} title={n} onClick={() => navTo(k)}>
+            <Icon name={k} size={18} /><span className="lbl-long">{n}</span><span className="lbl-short">{SHORT[k] ?? n}</span>
+          </button></span>
         ))}</nav>
         <div className="side-foot">
           {me ? <>
             <div className="who"><span className="av">{me.full_name.trim()[0]?.toUpperCase()}</span><div><b>{me.full_name}</b>
-              <span>{admin ? 'Admin' : me.batch || 'Student'} · {cloud.sync === 'saving' ? 'saving…' : cloud.sync === 'offline' ? '⚠ offline, will save later' : '✓ saved online'}</span></div></div>
-            <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode">{theme === 'dark' ? '☀️ Day' : '🌙 Night'}</button>
-              <button className="theme-btn" onClick={async () => { if (busy.current && !confirm(LEAVE_MSG)) return; busy.current = false; await logout(); go('login', { force: true }) }}>Log out</button></div>
+              <span><i className={`sync-dot ${cloud.sync}`} />{cloud.sync === 'saving' ? 'Saving…' : cloud.sync === 'offline' ? 'Offline — saves later' : 'Saved online'} · {admin ? 'Admin' : me.batch || 'Student'}</span></div></div>
+            <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />{theme === 'dark' ? 'Day' : 'Night'}</button>
+              <button className="theme-btn" onClick={async () => { if (busy.current && !confirm(LEAVE_MSG)) return; busy.current = false; await logout(); go('login', { force: true }) }}><Icon name="logout" size={14} />Log out</button></div>
           </> : <>
             <label className="muted small" htmlFor="profile-select">Practising as (offline)</label>
             <select id="profile-select" className="profile" value={current} onChange={e => setState(s => ({ ...s, current: e.target.value }))}>
               {profiles.filter(pr => !pr.cloud).map(pr => <option key={pr.id} value={pr.id}>{pr.name}</option>)}
             </select>
-            <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode">{theme === 'dark' ? '☀️ Day' : '🌙 Night'}</button>
-              <button className="theme-btn login-btn" onClick={() => navTo('login')}>Log in</button></div>
+            <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />{theme === 'dark' ? 'Day' : 'Night'}</button>
+              <button className="theme-btn login-btn" onClick={() => navTo('login')}><Icon name="login" size={14} />Log in</button></div>
           </>}
         </div>
       </aside>
