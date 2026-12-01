@@ -1,0 +1,270 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useStore, uid, type Lang, type ProfileData, type ClassCfg, type Passage } from './lib/store'
+import { adminList, adminState, adminCreate, adminSetPassword, adminUpdate, adminDelete, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
+import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
+import { splitWords } from './lib/diff'
+import { activeWeak } from './lib/coach'
+import { PageHead } from './components/ui'
+import { ResultTable, Chart, download } from './pages'
+
+const SITE = 'https://typing-by-karan.vercel.app'
+const LN: Record<Lang, string> = { hi: 'Kruti Dev', rg: 'Remington', en: 'English' }
+const fontCls = (l: Lang) => l === 'hi' ? 'kd' : l === 'rg' ? 'dev' : ''
+const ago = (iso?: string | null) => {
+  if (!iso) return 'Never'
+  const d = (Date.now() - Date.parse(iso)) / 864e5
+  if (d < 1 / 24) return 'Just now'
+  if (d < 1) return `${Math.round(d * 24)} h ago`
+  if (d < 2) return 'Yesterday'
+  return `${Math.floor(d)} days ago`
+}
+const isToday = (iso?: string | null) => !!iso && new Date(iso).toDateString() === new Date().toDateString()
+const genPassword = () => { const w = ['type', 'key', 'fast', 'star', 'desk', 'ink', 'book', 'page']; return w[Math.floor(Math.random() * w.length)] + (1000 + Math.floor(Math.random() * 9000)) }
+const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 14)
+
+type View = 'students' | 'add' | 'class' | 'passages'
+
+export function Admin() {
+  const me = useCloud().me
+  const [view, setView] = useState<View>('students')
+  const [rows, setRows] = useState<StudentRow[] | null>(null)
+  const [err, setErr] = useState('')
+  const [open, setOpen] = useState<string | null>(null)
+  const reload = () => adminList().then(r => { setRows(r); setErr('') }).catch(e => setErr((e as Error).message))
+  useEffect(() => { reload() }, [])
+  if (me?.role !== 'admin') return <div className="empty">Only the admin can open this page.</div>
+  const student = rows?.find(r => r.id === open)
+
+  return (
+    <div className="page">
+      <PageHead title="Admin panel" sub="Your class — students, their progress, and the rules everyone follows." />
+      <div className="seg">
+        {([['students', 'Students'], ['add', '+ Add student'], ['class', 'Class rules & notice'], ['passages', 'Class passages']] as [View, string][]).map(([k, n]) =>
+          <button key={k} className={view === k ? 'on' : ''} onClick={() => { setView(k); setOpen(null) }}>{n}</button>)}
+      </div>
+      {err && <div className="banner"><span>✖ {err}</span><button className="btn sm" onClick={reload}>Try again</button></div>}
+      {view === 'students' && (student ? <StudentDetail s={student} onBack={() => setOpen(null)} onChanged={reload} meId={me.id} /> :
+        rows ? <StudentList rows={rows} onOpen={setOpen} onAdd={() => setView('add')} /> : !err && <p className="muted">Loading students…</p>)}
+      {view === 'add' && <AddStudent batches={[...new Set((rows ?? []).map(r => r.batch).filter(Boolean))]} onDone={reload} />}
+      {view === 'class' && <ClassRules />}
+      {view === 'passages' && <ClassPassages />}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- student list
+function StudentList({ rows, onOpen, onAdd }: { rows: StudentRow[]; onOpen: (id: string) => void; onAdd: () => void }) {
+  const [q, setQ] = useState('')
+  const [batch, setBatch] = useState('')
+  const [sort, setSort] = useState<'name' | 'active' | 'wpm' | 'acc'>('active')
+  const batches = [...new Set(rows.map(r => r.batch).filter(Boolean))]
+  const students = rows.filter(r => r.role === 'student')
+  const sm = (r: StudentRow) => r.summary as Partial<Summary>
+  const list = useMemo(() => rows
+    .filter(r => (!batch || r.batch === batch) && (!q || (r.full_name + ' ' + r.username + ' ' + r.phone).toLowerCase().includes(q.toLowerCase())))
+    .sort((a, b) => sort === 'name' ? a.full_name.localeCompare(b.full_name)
+      : sort === 'wpm' ? Math.max(...Object.values(sm(b).best ?? { x: 0 })) - Math.max(...Object.values(sm(a).best ?? { x: 0 }))
+      : sort === 'acc' ? (sm(b).acc7 ?? 0) - (sm(a).acc7 ?? 0)
+      : (Date.parse(sm(b).last ?? '') || 0) - (Date.parse(sm(a).last ?? '') || 0)), [rows, q, batch, sort])
+  const wk = students.map(sm).filter(s => s.tests7)
+  const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0
+  const exportCsv = () => {
+    const head = ['name', 'username', 'batch', 'phone', 'active', 'last_practice', 'tests', 'tests_7d', 'minutes_7d', 'accuracy_7d', 'best_krutidev', 'best_remington', 'best_english', 'lessons_hi', 'lessons_en']
+    const body = list.map(r => { const s = sm(r); return [r.full_name, r.username, r.batch, r.phone, r.active ? 'yes' : 'no', s.last ?? '', s.tests ?? 0, s.tests7 ?? 0, s.minutes7 ?? 0, s.acc7 ?? 0, s.best?.hi ?? 0, s.best?.rg ?? 0, s.best?.en ?? 0, s.lessons?.hi ?? 0, s.lessons?.en ?? 0].map(v => `"${String(v).replace(/"/g, "'")}"`).join(',') })
+    download('class-report.csv', [head.join(','), ...body].join('\n'), 'text/csv')
+  }
+  return <>
+    <div className="cards">
+      <div className="card big"><div className="lbl">Students</div><div className="val">{students.filter(s => s.active).length}<small> active</small></div></div>
+      <div className="card"><div className="lbl">Practised today</div><div className="val">{students.filter(s => isToday(sm(s).last)).length}</div></div>
+      <div className="card"><div className="lbl">Tests this week</div><div className="val">{students.reduce((a, s) => a + (sm(s).tests7 ?? 0), 0)}</div></div>
+      <div className="card"><div className="lbl">Class accuracy (7 days)</div><div className="val">{avg(wk.map(s => s.acc7 ?? 0))}%</div></div>
+    </div>
+    <div className="row gap wrap between">
+      <div className="row gap wrap">
+        <input className="inp search" placeholder="Search name, username, phone" value={q} onChange={e => setQ(e.target.value)} />
+        <select className="inp" style={{ width: 'auto' }} value={batch} onChange={e => setBatch(e.target.value)}><option value="">All batches</option>{batches.map(b => <option key={b}>{b}</option>)}</select>
+        <select className="inp" style={{ width: 'auto' }} value={sort} onChange={e => setSort(e.target.value as typeof sort)}>
+          <option value="active">Last practice first</option><option value="name">Name A–Z</option><option value="wpm">Best speed</option><option value="acc">Best accuracy</option></select>
+      </div>
+      <div className="row gap"><button className="btn ghost" onClick={exportCsv}>Export CSV</button><button className="btn primary" onClick={onAdd}>+ Add student</button></div>
+    </div>
+    {list.length === 0 ? <div className="empty">{rows.length <= 1 ? 'No students yet. Click “+ Add student” to create the first login.' : 'No student matches.'}</div> :
+    <table className="tbl admin-tbl">
+      <thead><tr><th>Student</th><th>Last practice</th><th>This week</th><th>Best WPM <span className="muted">KD · RG · EN</span></th><th>Accuracy</th><th>Lessons</th><th /></tr></thead>
+      <tbody>{list.map(r => { const s = sm(r); return (
+        <tr key={r.id} className={r.active ? '' : 'off'} onClick={() => onOpen(r.id)} style={{ cursor: 'pointer' }}>
+          <td><b>{r.full_name}</b>{r.role === 'admin' && <span className="tag">admin</span>}{!r.active && <span className="tag bad">disabled</span>}<div className="muted small">{r.username}{r.batch && ` · ${r.batch}`}</div></td>
+          <td className={isToday(s.last) ? 'ok-txt' : ''}>{ago(s.last)}</td>
+          <td>{s.tests7 ?? 0} tests · {s.minutes7 ?? 0} min</td>
+          <td><b>{s.best?.hi ?? 0}</b> · <b>{s.best?.rg ?? 0}</b> · <b>{s.best?.en ?? 0}</b></td>
+          <td>{s.tests7 ? <span className={(s.acc7 ?? 0) >= 90 ? 'ok-txt' : (s.acc7 ?? 0) < 75 ? 'bad-txt' : ''}>{s.acc7}%</span> : <span className="muted">—</span>}</td>
+          <td>{s.lessons?.hi ?? 0} Hindi · {s.lessons?.en ?? 0} Eng</td>
+          <td><button className="btn sm">Open</button></td>
+        </tr>) })}</tbody>
+    </table>}
+  </>
+}
+
+// ---------------------------------------------------------------- one student
+function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: () => void; onChanged: () => void; meId: string }) {
+  const [data, setData] = useState<ProfileData | null>(null)
+  const [lang, setLang] = useState<Lang>('hi')
+  const [form, setForm] = useState({ full_name: s.full_name, batch: s.batch, phone: s.phone, active: s.active })
+  const [pw, setPw] = useState('')
+  const [msg, setMsg] = useState('')
+  const self = s.id === meId
+  useEffect(() => { adminState(s.id).then(setData).catch(e => setMsg('✖ ' + (e as Error).message)) }, [s.id])
+  const act = async (f: () => Promise<unknown>, ok: string) => { try { await f(); setMsg('✔ ' + ok); onChanged() } catch (e) { setMsg('✖ ' + (e as Error).message) } }
+  const rs = data?.results.filter(r => r.lang === lang) ?? []
+  const exams = rs.filter(r => r.mode === 'exam').slice(-40)
+  const weak = data ? activeWeak(data, lang) : []
+  const sm = s.summary as Partial<Summary>
+  return <>
+    <div className="row gap wrap between">
+      <button className="btn ghost" onClick={onBack}>← All students</button>
+      {msg && <span className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</span>}
+    </div>
+    <div className="panel">
+      <div className="row gap wrap between"><div><h2 className="h-sub" style={{ margin: 0 }}>{s.full_name}</h2>
+        <span className="muted">username <code>{s.username}</code> · joined {new Date(s.created_at).toLocaleDateString('en-IN')} · last practice {ago(sm.last)}</span></div>
+        <div className="row gap"><span className="chip">{sm.tests ?? 0} tests</span><span className="chip">{sm.minutes ?? 0} min total</span></div></div>
+      <div className="form-grid">
+        <label><span>Name</span><input className="inp" value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></label>
+        <label><span>Batch</span><input className="inp" value={form.batch} onChange={e => setForm({ ...form, batch: e.target.value })} placeholder="e.g. Morning 8 AM" /></label>
+        <label><span>Phone</span><input className="inp" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></label>
+        <label className="chk" style={{ alignSelf: 'end' }}><input type="checkbox" checked={form.active} disabled={self} onChange={e => setForm({ ...form, active: e.target.checked })} /> Account active (can log in)</label>
+      </div>
+      <div className="row gap wrap"><button className="btn primary" onClick={() => act(() => adminUpdate(s.id, form), 'Saved.')}>Save details</button></div>
+      <div className="row gap wrap">
+        <input className="inp" style={{ maxWidth: 220 }} placeholder="New password" value={pw} onChange={e => setPw(e.target.value)} />
+        <button className="btn ghost sm" onClick={() => setPw(genPassword())}>Suggest</button>
+        <button className="btn" disabled={pw.length < 6} onClick={() => act(() => adminSetPassword(s.id, pw), `Password changed. New password: ${pw}`)}>Reset password</button>
+      </div>
+      <div className="row gap wrap danger-row">
+        <button className="btn ghost" onClick={() => confirm(`Delete all practice results and mistakes of ${s.full_name}? The login stays.`) && act(async () => { await adminResetProgress(s.id); setData(await adminState(s.id)) }, 'Progress cleared.')}>Clear progress</button>
+        {!self && <button className="btn ghost danger" onClick={() => confirm(`Delete ${s.full_name}'s account and ALL their results? This cannot be undone.`) && act(async () => { await adminDelete(s.id); onBack() }, 'Deleted.')}>Delete account</button>}
+      </div>
+    </div>
+
+    <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{LN[l]}</button>)}</div>
+    {!data ? <p className="muted">Loading results…</p> : <>
+      <div className="cards">
+        <div className="card"><div className="lbl">Best exam speed</div><div className="val">{sm.best?.[lang] ?? 0}<small> WPM</small></div></div>
+        <div className="card"><div className="lbl">Lessons passed</div><div className="val">{sm.lessons?.[lang] ?? 0}</div></div>
+        <div className="card"><div className="lbl">Tests in {LN[lang]}</div><div className="val">{rs.length}</div></div>
+        <div className="card bad"><div className="lbl">Weak words</div><div className="val">{weak.length}</div></div>
+      </div>
+      {exams.length >= 2 ? <Chart data={exams} target={lang === 'en' ? data.settings.targetEn : data.settings.targetHi} /> : <p className="muted small">Not enough {LN[lang]} exam tests for a graph yet.</p>}
+      {weak.length > 0 && <div className="panel"><h2 className="h-sub">Words {s.full_name.split(' ')[0]} gets wrong</h2>
+        <div className="chips">{weak.slice(0, 40).map(w => <span key={w.word} className="chip lg"><span className={fontCls(lang)} style={{ fontSize: 20 }}>{w.word}</span> <b>×{w.wrong}</b></span>)}</div></div>}
+      {rs.length > 0 && <ResultTable results={rs.slice().reverse().slice(0, 100)} />}
+    </>}
+  </>
+}
+
+// ---------------------------------------------------------------- add student
+function AddStudent({ batches, onDone }: { batches: string[]; onDone: () => void }) {
+  const [f, setF] = useState({ full_name: '', username: '', password: genPassword(), batch: batches[0] ?? '', phone: '', role: 'student' as 'student' | 'admin' })
+  const [userEdited, setUserEdited] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [made, setMade] = useState<{ name: string; username: string; password: string } | null>(null)
+  const card = made ? `Typing by Karan — login\nWebsite: ${SITE}\nName: ${made.name}\nUsername: ${made.username}\nPassword: ${made.password}` : ''
+  const submit = async () => {
+    setBusy(true); setErr('')
+    try {
+      await adminCreate({ ...f, username: f.username.trim().toLowerCase() })
+      setMade({ name: f.full_name, username: f.username.trim().toLowerCase(), password: f.password })
+      setF({ ...f, full_name: '', username: '', password: genPassword(), phone: '' }); setUserEdited(false)
+      onDone()
+    } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
+  return <div className="panel setup">
+    <h2 className="h-sub">Add a student</h2>
+    <p className="muted small">The student logs in with this username and password on any computer or phone. They can change the password later in Settings.</p>
+    <div className="form-grid">
+      <label><span>Full name</span><input className="inp" value={f.full_name} autoFocus onChange={e => setF({ ...f, full_name: e.target.value, username: userEdited ? f.username : slug(e.target.value) })} placeholder="e.g. Priya Sahu" /></label>
+      <label><span>Username</span><input className="inp" value={f.username} onChange={e => { setUserEdited(true); setF({ ...f, username: e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '') }) }} placeholder="e.g. priya" /></label>
+      <label><span>Password</span><div className="row gap"><input className="inp" value={f.password} onChange={e => setF({ ...f, password: e.target.value })} /><button className="btn ghost sm" onClick={() => setF({ ...f, password: genPassword() })}>New</button></div></label>
+      <label><span>Batch</span><input className="inp" list="batches" value={f.batch} onChange={e => setF({ ...f, batch: e.target.value })} placeholder="e.g. Morning 8 AM" /><datalist id="batches">{batches.map(b => <option key={b} value={b} />)}</datalist></label>
+      <label><span>Phone (optional)</span><input className="inp" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} /></label>
+      <label><span>Role</span><select className="inp" value={f.role} onChange={e => setF({ ...f, role: e.target.value as 'student' | 'admin' })}><option value="student">Student</option><option value="admin">Admin (another teacher)</option></select></label>
+    </div>
+    {err && <p className="bad-txt">✖ {err}</p>}
+    <button className="btn primary lg" style={{ alignSelf: 'flex-start' }} disabled={busy || !f.full_name.trim() || f.username.length < 3 || f.password.length < 6} onClick={submit}>{busy ? 'Creating…' : 'Create login'}</button>
+    {made && <div className="cred">
+      <b>✔ Login created — give this to {made.name}:</b>
+      <pre>{card}</pre>
+      <div className="row gap"><button className="btn sm" onClick={() => navigator.clipboard?.writeText(card)}>Copy</button>
+        <a className="btn sm ghost" href={`https://wa.me/?text=${encodeURIComponent(card)}`} target="_blank" rel="noreferrer">Send on WhatsApp</a></div>
+    </div>}
+  </div>
+}
+
+// ---------------------------------------------------------------- class rules
+function ClassRules() {
+  const cls = useStore(s => s.cls) ?? {}
+  const [f, setF] = useState<ClassCfg>(cls)
+  const [msg, setMsg] = useState('')
+  const num = (v: string) => v === '' ? undefined : Math.max(0, +v)
+  const fixes = Object.keys(cls.edits ?? {}).length
+  const save = async (patch: Partial<ClassCfg>) => { try { await saveClass(patch); setMsg('✔ Saved — students get it when they open the site.') } catch (e) { setMsg('✖ ' + (e as Error).message) } }
+  return <div className="panel setup">
+    <h2 className="h-sub">Notice board</h2>
+    <p className="muted small">Shown at the top of every student's Home page. Leave empty to hide.</p>
+    <textarea className="inp area" value={f.notice ?? ''} onChange={e => setF({ ...f, notice: e.target.value })} placeholder="e.g. Tomorrow 10-minute Hindi test at 8 AM. Come 10 minutes early." />
+    <h2 className="h-sub">Rules for all students</h2>
+    <label className="chk"><input type="checkbox" checked={!!f.unlockAll} onChange={e => setF({ ...f, unlockAll: e.target.checked })} /> Unlock all lessons (students don't need 90% to open the next one)</label>
+    <label className="chk"><input type="checkbox" checked={!!f.noBackspaceInExam} onChange={e => setF({ ...f, noBackspaceInExam: e.target.checked })} /> No Backspace in exam tests (like the real exam)</label>
+    <label className="fld"><span>Exam time</span><select value={f.examDuration ?? ''} onChange={e => setF({ ...f, examDuration: num(e.target.value) })}>
+      <option value="">Student chooses</option>{[1, 2, 5, 10, 15, 30].map(m => <option key={m} value={m}>{m} minutes</option>)}</select></label>
+    <label className="fld"><span>Hindi target (WPM)</span><input className="inp num" type="number" value={f.targetHi ?? ''} placeholder="25" onChange={e => setF({ ...f, targetHi: num(e.target.value) })} /></label>
+    <label className="fld"><span>English target (WPM)</span><input className="inp num" type="number" value={f.targetEn ?? ''} placeholder="30" onChange={e => setF({ ...f, targetEn: num(e.target.value) })} /></label>
+    <label className="fld"><span>Daily goal (minutes)</span><input className="inp num" type="number" value={f.dailyGoalMin ?? ''} placeholder="30" onChange={e => setF({ ...f, dailyGoalMin: num(e.target.value) })} /></label>
+    <div className="row gap wrap"><button className="btn primary" onClick={() => save({ notice: f.notice, unlockAll: f.unlockAll, noBackspaceInExam: f.noBackspaceInExam, examDuration: f.examDuration, targetHi: f.targetHi, targetEn: f.targetEn, dailyGoalMin: f.dailyGoalMin })}>Save for the class</button>
+      {msg && <span className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</span>}</div>
+    <h2 className="h-sub">Book text fixes</h2>
+    <p className="muted small">When you fix a wrong word in a book passage (on the result screen or in Passages → edit), the fix goes to every student. {fixes} passage{fixes === 1 ? '' : 's'} fixed so far.</p>
+    {fixes > 0 && <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => confirm('Undo all your book text fixes for the class?') && save({ edits: {} })}>Undo all fixes</button>}
+  </div>
+}
+
+// ---------------------------------------------------------------- class passages
+function ClassPassages() {
+  const list = useStore(s => s.cls?.passages) ?? []
+  const [lang, setLang] = useState<Lang>('hi')
+  const [both, setBoth] = useState(true)
+  const [title, setTitle] = useState('')
+  const [text, setText] = useState('')
+  const [msg, setMsg] = useState('')
+  const conv = (l: Lang, t: string) => l === 'hi' ? (isDevanagari(t) ? unicodeToKrutidev(t) : t) : l === 'rg' ? (isDevanagari(t) ? t.normalize('NFC') : krutidevToUnicode(t)) : t
+  const clean = text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
+  const add = async () => {
+    const langs: Lang[] = lang !== 'en' && both ? ['hi', 'rg'] : [lang]
+    const t = title.trim() || `Class passage ${list.length + 1}`
+    const ps: Passage[] = langs.map(l => ({ id: 'cls-' + uid(), lang: l, title: t, text: conv(l, clean), format: clean.includes('\n') }))
+    try { await saveClass({ passages: [...ps, ...list] }); setTitle(''); setText(''); setMsg(`✔ Added for ${langs.map(l => LN[l]).join(' and ')}.`) } catch (e) { setMsg('✖ ' + (e as Error).message) }
+  }
+  const remove = async (id: string) => { try { await saveClass({ passages: list.filter(p => p.id !== id) }) } catch (e) { setMsg('✖ ' + (e as Error).message) } }
+  return <>
+    <div className="panel setup">
+      <h2 className="h-sub">Add a passage for the whole class</h2>
+      <p className="muted small">It appears for every student under Passages → “Class passages (from Karan)” and in random tests. Paste Unicode Hindi (from news sites, Google) or Kruti Dev text — it is converted for you.</p>
+      <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{l === 'hi' ? 'Hindi (Kruti Dev)' : l === 'rg' ? 'Hindi (Remington Gail)' : 'English'}</button>)}</div>
+      {lang !== 'en' && <label className="chk"><input type="checkbox" checked={both} onChange={e => setBoth(e.target.checked)} /> Add it for both Kruti Dev and Remington Gail</label>}
+      <input className="inp" placeholder="Title, e.g. CG Vyapam 2025 paper" value={title} onChange={e => setTitle(e.target.value)} />
+      <textarea className="inp area" rows={8} placeholder="Paste the passage…" value={text} onChange={e => setText(e.target.value)} />
+      {clean && lang !== 'en' && <div className={`passage small-pass ${fontCls(lang)}`}>{conv(lang, clean)}</div>}
+      <div className="row gap wrap"><button className="btn primary" disabled={splitWords(clean).length < 5} onClick={add}>Add for the class</button>
+        {clean && <span className="muted small">{splitWords(clean).length} words</span>}
+        {msg && <span className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</span>}</div>
+    </div>
+    <div className="panel"><h2 className="h-sub">Class passages ({list.length})</h2>
+      {list.length === 0 ? <p className="muted">None yet.</p> :
+      <table className="tbl"><thead><tr><th>Title</th><th>Language</th><th>Words</th><th /></tr></thead>
+        <tbody>{list.map(p => <tr key={p.id}><td>{p.title}</td><td>{LN[p.lang]}</td><td>{splitWords(p.text).length}</td>
+          <td><button className="link" onClick={() => confirm(`Remove "${p.title}" (${LN[p.lang]}) for everyone?`) && remove(p.id)}>remove</button></td></tr>)}</tbody></table>}
+    </div>
+  </>
+}

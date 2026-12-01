@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { BUILTIN, buildBank } from './data'
 import {
   useProfile, useLang, useStore, updateProfile, editPassage, resetPassage, setState, getState, replaceState, addProfile, deleteProfile, uid, saveFontFile,
-  type Lang, type Mode, type Passage, type Result, type Settings,
+  type Lang, type Mode, type Passage, type Result, type Settings, type ClassCfg,
 } from './lib/store'
+import { isAdmin, saveClass, useCloud, changeMyPassword } from './lib/cloud'
 import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
 import { activeWeak, buildDrill, describeKey, learnFromOps, courseFor, UNLOCK_ACCURACY, repeatDrill, lessonText, MASTERED_STREAK, randomWordsTest, similarWords, topProblemKeys } from './lib/coach'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
@@ -34,15 +35,30 @@ function fixNthWord(text: string, n: number, kind: FixKind, word: string) {
   })
   return done ? out : out.replace(/\s*$/, '') + ' ' + word
 }
-export function getPassages(): Passage[] {
-  const s = getState(), edits = s.passageEdits ?? {}
-  return [...BUILTIN, ...s.customPassages].map(p => edits[p.id] !== undefined ? { ...p, text: edits[p.id] } : p)
+const CLASS_GROUP = 'Class passages (from Karan)'
+function mergePassages(custom: Passage[], edits: Record<string, string> | undefined, cls: ClassCfg | undefined): Passage[] {
+  const classPs = (cls?.passages ?? []).map(p => ({ ...p, cls: true, group: CLASS_GROUP }))
+  const all = { ...(cls?.edits ?? {}), ...(edits ?? {}) }
+  return [...classPs, ...BUILTIN, ...custom].map(p => all[p.id] !== undefined ? { ...p, text: all[p.id], edited: true } : p)
 }
-
+export function getPassages(): Passage[] {
+  const s = getState()
+  return mergePassages(s.customPassages, s.passageEdits, s.cls)
+}
 export function usePassages(): Passage[] {
   const custom = useStore(s => s.customPassages)
   const edits = useStore(s => s.passageEdits)
-  return useMemo(() => [...BUILTIN, ...custom].map(p => edits?.[p.id] !== undefined ? { ...p, text: edits[p.id], edited: true } : p), [custom, edits])
+  const cls = useStore(s => s.cls)
+  return useMemo(() => mergePassages(custom, edits, cls), [custom, edits, cls])
+}
+/** Fixing a scanned passage: Karan's fixes go to the whole class, a student's stay on their computer. */
+function fixPassage(id: string, text: string) {
+  if (isAdmin()) saveClass({ edits: { ...(getState().cls?.edits ?? {}), [id]: text } }).catch(e => alert('Could not save the fix for the class: ' + (e as Error).message))
+  else editPassage(id, text)
+}
+function restorePassage(id: string) {
+  resetPassage(id)
+  if (isAdmin()) { const e = { ...(getState().cls?.edits ?? {}) }; delete e[id]; saveClass({ edits: e }).catch(() => {}) }
 }
 export function useBank(lang: Lang) {
   const all = usePassages()
@@ -66,6 +82,7 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
   const p = useProfile()
   const name = useStore(s => s.profiles.find(x => x.id === s.current)?.name ?? '')
   const passages = usePassages()
+  const notice = useStore(s => s.cls?.notice?.trim())
   const today = p.results.filter(r => r.date.slice(0, 10) === todayKey())
   const mins = Math.round(today.reduce((a, r) => a + r.stats.seconds, 0) / 60)
   const goal = p.settings.dailyGoalMin
@@ -83,6 +100,7 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
   const R = 46, C = 2 * Math.PI * R
   return (
     <div className="page">
+      {notice && <div className="notice"><b>📢 Notice from Karan</b><p>{notice}</p></div>}
       <div className="hero">
         <div className="hero-text">
           <span className="hero-kicker">{greet}{name ? `, ${name}` : ''}</span>
@@ -130,7 +148,7 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
   )
 }
 
-function ResultTable({ results, onDelete }: { results: Result[]; onDelete?: (id: string) => void }) {
+export function ResultTable({ results, onDelete }: { results: Result[]; onDelete?: (id: string) => void }) {
   return (
     <table className="tbl">
       <thead><tr><th>Date</th><th>Lang</th><th>Mode</th><th>Passage</th><th>Net WPM</th><th>Accuracy</th><th>Mistakes</th>{onDelete && <th />}</tr></thead>
@@ -149,7 +167,7 @@ function ResultTable({ results, onDelete }: { results: Result[]; onDelete?: (id:
 // ---------------------------------------------------------------- Practice
 type Phase = { k: 'setup' } | { k: 'run'; cfg: TestConfig; key: number } | { k: 'result'; cfg: TestConfig; r: Result; ops: Op[]; notReached: string[]; typed: string }
 
-export const PAGE_NAMES: Record<string, string> = { home: 'Home', practice: 'New test', lessons: 'Lessons', mistakes: 'My mistakes', library: 'Passages', progress: 'Progress', altcodes: 'Alt codes', settings: 'Settings' }
+export const PAGE_NAMES: Record<string, string> = { home: 'Home', practice: 'New test', lessons: 'Lessons', mistakes: 'My mistakes', library: 'Passages', progress: 'Progress', altcodes: 'Alt codes', settings: 'Settings', admin: 'Admin panel', login: 'Log in' }
 
 export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
   initial: TestConfig | null; clearInitial: () => void; origin: string; goBack: () => void; setBusy: (b: boolean) => void
@@ -185,13 +203,13 @@ export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
       if (i >= 0 && i + 1 < course.length && phase.r.stats.accuracy >= UNLOCK_ACCURACY) {
         const l = course[i + 1]
         nextLabel = `Next: Lesson ${i + 2} — ${l.name} →`
-        next = () => run({ ...cfg, text: lessonText(l, cfg.lang, buildBank(cfg.lang, [...BUILTIN, ...getState().customPassages])), title: `Lesson ${i + 2}: ${l.name}`, source: `course-${l.id}-${cfg.lang}` })
+        next = () => run({ ...cfg, text: lessonText(l, cfg.lang, buildBank(cfg.lang, getPassages())), title: `Lesson ${i + 2}: ${l.name}`, source: `course-${l.id}-${cfg.lang}` })
       } else if (i >= 0 && phase.r.stats.accuracy < UNLOCK_ACCURACY) nextLabel = `Get ${UNLOCK_ACCURACY}% accuracy to unlock the next lesson`
     }
     const passage = getPassages().find(x => x.id === cfg.source)
     const fixWord = passage ? (n: number, kind: FixKind, word: string) => {
       const text = fixNthWord(passage.text, n, kind, word)
-      editPassage(passage.id, text)
+      fixPassage(passage.id, text)
       const exp = splitWords(text), got = splitWords(phase.typed)
       const { ops, notReached } = compareWords(exp, got, normFor(cfg.lang))
       const stats = computeStats(ops, cfg.duration ? notReached.length : 0, exp.length, phase.r.stats.seconds, got.length)
@@ -207,7 +225,7 @@ export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
       onBack={goBack}
       onDrill={() => {
         const prof = getState().data[getState().current]
-        const bank = buildBank(cfg.lang, [...BUILTIN, ...getState().customPassages])
+        const bank = buildBank(cfg.lang, getPassages())
         run({ ...cfg, mode: 'learn', duration: 0, hideText: prof.settings.hideTextInLessons, title: 'My mistakes drill', source: 'drill', text: buildDrill(prof, cfg.lang, bank) })
       }} />
   }
@@ -226,6 +244,7 @@ function Setup({ onStart }: { onStart: (c: TestConfig) => void }) {
   const [backspace, setBackspace] = useState(st.allowBackspace)
   const [hide, setHide] = useState(st.hideTextInExam)
   const [hidePassage, setHidePassage] = useState(false)
+  const noBs = !!useStore(s => s.cls?.noBackspaceInExam) && mode === 'exam'
   useEffect(() => { setHide(mode === 'exam' ? st.hideTextInExam : st.hideTextInLessons) }, [mode, st.hideTextInExam, st.hideTextInLessons])
   const bank = useBank(lang)
   const list = passages.filter(x => x.lang === lang)
@@ -241,7 +260,7 @@ function Setup({ onStart }: { onStart: (c: TestConfig) => void }) {
     } else if (src === 'pick') { const ps = list.find(x => x.id === pick)!; text = ps.text; title = ps.title; source = ps.id }
     else if (src === 'words') { text = randomWordsTest(bank, 250); title = 'Random words'; source = 'words' }
     else { text = buildDrill(p, lang, bank); title = 'My mistakes drill'; source = 'drill' }
-    onStart({ lang, mode, text, title, source, duration, allowBackspace: backspace, hideText: hide, hidePassage, showKeyboard: st.showKeyboard, fontSize: st.fontSize })
+    onStart({ lang, mode, text, title, source, duration, allowBackspace: backspace && !noBs, hideText: hide, hidePassage, showKeyboard: st.showKeyboard, fontSize: st.fontSize })
   }
 
   return (
@@ -275,7 +294,7 @@ function Setup({ onStart }: { onStart: (c: TestConfig) => void }) {
           {[1, 2, 5, 10, 15, 30].map(m => <option key={m} value={m}>{m} minutes</option>)}
           <option value={0}>No time limit</option>
         </select></label>
-      <label className="chk"><input type="checkbox" checked={backspace} onChange={e => setBackspace(e.target.checked)} /> Allow Backspace</label>
+      <label className="chk"><input type="checkbox" checked={backspace && !noBs} disabled={noBs} onChange={e => setBackspace(e.target.checked)} /> Allow Backspace{noBs && <span className="muted small"> — turned off for exams by your teacher</span>}</label>
       <label className="chk"><input type="checkbox" checked={hidePassage} onChange={e => setHidePassage(e.target.checked)} /> 📖 Hide passage — I am typing from the book (every word is checked at the end)</label>
       <label className="chk"><input type="checkbox" checked={hide} onChange={e => setHide(e.target.checked)} /> Hide my typing (forces eyes on the passage — you can also switch it during the test)</label>
       <button className="btn primary lg" onClick={go}>Start test</button>
@@ -295,6 +314,7 @@ export function Lessons({ start }: { start: Starter }) {
   const setHide = (v: boolean) => updateProfile(pr => ({ ...pr, settings: { ...pr.settings, hideTextInLessons: v } }))
   const [drillWords, setDrillWords] = useState('')
   const firstOpen = course.findIndex(l => best(l.id) < UNLOCK_ACCURACY)
+  const unlockAll = !!useStore(s => s.cls?.unlockAll)
   const kd = fontCls(lang)
   const startStep = (i: number) => { const l = course[i]; start({ lang, mode: 'learn', duration: 0, hideText: hide, text: lessonText(l, lang, bank), title: `Lesson ${i + 1}: ${l.name}`, source: `course-${l.id}-${lang}` }) }
   const weak = activeWeak(p, lang).map(w => w.word)
@@ -307,7 +327,7 @@ export function Lessons({ start }: { start: Starter }) {
       <p className="muted small">Fingers on the home row (A S D F — J K L ;), feel the bumps on F and J, and use the on-screen keyboard instead of looking down.{lang !== 'en' && ' In Kruti Dev and Remington Gail the same keys type Hindi letters — the keyboard map shows which.'}</p>
       <div className="course">
         {course.map((l, i) => {
-          const b = best(l.id), passed = b >= UNLOCK_ACCURACY, locked = firstOpen >= 0 && i > firstOpen
+          const b = best(l.id), passed = b >= UNLOCK_ACCURACY, locked = !unlockAll && firstOpen >= 0 && i > firstOpen
           return (
             <button key={l.id} className={`step ${passed ? 'passed' : ''} ${locked ? 'locked' : ''} ${i === firstOpen ? 'current' : ''}`} disabled={locked} onClick={() => startStep(i)} title={locked ? 'Finish the earlier lessons first' : ''}>
               <span className="step-no">{passed ? '✓' : locked ? '🔒' : i + 1}</span>
@@ -429,9 +449,9 @@ export function Library({ start }: { start: Starter }) {
             {editing?.id === p.id && <div className="edit-box">
               <textarea className={`inp area ${kd}`} rows={10} value={editing.text} onChange={e => setEditing({ id: p.id, text: e.target.value })} />
               <div className="row gap wrap">
-                <button className="btn sm primary" onClick={() => { if (p.custom) setState(s => ({ ...s, customPassages: s.customPassages.map(x => x.id === p.id ? { ...x, text: editing.text } : x) })); else editPassage(p.id, editing.text); setEditing(null) }}>Save</button>
+                <button className="btn sm primary" onClick={() => { if (p.custom) setState(s => ({ ...s, customPassages: s.customPassages.map(x => x.id === p.id ? { ...x, text: editing.text } : x) })); else fixPassage(p.id, editing.text); setEditing(null) }}>Save</button>
                 <button className="btn sm ghost" onClick={() => setEditing(null)}>Cancel</button>
-                {!p.custom && 'edited' in p && <button className="btn sm ghost" onClick={() => { resetPassage(p.id); setEditing(null) }}>Restore original</button>}
+                {!p.custom && 'edited' in p && <button className="btn sm ghost" onClick={() => { restorePassage(p.id); setEditing(null) }}>Restore original</button>}
               </div></div>}
           </div>))}
       </div></details>)}
@@ -498,7 +518,7 @@ export function Progress() {
   )
 }
 
-function Chart({ data, target }: { data: Result[]; target: number }) {
+export function Chart({ data, target }: { data: Result[]; target: number }) {
   const W = 720, H = 240, P = 36
   const maxW = Math.max(target + 5, ...data.map(d => d.stats.netWpm)) * 1.1
   const x = (i: number) => P + (i * (W - 2 * P)) / Math.max(1, data.length - 1)
@@ -522,7 +542,7 @@ function Chart({ data, target }: { data: Result[]; target: number }) {
   )
 }
 
-function download(name: string, content: string, type: string) {
+export function download(name: string, content: string, type: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([content], { type }))
   a.download = name; a.click()
@@ -537,6 +557,7 @@ export function SettingsPage({ fontOk, onFont }: { fontOk: boolean; onFont: () =
   const st = p.settings
   const set = (patch: Partial<Settings>) => updateProfile(pr => ({ ...pr, settings: { ...pr.settings, ...patch } }))
   const [newName, setNewName] = useState('')
+  const me = useCloud().me
   return (
     <div className="page setup">
       <PageHead title="Settings" sub="Font, test defaults, student profiles and backup." />
@@ -546,11 +567,12 @@ export function SettingsPage({ fontOk, onFont }: { fontOk: boolean; onFont: () =
       <label className="btn">Load font file (.ttf)<input type="file" accept=".ttf,.otf,.woff,.woff2" hidden onChange={async e => { const f = e.target.files?.[0]; if (f) { try { await saveFontFile(f); onFont() } catch { alert('Could not read that font file.') } } }} /></label>
 
       </div><div className="panel"><h2 className="h-sub">Test defaults</h2>
+      <ThemePicker />
       <label className="fld"><span>Default time</span><select value={st.duration} onChange={e => set({ duration: +e.target.value })}>{[1, 2, 5, 10, 15, 30].map(m => <option key={m} value={m}>{m} minutes</option>)}</select></label>
       <label className="fld"><span>Hindi target (WPM)</span><input className="inp num" type="number" value={st.targetHi} onChange={e => set({ targetHi: +e.target.value })} /></label>
       <label className="fld"><span>English target (WPM)</span><input className="inp num" type="number" value={st.targetEn} onChange={e => set({ targetEn: +e.target.value })} /></label>
       <label className="fld"><span>Daily goal (minutes)</span><input className="inp num" type="number" value={st.dailyGoalMin} onChange={e => set({ dailyGoalMin: +e.target.value })} /></label>
-      <label className="fld"><span>Text size</span><input type="range" min={16} max={34} value={st.fontSize} onChange={e => set({ fontSize: +e.target.value })} /> {st.fontSize}px</label>
+      <label className="fld"><span>Text size</span><input type="range" min={18} max={44} value={st.fontSize} onChange={e => set({ fontSize: +e.target.value })} /> {st.fontSize}px</label>
       <label className="chk"><input type="checkbox" checked={st.allowBackspace} onChange={e => set({ allowBackspace: e.target.checked })} /> Allow Backspace by default</label>
       <label className="chk"><input type="checkbox" checked={st.hideTextInExam} onChange={e => set({ hideTextInExam: e.target.checked })} /> Hide typing in exam mode by default</label>
       <label className="chk"><input type="checkbox" checked={st.hideTextInLessons} onChange={e => set({ hideTextInLessons: e.target.checked })} /> Hide typing in lessons and learning mode by default</label>
@@ -559,17 +581,17 @@ export function SettingsPage({ fontOk, onFont }: { fontOk: boolean; onFont: () =
       <label className="chk"><input type="checkbox" checked={st.sound} onChange={e => set({ sound: e.target.checked })} /> Key sounds (click when right, buzz when wrong)</label>
       <label className="chk"><input type="checkbox" checked={st.showKeyboard} onChange={e => set({ showKeyboard: e.target.checked })} /> Show keyboard map in learning mode</label>
 
-      </div><div className="panel"><h2 className="h-sub">Students / profiles</h2>
-      <p className="muted small">Each profile keeps its own results and mistakes — useful for your typing class.</p>
-      <table className="tbl"><tbody>{profiles.map(pr => (
+      </div>{me ? <AccountPanel /> : <div className="panel"><h2 className="h-sub">Offline profiles (this computer only)</h2>
+      <p className="muted small">For practice without an account. Students of the class should log in instead, so Karan can see their progress.</p>
+      <table className="tbl"><tbody>{profiles.filter(pr => !pr.cloud).map(pr => (
         <tr key={pr.id}><td>{pr.name} {pr.id === current && <b>(active)</b>}</td>
           <td>{pr.id !== current && <button className="link" onClick={() => setState(s => ({ ...s, current: pr.id }))}>switch</button>}</td>
           <td>{profiles.length > 1 && <button className="link" onClick={() => confirm(`Delete ${pr.name} and all their results?`) && deleteProfile(pr.id)}>delete</button>}</td></tr>))}</tbody></table>
-      <div className="row gap"><input className="inp" placeholder="New student name" value={newName} onChange={e => setNewName(e.target.value)} />
+      <div className="row gap"><input className="inp" placeholder="New profile name" value={newName} onChange={e => setNewName(e.target.value)} />
         <button className="btn" disabled={!newName.trim()} onClick={() => { addProfile(newName.trim()); setNewName('') }}>Add</button></div>
-
-      </div><div className="panel"><h2 className="h-sub">Backup</h2>
-      <p className="muted small">Data is stored in this browser only. Take a backup to move it to another computer.</p>
+      </div>}
+      {!me && <div className="panel"><h2 className="h-sub">Backup</h2>
+      <p className="muted small">Offline profiles are stored in this browser only. Take a backup to move them to another computer.</p>
       <div className="row gap">
         <button className="btn" onClick={() => download(`typing-backup-${todayKey()}.json`, JSON.stringify(getState()), 'application/json')}>Download backup</button>
         <label className="btn ghost">Restore backup<input type="file" accept=".json" hidden onChange={async e => {
@@ -578,9 +600,50 @@ export function SettingsPage({ fontOk, onFont }: { fontOk: boolean; onFont: () =
           catch { alert('That is not a valid backup file.') }
         }} /></label>
       </div>
-      </div>
+      </div>}
     </div>
   )
+}
+
+function AccountPanel() {
+  const me = useCloud().me!
+  const [pw, setPw] = useState(''), [pw2, setPw2] = useState(''), [msg, setMsg] = useState('')
+  return (
+    <div className="panel"><h2 className="h-sub">My account</h2>
+      <p><b>{me.full_name}</b> <span className="muted">· username <code>{me.username}</code>{me.batch && ` · ${me.batch}`}{me.role === 'admin' && ' · Admin'}</span></p>
+      <p className="muted small">Your results are saved online. Log in on any computer or phone to continue where you left off.</p>
+      <h3 className="h-sub" style={{ fontSize: 15 }}>Change password</h3>
+      <div className="row gap wrap">
+        <input className="inp" style={{ maxWidth: 220 }} type="password" placeholder="New password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" />
+        <input className="inp" style={{ maxWidth: 220 }} type="password" placeholder="Repeat new password" value={pw2} onChange={e => setPw2(e.target.value)} autoComplete="new-password" />
+        <button className="btn" disabled={pw.length < 6 || pw !== pw2} onClick={async () => { try { await changeMyPassword(pw); setPw(''); setPw2(''); setMsg('✔ Password changed.') } catch (e) { setMsg('✖ ' + (e as Error).message) } }}>Save password</button>
+      </div>
+      <p className="muted small">{pw && pw.length < 6 ? 'At least 6 characters.' : pw2 && pw !== pw2 ? 'The two passwords do not match.' : msg}</p>
+    </div>
+  )
+}
+
+export type Theme = 'light' | 'dark'
+const THEME_KEY = 'tbk-theme'
+export function initialTheme(): Theme {
+  try { const t = localStorage.getItem(THEME_KEY); if (t === 'light' || t === 'dark') return t } catch { /* ignore */ }
+  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+}
+export function applyTheme(t: Theme) {
+  document.documentElement.dataset.theme = t
+  try { localStorage.setItem(THEME_KEY, t) } catch { /* ignore */ }
+  window.dispatchEvent(new Event('tbk-theme'))
+}
+export function useTheme(): [Theme, (t: Theme) => void] {
+  const [t, setT] = useState<Theme>(() => (document.documentElement.dataset.theme as Theme) || initialTheme())
+  useEffect(() => { const on = () => setT(document.documentElement.dataset.theme as Theme); window.addEventListener('tbk-theme', on); return () => window.removeEventListener('tbk-theme', on) }, [])
+  return [t, applyTheme]
+}
+function ThemePicker() {
+  const [t, set] = useTheme()
+  return <label className="fld"><span>Look</span><div className="seg">
+    <button className={t === 'light' ? 'on' : ''} onClick={() => set('light')}>☀️ Day mode</button>
+    <button className={t === 'dark' ? 'on' : ''} onClick={() => set('dark')}>🌙 Night mode</button></div></label>
 }
 
 // ---------------------------------------------------------------- Alt codes

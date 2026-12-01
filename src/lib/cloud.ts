@@ -1,0 +1,220 @@
+import { useSyncExternalStore } from 'react'
+import { createClient } from '@supabase/supabase-js'
+import { getState, setState, subscribe, normalizeProfile, emptyProfile, type ProfileData, type ClassCfg, type Lang } from './store'
+import { courseFor, UNLOCK_ACCURACY } from './coach'
+
+// Public project keys (safe in the browser — every table is protected by row-level security).
+const URL = 'https://sqvkswfvcqbjggchiixw.supabase.co'
+const KEY = 'sb_publishable_CuJZy5lU3fsIS62wdviQsA_stKN_CFb'
+export const sb = createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'tbk-auth' } })
+
+/** Usernames are turned into a hidden e-mail, so students only ever see a username. */
+export const emailOf = (u: string) => `${u.trim().toLowerCase()}@typing-by-karan.vercel.app`
+
+export interface Me { id: string; username: string; full_name: string; role: 'admin' | 'student'; batch: string; phone: string; active: boolean }
+export type Sync = 'idle' | 'saving' | 'saved' | 'offline'
+interface CloudState { status: 'loading' | 'guest' | 'in'; me: Me | null; sync: Sync; error: string }
+
+let cs: CloudState = { status: 'loading', me: null, sync: 'idle', error: '' }
+const ls = new Set<() => void>()
+const setCs = (patch: Partial<CloudState>) => { cs = { ...cs, ...patch }; ls.forEach(l => l()) }
+export const useCloud = () => useSyncExternalStore(cb => { ls.add(cb); return () => { ls.delete(cb) } }, () => cs)
+export const getCloud = () => cs
+export const isAdmin = () => cs.me?.role === 'admin'
+
+const GUEST_KEY = 'tbk-guest-ok'
+export const guestChosen = () => { try { return localStorage.getItem(GUEST_KEY) === '1' } catch { return false } }
+export const chooseGuest = () => { try { localStorage.setItem(GUEST_KEY, '1') } catch { /* ignore */ } setCs({ status: 'guest' }) }
+const dirtyKey = (id: string) => 'tbk-dirty-' + id
+const isDirty = (id: string) => { try { return localStorage.getItem(dirtyKey(id)) === '1' } catch { return false } }
+const setDirty = (id: string, v: boolean) => { try { if (v) localStorage.setItem(dirtyKey(id), '1'); else localStorage.removeItem(dirtyKey(id)) } catch { /* ignore */ } }
+
+export function friendlyError(e: unknown): string {
+  const m = (e as { message?: string })?.message ?? String(e)
+  if (/invalid login credentials/i.test(m)) return 'Wrong username or password.'
+  if (/banned/i.test(m)) return 'This account is disabled. Please contact Karan.'
+  if (/fetch|network|Failed to/i.test(m)) return 'No internet connection. Check the network and try again.'
+  return m
+}
+
+// ---------------------------------------------------------------- summary for the admin list
+export interface Summary {
+  tests: number; last: string | null; minutes: number; minutes7: number; tests7: number
+  acc7: number; wpm7: number; best: Record<Lang, number>; lessons: Record<Lang, number>; weak: number
+}
+export function summarize(p: ProfileData): Summary {
+  const now = Date.now()
+  const wk = p.results.filter(r => now - Date.parse(r.date) < 7 * 864e5)
+  const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0
+  const best = (l: Lang) => Math.max(0, ...p.results.filter(r => r.lang === l && r.mode === 'exam').map(r => r.stats.netWpm))
+  const lessons = (l: Lang) => courseFor(l).filter(ls => p.results.some(r => r.source === `course-${ls.id}-${l}` && r.stats.accuracy >= UNLOCK_ACCURACY)).length
+  return {
+    tests: p.results.length, last: p.results.length ? p.results[p.results.length - 1].date : null,
+    minutes: Math.round(p.results.reduce((a, r) => a + r.stats.seconds, 0) / 60),
+    minutes7: Math.round(wk.reduce((a, r) => a + r.stats.seconds, 0) / 60), tests7: wk.length,
+    acc7: avg(wk.map(r => r.stats.accuracy)), wpm7: avg(wk.filter(r => r.mode === 'exam').map(r => r.stats.netWpm)),
+    best: { hi: best('hi'), rg: best('rg'), en: best('en') }, lessons: { hi: lessons('hi'), rg: lessons('rg'), en: lessons('en') },
+    weak: Object.values(p.weak).filter(w => w.streak < 3).length,
+  }
+}
+
+// ---------------------------------------------------------------- push my practice data
+let timer: ReturnType<typeof setTimeout> | null = null
+let lastPushed: ProfileData | null = null
+async function push() {
+  timer = null
+  const me = cs.me; if (!me) return
+  const data = getState().data[me.id]; if (!data || data === lastPushed) return
+  setCs({ sync: 'saving' })
+  const { error } = await sb.from('student_state').upsert({ user_id: me.id, state: data, summary: summarize(data), updated_at: new Date().toISOString() })
+  if (error) { setCs({ sync: 'offline' }); return }
+  lastPushed = data
+  if (getState().data[me.id] === data) setDirty(me.id, false)
+  setCs({ sync: 'saved' })
+}
+export const flush = () => { if (timer) { clearTimeout(timer); return push() } }
+subscribe(() => {
+  const me = cs.me
+  if (!me || cs.status !== 'in') return
+  const d = getState().data[me.id]
+  if (!d || d === lastPushed) return
+  setDirty(me.id, true)
+  if (timer) clearTimeout(timer)
+  timer = setTimeout(push, 1500)
+})
+setInterval(() => { if (cs.me && cs.sync === 'offline') push() }, 30000)
+addEventListener('online', () => { if (cs.me) push() })
+
+// ---------------------------------------------------------------- class settings (notice, rules, passages)
+export async function pullClass() {
+  const { data, error } = await sb.from('class_config').select('data').eq('id', 1).maybeSingle()
+  if (error || !data) return
+  const cls = (data.data ?? {}) as ClassCfg
+  setState(s => {
+    const next = { ...s, cls }
+    // students follow the teacher's targets and time
+    const me = cs.me
+    if (me && me.role !== 'admin' && s.data[me.id]) {
+      const st = { ...s.data[me.id].settings }
+      if (cls.targetHi) st.targetHi = cls.targetHi
+      if (cls.targetEn) st.targetEn = cls.targetEn
+      if (cls.dailyGoalMin) st.dailyGoalMin = cls.dailyGoalMin
+      if (cls.examDuration) st.duration = cls.examDuration
+      if (cls.noBackspaceInExam) st.allowBackspace = false
+      next.data = { ...s.data, [me.id]: { ...s.data[me.id], settings: st } }
+    }
+    return next
+  })
+}
+export async function saveClass(patch: Partial<ClassCfg>) {
+  const cls = { ...(getState().cls ?? {}), ...patch }
+  const { error } = await sb.from('class_config').update({ data: cls, updated_at: new Date().toISOString() }).eq('id', 1)
+  if (error) throw error
+  setState(s => ({ ...s, cls }))
+}
+
+// ---------------------------------------------------------------- sign in / out
+async function enter(userId: string) {
+  const { data: me, error } = await sb.from('profiles').select('*').eq('id', userId).maybeSingle()
+  if (error || !me) {
+    // offline but a session exists: keep working from the local copy
+    const cached = getState().profiles.find(p => p.id === userId && p.cloud)
+    if (cached) { setCs({ status: 'in', me: { id: userId, username: '', full_name: cached.name, role: 'student', batch: '', phone: '', active: true }, sync: 'offline' }); return }
+    await sb.auth.signOut(); setCs({ status: 'guest', me: null, error: friendlyError(error ?? 'Account not found') }); return
+  }
+  if (!me.active) { await sb.auth.signOut(); setCs({ status: 'guest', me: null, error: 'This account is disabled. Please contact Karan.' }); return }
+
+  const { data: row } = await sb.from('student_state').select('state, updated_at').eq('user_id', userId).maybeSingle()
+  const local = getState().data[userId]
+  let mine: ProfileData
+  if (local && isDirty(userId)) mine = local // unsaved practice on this computer wins
+  else if (row && row.state && Object.keys(row.state).length) mine = normalizeProfile(row.state as ProfileData)
+  else {
+    // brand-new account: offer to bring practice already done on this computer as a guest
+    const s = getState()
+    const guest = s.profiles.filter(p => !p.cloud).map(p => ({ p, d: s.data[p.id] })).filter(x => x.d?.results.length).sort((a, b) => b.d.results.length - a.d.results.length)[0]
+    mine = guest && confirm(`Copy ${guest.d.results.length} practice results from "${guest.p.name}" on this computer into your account (${me.full_name})?`) ? normalizeProfile(structuredClone(guest.d)) : emptyProfile()
+    setDirty(userId, true)
+  }
+  lastPushed = isDirty(userId) ? null : mine
+  setState(s => ({
+    ...s,
+    profiles: [...s.profiles.filter(p => p.id !== userId), { id: userId, name: me.full_name, cloud: true }],
+    data: { ...s.data, [userId]: mine }, current: userId,
+  }))
+  setCs({ status: 'in', me: me as Me, error: '', sync: 'saved' })
+  await pullClass()
+  if (isDirty(userId)) push()
+}
+
+export async function login(username: string, password: string) {
+  const { data, error } = await sb.auth.signInWithPassword({ email: emailOf(username), password })
+  if (error) throw new Error(friendlyError(error))
+  await enter(data.user.id)
+}
+
+export async function logout() {
+  const me = cs.me
+  if (me) { await flush(); if (isDirty(me.id)) await push() }
+  if (me && isDirty(me.id) && !confirm('Your last results could not be saved online (no internet). Log out anyway and lose them?')) return
+  await sb.auth.signOut().catch(() => {})
+  if (me) {
+    setDirty(me.id, false)
+    // shared class computers: remove this student's data from the browser
+    setState(s => {
+      const data = { ...s.data }; delete data[me.id]
+      let profiles = s.profiles.filter(p => p.id !== me.id)
+      if (!profiles.length) { profiles = [{ id: 'p1', name: 'Guest' }]; data.p1 = emptyProfile() }
+      return { ...s, profiles, data, current: profiles[0].id, cls: undefined }
+    })
+  }
+  lastPushed = null
+  setCs({ status: 'guest', me: null, sync: 'idle' })
+}
+
+export async function changeMyPassword(pw: string) {
+  const { error } = await sb.auth.updateUser({ password: pw })
+  if (error) throw new Error(friendlyError(error))
+}
+
+export async function initCloud() {
+  const { data } = await sb.auth.getSession()
+  if (data.session) await enter(data.session.user.id)
+  else setCs({ status: 'guest' })
+  addEventListener('focus', () => { if (cs.status === 'in') pullClass() })
+  setInterval(() => { if (cs.status === 'in') pullClass() }, 5 * 60 * 1000)
+  addEventListener('beforeunload', () => { if (timer) push() })
+}
+
+// ---------------------------------------------------------------- admin calls
+export interface StudentRow extends Me { created_at: string; summary: Partial<Summary>; updated_at: string | null }
+export async function adminList(): Promise<StudentRow[]> {
+  const [{ data: ps, error: e1 }, { data: st, error: e2 }] = await Promise.all([
+    sb.from('profiles').select('*').order('created_at'),
+    sb.from('student_state').select('user_id, summary, updated_at'),
+  ])
+  if (e1 || e2) throw new Error(friendlyError(e1 ?? e2))
+  const m = new Map((st ?? []).map(r => [r.user_id, r]))
+  return (ps ?? []).map(p => ({ ...p, summary: m.get(p.id)?.summary ?? {}, updated_at: m.get(p.id)?.updated_at ?? null }))
+}
+export async function adminState(id: string): Promise<ProfileData> {
+  const { data, error } = await sb.from('student_state').select('state').eq('user_id', id).maybeSingle()
+  if (error) throw new Error(friendlyError(error))
+  return normalizeProfile((data?.state ?? {}) as ProfileData)
+}
+export async function adminResetProgress(id: string) {
+  const fresh = emptyProfile()
+  const { error } = await sb.from('student_state').update({ state: fresh, summary: summarize(fresh), updated_at: new Date().toISOString() }).eq('user_id', id)
+  if (error) throw new Error(friendlyError(error))
+}
+const rpc = async (fn: string, args: Record<string, unknown>) => {
+  const { data, error } = await sb.rpc(fn, args)
+  if (error) throw new Error(friendlyError(error))
+  return data
+}
+export const adminCreate = (a: { username: string; full_name: string; password: string; batch: string; phone: string; role?: 'admin' | 'student' }) =>
+  rpc('admin_create_user', { p_username: a.username, p_full_name: a.full_name, p_password: a.password, p_batch: a.batch, p_phone: a.phone, p_role: a.role ?? 'student' })
+export const adminSetPassword = (id: string, pw: string) => rpc('admin_set_password', { p_user: id, p_password: pw })
+export const adminUpdate = (id: string, a: { full_name: string; batch: string; phone: string; active: boolean }) =>
+  rpc('admin_update_user', { p_user: id, p_full_name: a.full_name, p_batch: a.batch, p_phone: a.phone, p_active: a.active })
+export const adminDelete = (id: string) => rpc('admin_delete_user', { p_user: id })

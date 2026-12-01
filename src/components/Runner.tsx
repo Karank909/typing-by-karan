@@ -33,6 +33,8 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
   const highlight = settings.highlightWords
   const [passageHidden, setPassageHidden] = useState(!!cfg.hidePassage)
   const setSetting = (patch: Partial<typeof settings>) => updateProfile(pr => ({ ...pr, settings: { ...pr.settings, ...patch } }))
+  const fs = settings.fontSize
+  const bump = (d: number) => { setSetting({ fontSize: Math.min(44, Math.max(18, fs + d)) }); taRef.current?.focus() }
   const toggleHighlight = () => updateProfile(pr => ({ ...pr, settings: { ...pr.settings, highlightWords: !pr.settings.highlightWords } }))
   const rg = cfg.lang === 'rg'
   const typed = rg ? krutidevToUnicode(raw) : plain
@@ -141,6 +143,7 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
           {settings.liveStats && <span>Errors <b>{live.errors}</b> · <b>{live.acc}%</b></span>}
           <span>Words <b>{Math.min(curIndex, words.length)}</b>/{words.length}</span>
           <span className={`timer ${limit && left < 60 && startedAt ? 'warn' : ''}`}>{limit ? mm(startedAt ? left : limit) : mm(elapsed)}</span>
+          <span className="size-btns" role="group" aria-label="Text size"><button className="btn ghost sm" onClick={() => bump(-2)} title="Smaller text">A−</button><button className="btn ghost sm" onClick={() => bump(2)} title="Bigger text">A+</button></span>
           <details className="tools"><summary className="btn ghost">Options ▾</summary><div className="tools-menu">
             <label className="chk"><input type="checkbox" checked={settings.liveStats} onChange={e => setSetting({ liveStats: e.target.checked })} /> Live speed &amp; errors</label>
             <label className="chk"><input type="checkbox" checked={settings.sound} onChange={e => setSetting({ sound: e.target.checked })} /> Key sounds</label>
@@ -154,7 +157,7 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
       </div>
 
       {passageHidden ? <div className="passage book-note">📖 Passage hidden — type from your book. Every word is checked when you submit. <button className="link" onClick={() => setPassageHidden(false)}>Show passage</button></div> :
-      <div className={`passage ${kd}`} style={{ fontSize: cfg.fontSize }}>
+      <div className={`passage big-pass ${kd}`} style={{ fontSize: fs }}>
         {learn && highlight ? words.map((w, i) => {
           let cls = ''
           if (i < curIndex) cls = typedWords[i] === w || (norm && norm(typedWords[i] ?? '') === norm(w)) ? 'w-ok' : 'w-bad'
@@ -166,7 +169,7 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
       <textarea
         ref={taRef}
         className={`typebox ${kd} ${hidden ? 'hidden-text' : ''}`}
-        style={{ fontSize: cfg.fontSize }}
+        style={{ fontSize: fs }}
         value={typed}
         spellCheck={false} autoCorrect="off" autoCapitalize="off" autoComplete="off"
         placeholder={startedAt ? '' : 'Start typing here… the timer starts with your first key.'}

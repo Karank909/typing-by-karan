@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Home, Practice, Lessons, Mistakes, Library, Progress, SettingsPage, AltCodes, PAGE_NAMES, type Starter } from './pages'
+import { Home, Practice, Lessons, Mistakes, Library, Progress, SettingsPage, AltCodes, PAGE_NAMES, applyTheme, initialTheme, useTheme, type Starter } from './pages'
+import { Admin } from './admin'
+import { Login } from './login'
+import { initCloud, useCloud, logout, guestChosen } from './lib/cloud'
 import type { TestConfig } from './components/Runner'
 import { Icon } from './components/ui'
 import { LogoMark, Wordmark } from './components/Logo'
 import './extra.css'
+import './theme.css'
+
+applyTheme(initialTheme())
 import { useProfile, useStore, setState, loadSavedFont, saveFontFile, krutidevInstalled } from './lib/store'
 
 const SHORT: Record<string, string> = { mistakes: 'Mistakes', altcodes: 'Alt', library: 'Passages' }
 const TABS = [
   ['home', 'Home'], ['practice', 'Test'], ['lessons', 'Lessons'], ['mistakes', 'My mistakes'],
-  ['library', 'Passages'], ['progress', 'Progress'], ['altcodes', 'Alt codes'], ['settings', 'Settings'],
+  ['library', 'Passages'], ['progress', 'Progress'], ['altcodes', 'Alt codes'], ['settings', 'Settings'], ['admin', 'Admin'],
 ] as const
-type Tab = typeof TABS[number][0]
-const isTab = (s: string): s is Tab => TABS.some(([k]) => k === s)
+type Tab = typeof TABS[number][0] | 'login'
+const isTab = (s: string): s is Tab => s === 'login' || TABS.some(([k]) => k === s)
 const hashTab = (): Tab => { const h = location.hash.replace('#', ''); return isTab(h) ? h : 'home' }
 const LEAVE_MSG = 'Leave this test? Your typing so far will not be saved.'
 const BANNER_KEY = 'karan_typing_hide_font_banner'
@@ -27,6 +33,13 @@ export default function App() {
   const p = useProfile()
   const profiles = useStore(s => s.profiles)
   const current = useStore(s => s.current)
+  const cloud = useCloud()
+  const me = cloud.me
+  const cls = useStore(s => s.cls)
+  const [theme, setTheme] = useTheme()
+  useEffect(() => { initCloud() }, [])
+  const admin = me?.role === 'admin'
+  const tabs = TABS.filter(([k]) => k !== 'admin' || admin)
 
   const setBusy = useCallback((b: boolean) => { busy.current = b }, [])
 
@@ -65,7 +78,7 @@ export default function App() {
     const st = p.settings
     setOrigin(tab)
     setPending({
-      duration: st.duration, allowBackspace: st.allowBackspace, hideText: c.mode === 'exam' ? st.hideTextInExam : st.hideTextInLessons,
+      duration: st.duration, allowBackspace: st.allowBackspace && !(cls?.noBackspaceInExam && c.mode === 'exam'), hideText: c.mode === 'exam' ? st.hideTextInExam : st.hideTextInLessons,
       showKeyboard: st.showKeyboard, fontSize: st.fontSize, ...c,
     })
     go('practice', { force: true })
@@ -74,22 +87,34 @@ export default function App() {
   const highlighted = tab === 'practice' ? origin : tab
   const hideBanner = () => { setBannerHidden(true); try { localStorage.setItem(BANNER_KEY, '1') } catch { /* ignore */ } }
 
+  if (cloud.status === 'loading') return <div className="login-wrap"><div className="muted">Loading…</div></div>
+  if (!me && !guestChosen() && tab !== 'login' ) return <Login canSkip onDone={() => navTo('home')} />
+
   return (
     <div className="shell">
       <aside className="side">
         <button className="logo" onClick={() => navTo('home')} aria-label="Typing by Karan home">
           <LogoMark size={42} /><div><Wordmark /><span className="logo-sub">Kruti Dev · Remington · English</span></div>
         </button>
-        <nav aria-label="Main">{TABS.map(([k, n]) => (
+        <nav aria-label="Main">{tabs.map(([k, n]) => (
           <button key={k} className={highlighted === k ? 'on' : ''} aria-current={highlighted === k ? 'page' : undefined} title={n} onClick={() => navTo(k)}>
             <Icon name={k === 'practice' ? 'test' : k} size={19} /><span className="lbl-long">{n}</span><span className="lbl-short">{SHORT[k] ?? n}</span>
           </button>
         ))}</nav>
         <div className="side-foot">
-          <label className="muted small" htmlFor="profile-select">Student</label>
-          <select id="profile-select" className="profile" value={current} onChange={e => setState(s => ({ ...s, current: e.target.value }))}>
-            {profiles.map(pr => <option key={pr.id} value={pr.id}>{pr.name}</option>)}
-          </select>
+          {me ? <>
+            <div className="who"><span className="av">{me.full_name.trim()[0]?.toUpperCase()}</span><div><b>{me.full_name}</b>
+              <span>{admin ? 'Admin' : me.batch || 'Student'} · {cloud.sync === 'saving' ? 'saving…' : cloud.sync === 'offline' ? '⚠ offline, will save later' : '✓ saved online'}</span></div></div>
+            <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode">{theme === 'dark' ? '☀️ Day' : '🌙 Night'}</button>
+              <button className="theme-btn" onClick={async () => { if (busy.current && !confirm(LEAVE_MSG)) return; busy.current = false; await logout(); go('login', { force: true }) }}>Log out</button></div>
+          </> : <>
+            <label className="muted small" htmlFor="profile-select">Practising as (offline)</label>
+            <select id="profile-select" className="profile" value={current} onChange={e => setState(s => ({ ...s, current: e.target.value }))}>
+              {profiles.filter(pr => !pr.cloud).map(pr => <option key={pr.id} value={pr.id}>{pr.name}</option>)}
+            </select>
+            <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode">{theme === 'dark' ? '☀️ Day' : '🌙 Night'}</button>
+              <button className="theme-btn login-btn" onClick={() => navTo('login')}>Log in</button></div>
+          </>}
         </div>
       </aside>
 
@@ -115,8 +140,10 @@ export default function App() {
           {tab === 'progress' && <Progress />}
           {tab === 'altcodes' && <AltCodes />}
           {tab === 'settings' && <SettingsPage fontOk={fontOk} onFont={checkFont} />}
+          {tab === 'admin' && (admin ? <Admin /> : <div className="empty">Only the admin can open this page. <button className="link" onClick={() => navTo('login')}>Log in</button></div>)}
+          {tab === 'login' && (me ? <div className="empty">You are logged in as <b>{me.full_name}</b>. <button className="link" onClick={() => navTo('home')}>Go to Home</button></div> : <Login canSkip onDone={() => navTo('home')} />)}
         </main>
-        <footer>Works offline · data stays on this computer · Kruti Dev and Remington Gail use the typewriter layout — keep the Windows keyboard on English</footer>
+        <footer>{me ? 'Logged in — your practice is saved online' : 'Practising without an account — data stays on this computer'} · Kruti Dev and Remington Gail use the typewriter layout — keep the Windows keyboard on English</footer>
       </div>
     </div>
   )

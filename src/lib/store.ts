@@ -4,7 +4,13 @@ import type { Stats } from './diff'
 export type Lang = 'hi' | 'en' | 'rg'
 export type Mode = 'exam' | 'learn'
 
-export interface Passage { id: string; lang: Lang; title: string; text: string; custom?: boolean; group?: string; page?: number; format?: boolean }
+export interface Passage { id: string; lang: Lang; title: string; text: string; custom?: boolean; group?: string; page?: number; format?: boolean; cls?: boolean }
+
+/** Rules and content Karan sets for the whole class (admin panel). */
+export interface ClassCfg {
+  notice?: string; passages?: Passage[]; edits?: Record<string, string>
+  unlockAll?: boolean; noBackspaceInExam?: boolean; targetHi?: number; targetEn?: number; dailyGoalMin?: number; examDuration?: number
+}
 
 export interface Result {
   id: string; date: string; lang: Lang; mode: Mode; source: string; title: string; stats: Stats
@@ -24,23 +30,34 @@ export interface ProfileData {
 }
 
 export interface AppState {
-  profiles: { id: string; name: string }[]
+  profiles: { id: string; name: string; cloud?: boolean }[]
   current: string
   data: Record<string, ProfileData>
   customPassages: Passage[]
   passageEdits?: Record<string, string>
+  uiV2?: boolean
+  cls?: ClassCfg
 }
 
 const KEY = 'karan_typing_v1'
 
 export const defaultSettings: Settings = {
   duration: 10, hideTextInExam: false, allowBackspace: true,
-  targetHi: 25, targetEn: 30, hideTextInLessons: false, dailyGoalMin: 30, fontSize: 22, showKeyboard: true, highlightWords: true, lastLang: 'hi', liveStats: true, sound: false,
+  targetHi: 25, targetEn: 30, hideTextInLessons: false, dailyGoalMin: 30, fontSize: 30, showKeyboard: true, highlightWords: true, lastLang: 'hi', liveStats: true, sound: false,
 }
-const emptyProfile = (): ProfileData => ({ results: [], weak: {}, charStats: { hi: {}, en: {}, rg: {} }, settings: { ...defaultSettings } })
+export const emptyProfile = (): ProfileData => ({ results: [], weak: {}, charStats: { hi: {}, en: {}, rg: {} }, settings: { ...defaultSettings } })
+
+/** Fill in anything missing (old saves, cloud rows). */
+export function normalizeProfile(d?: Partial<ProfileData>): ProfileData {
+  const p = { ...emptyProfile(), ...(d ?? {}) } as ProfileData
+  p.settings = { ...defaultSettings, ...p.settings }
+  p.charStats = Object.assign({ hi: {}, en: {}, rg: {} }, p.charStats)
+  p.results ??= []; p.weak ??= {}
+  return p
+}
 
 function fresh(): AppState {
-  return { profiles: [{ id: 'p1', name: 'Karan' }], current: 'p1', data: { p1: emptyProfile() }, customPassages: [] }
+  return { profiles: [{ id: 'p1', name: 'Guest' }], current: 'p1', data: { p1: emptyProfile() }, customPassages: [] }
 }
 
 function load(): AppState {
@@ -49,10 +66,10 @@ function load(): AppState {
     if (raw) {
       const s = JSON.parse(raw) as AppState
       for (const p of s.profiles) {
-        s.data[p.id] = { ...emptyProfile(), ...s.data[p.id] }
-        s.data[p.id].settings = { ...defaultSettings, ...s.data[p.id].settings }
-        s.data[p.id].charStats = Object.assign({ hi: {}, en: {}, rg: {} }, s.data[p.id].charStats)
+        s.data[p.id] = normalizeProfile(s.data[p.id])
+        if (!s.uiV2) s.data[p.id].settings.fontSize = Math.max(30, s.data[p.id].settings.fontSize)
       }
+      s.uiV2 = true
       return s
     }
   } catch { /* storage unavailable or corrupt */ }
@@ -72,6 +89,7 @@ export function setState(fn: (s: AppState) => AppState) {
   listeners.forEach(l => l())
 }
 export function getState() { return state }
+export function subscribe(cb: () => void) { listeners.add(cb); return () => { listeners.delete(cb) } }
 
 /** Save a corrected copy of a passage (used to fix scanned book text). */
 export function editPassage(id: string, text: string) {
