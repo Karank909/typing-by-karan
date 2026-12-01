@@ -140,7 +140,17 @@ export const uid = () => Math.random().toString(36).slice(2, 10)
 
 // ---- Kruti Dev font (user-supplied file, kept in its own storage key) ----
 const FONT_KEY = 'karan_typing_font'
+/** Kruti Dev 010 shipped with the website (public/fonts/K010.ttf), so no computer needs it installed. */
+async function loadBundledFont(): Promise<boolean> {
+  try {
+    const r = await fetch('./fonts/K010.ttf')
+    if (!r.ok || !(r.headers.get('content-type') ?? '').match(/font|octet|ttf/)) return false
+    await registerFont(await r.arrayBuffer())
+    return true
+  } catch { return false }
+}
 export async function loadSavedFont(): Promise<boolean> {
+  if (await loadBundledFont()) return true
   try {
     const b64 = localStorage.getItem(FONT_KEY)
     if (!b64) return false

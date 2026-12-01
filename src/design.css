@@ -329,3 +329,6 @@ html[data-theme='dark'] .lib-group .lib-item { background: #11162a; }
   .stat { flex-direction: column; align-items: flex-start; padding: 14px; }
   .side-foot .theme-btn { padding: 6px 9px; }
 }
+@font-face { font-family: 'KrutiDevWeb'; src: url('/fonts/K010.ttf') format('truetype'); font-display: block; }
+.kd { font-family: 'KrutiDevUser', 'KrutiDevWeb', 'Kruti Dev 010', 'KrutiDev010', 'Kruti Dev 10', monospace; }
+.inp.kd, textarea.inp.kd { font-size: 21px; line-height: 1.7; } .inp.dev, textarea.inp.dev { font-size: 17px; line-height: 1.7; }
