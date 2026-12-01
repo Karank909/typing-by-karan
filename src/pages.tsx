@@ -111,11 +111,9 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
   const passedCount = open < 0 ? course.length : open
   const TILES: [string, string, string, string, string][] = [
     ['lessons', 'lessons', 'violet', 'Lessons', 'Step-by-step course from F J to the full keyboard'],
-    ['practice', 'test', 'blue', 'Custom test', 'Choose passage, time and exam or learning mode'],
     ['library', 'book', 'teal', 'Type from the book', 'Pick a book page, hide it on screen, every word checked'],
     ['mistakes', 'mistakes', 'red', 'Fix my mistakes', 'Personal drill built from your wrong words'],
     ['progress', 'progress', 'green', 'My progress', 'Speed and accuracy graph, full history'],
-    ['altcodes', 'altcodes', 'orange', 'Alt codes', 'क्र, द्र, ऊ and other special letters'],
   ]
   return (
     <div className="page">
@@ -186,12 +184,6 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
           <ResultTable results={p.results.slice(-6).reverse()} />}
       </Section>
 
-      <Section title="Daily routine" icon="tasks">
-        <div className="routine">
-          {[['10 min finger lesson', 'lessons'], ['One Hindi + one English exam test', 'test'], ['5 min "Fix my mistakes" drill', 'mistakes']].map(([t], i) =>
-            <div key={i} className="routine-step"><span className="num">{i + 1}</span><span>{t}</span></div>)}
-        </div>
-      </Section>
     </div>
   )
 }
@@ -774,15 +766,13 @@ export function useTheme(): [Theme, (t: Theme) => void] {
 }
 export const ACCENTS: [string, string, string, string][] = [
   ['indigo', 'Indigo', '#4f63ff', '#8b5cf6'], ['ocean', 'Ocean', '#0284c7', '#14b8a6'], ['sunset', 'Sunset', '#f97316', '#ec4899'],
-  ['forest', 'Forest', '#16a34a', '#0d9488'], ['royal', 'Royal', '#7c3aed', '#c026d3'], ['rose', 'Rose', '#e11d48', '#f97316'], ['slate', 'Slate', '#334155', '#64748b'],
+  ['forest', 'Forest', '#16a34a', '#0d9488'], ['royal', 'Royal', '#7c3aed', '#c026d3'],
 ]
 export const STYLES: [string, string, string][] = [
   ['modern', 'Modern', 'Clean white cards with soft shadows'],
   ['neu', 'Neumorphism', 'Soft raised and pressed surfaces, one calm colour'],
-  ['glass', 'Glass', 'Frosted see-through cards on a colourful background'],
   ['exam', 'Classic exam', 'Navy and white, square corners — like CPCT / court software'],
   ['contrast', 'High contrast', 'Black and white, bold text — for weak eyesight or bright rooms'],
-  ['flat', 'Flat', 'No shadows, simple borders — fastest on old PCs'],
 ]
 /** [key, label, CSS font stack] */
 export const APP_FONTS: [string, string, string][] = [
@@ -808,6 +798,8 @@ export function applyLook(look?: Partial<Look>): Look {
   let cur: Look = { accent: 'indigo', style: 'modern', font: 'inter', en: 'inter', hi: 'mangal' }
   try { cur = { ...cur, ...JSON.parse(localStorage.getItem(LOOK_KEY) ?? '{}') } } catch { /* ignore */ }
   const next = { ...cur, ...(look ?? {}) }
+  if (!STYLES.some(x => x[0] === next.style)) next.style = 'modern'
+  if (!ACCENTS.some(x => x[0] === next.accent)) next.accent = 'indigo'
   document.documentElement.dataset.accent = next.accent
   document.documentElement.dataset.style = next.style
   const st = document.documentElement.style

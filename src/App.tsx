@@ -100,7 +100,7 @@ export default function App() {
     <div className="shell">
       <aside className="side">
         <button className="logo" onClick={() => navTo('home')} aria-label="Typing by Karan home">
-          <LogoMark size={42} /><div><Wordmark /><span className="logo-sub">Kruti Dev · Remington · English</span></div>
+          <LogoMark size={42} /><div><Wordmark /><span className="logo-sub">Typing practice</span></div>
         </button>
         <nav aria-label="Main">{tabs.map(([k, n]) => (<span key={k} style={{ display: 'contents' }}>
           {GROUP_START[k] && <div className="nav-label">{GROUP_START[k]}</div>}
@@ -115,10 +115,10 @@ export default function App() {
             <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />{theme === 'dark' ? 'Day' : 'Night'}</button>
               <button className="theme-btn" onClick={async () => { if (busy.current && !confirm(LEAVE_MSG)) return; busy.current = false; await logout(); go('login', { force: true }) }}><Icon name="logout" size={14} />Log out</button></div>
           </> : <>
-            <label className="muted small" htmlFor="profile-select">Practising as (offline)</label>
+            {profiles.filter(pr => !pr.cloud).length > 1 && <><label className="muted small" htmlFor="profile-select">Practising as (offline)</label>
             <select id="profile-select" className="profile" value={current} onChange={e => setState(s => ({ ...s, current: e.target.value }))}>
               {profiles.filter(pr => !pr.cloud).map(pr => <option key={pr.id} value={pr.id}>{pr.name}</option>)}
-            </select>
+            </select></>}
             <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />{theme === 'dark' ? 'Day' : 'Night'}</button>
               <button className="theme-btn login-btn" onClick={() => navTo('login')}><Icon name="login" size={14} />Log in</button></div>
           </>}
@@ -150,7 +150,6 @@ export default function App() {
           {tab === 'admin' && (admin ? <Admin /> : <div className="empty">Only the admin can open this page. <button className="link" onClick={() => navTo('login')}>Log in</button></div>)}
           {tab === 'login' && <div className="empty">You are logged in as <b>{me?.full_name}</b>. <button className="link" onClick={() => navTo('home')}>Go to Home</button></div>}
         </main>
-        <footer>{me ? 'Logged in — your practice is saved online' : 'Practising without an account — data stays on this computer'} · Kruti Dev and Remington Gail use the typewriter layout — keep the Windows keyboard on English</footer>
       </div>
     </div>
   )

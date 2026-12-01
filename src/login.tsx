@@ -20,7 +20,7 @@ export function Login({ onDone, canSkip, corner }: { onDone: () => void; canSkip
       {corner}
       <form className="login" onSubmit={submit}>
         <div className="login-brand"><LogoMark size={56} /><div><b>Typing by Karan</b><span>Hindi Kruti Dev · Remington Gail · English</span></div></div>
-        <h1>Welcome back 👋</h1>
+        <h1>Welcome back</h1>
         <p className="muted">Use the username and password Karan gave you. Your practice is saved online.</p>
         <div className="login-feats"><span><Icon name="keyboard" size={11} />Kruti Dev</span><span><Icon name="keyboard" size={11} />Remington Gail</span><span><Icon name="font" size={11} />English</span><span><Icon name="book" size={11} />Book passages</span></div>
         <label className="lf"><span>Username</span>

@@ -251,3 +251,9 @@ html[data-style='exam'] .kpi, html[data-style='exam'] .tile2 { border: 1px solid
 html[data-style='contrast'] .kpi, html[data-style='contrast'] .tile2 { border: 2px solid #fff; background: #000; }
 html[data-style='contrast'] .kpi-split > div + div { border-color: #fff; }
 .kpi-split { margin-top: 0; flex: 1; } .kpi-split > div { display: flex; flex-direction: column; } .kpi-split .kpi-sub { margin-top: auto; }
+.tm-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.tm-row .size-btns { align-items: center; gap: 8px; }
+.tiles2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 1300px) { .tiles2 { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tile2 { flex-direction: column; align-items: flex-start; padding: 20px; } .tile2-go { position: absolute; top: 18px; right: 18px; } }
+@media (max-width: 600px) { .tiles2 { grid-template-columns: minmax(0, 1fr); } }
+.logo-sub { white-space: nowrap; }
