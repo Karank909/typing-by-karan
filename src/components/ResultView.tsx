@@ -23,7 +23,7 @@ export default function ResultView({ r, ops, notReached, target, onRetry, onDril
     <div className="result">
       <div className={`result-hero ${pass ? 'pass' : ''}`}>
         <div className="score-ring">
-          <svg viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#4f63ff" /><stop offset="1" stopColor="#8b5cf6" /></linearGradient></defs>
+          <svg viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--g1)" /><stop offset="1" stopColor="var(--g2)" /></linearGradient></defs>
             <circle cx="60" cy="60" r="50" className="bg" /><circle cx="60" cy="60" r="50" className="fg" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, s.netWpm / Math.max(1, target)))} /></svg>
           <div className="lbl"><b>{s.netWpm}</b><span>net WPM</span></div>
         </div>

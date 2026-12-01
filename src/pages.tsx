@@ -672,14 +672,14 @@ export function SettingsPage({ fontOk, onFont }: { fontOk: boolean; onFont: () =
   const me = useCloud().me
   return (
     <div className="page setup">
-      <PageHead title="Settings" icon="settings" tone="violet" sub="Font, test defaults, student profiles and backup." />
+      <PageHead title="Settings" icon="settings" tone="violet" sub="Appearance, font, test defaults, account and backup." />
+      <Appearance />
       <div className="panel"><h2 className="h-sub"><Icon name="font" size={16} />Kruti Dev font</h2>
       <p className={fontOk ? 'ok-txt' : 'bad-txt'}><Icon name={fontOk ? 'ok' : 'bad'} size={15} /> {fontOk ? 'Kruti Dev font is working on this computer.' : 'Kruti Dev font not found. Kruti Dev Hindi will show as English letters.'}</p>
       <p className="muted small">Choose the Kruti Dev 010 font file (usually <code>K010.TTF</code>, from C:\Windows\Fonts or any typing software). It is saved inside this app, so you only do it once per computer/browser. Remington Gail does not need it.</p>
       <label className="btn"><Icon name="upload" size={13} />Load font file (.ttf)<input type="file" accept=".ttf,.otf,.woff,.woff2" hidden onChange={async e => { const f = e.target.files?.[0]; if (f) { try { await saveFontFile(f); onFont() } catch { alert('Could not read that font file.') } } }} /></label>
 
       </div><div className="panel"><h2 className="h-sub"><Icon name="rules" size={16} />Test defaults</h2>
-      <ThemePicker />
       <label className="fld"><span>Default time</span><select value={st.duration} onChange={e => set({ duration: +e.target.value })}>{[1, 2, 5, 10, 15, 30].map(m => <option key={m} value={m}>{m} minutes</option>)}</select></label>
       <label className="fld"><span>Hindi target (WPM)</span><input className="inp num" type="number" value={st.targetHi} onChange={e => set({ targetHi: +e.target.value })} /></label>
       <label className="fld"><span>English target (WPM)</span><input className="inp num" type="number" value={st.targetEn} onChange={e => set({ targetEn: +e.target.value })} /></label>
@@ -753,11 +753,44 @@ export function useTheme(): [Theme, (t: Theme) => void] {
   useEffect(() => { const on = () => setT(document.documentElement.dataset.theme as Theme); window.addEventListener('tbk-theme', on); return () => window.removeEventListener('tbk-theme', on) }, [])
   return [t, applyTheme]
 }
-function ThemePicker() {
+export const ACCENTS: [string, string, string, string][] = [
+  ['indigo', 'Indigo', '#4f63ff', '#8b5cf6'], ['ocean', 'Ocean', '#0284c7', '#14b8a6'], ['sunset', 'Sunset', '#f97316', '#ec4899'],
+  ['forest', 'Forest', '#16a34a', '#0d9488'], ['royal', 'Royal', '#7c3aed', '#c026d3'], ['rose', 'Rose', '#e11d48', '#f97316'], ['slate', 'Slate', '#334155', '#64748b'],
+]
+export const STYLES: [string, string, string][] = [
+  ['modern', 'Modern', 'Clean white cards with soft shadows'],
+  ['neu', 'Neumorphism', 'Soft raised and pressed surfaces, one calm colour'],
+  ['flat', 'Flat', 'No shadows, simple borders — fastest on old PCs'],
+]
+const LOOK_KEY = 'tbk-look'
+export function applyLook(look?: { accent?: string; style?: string }) {
+  let cur = { accent: 'indigo', style: 'modern' }
+  try { cur = { ...cur, ...JSON.parse(localStorage.getItem(LOOK_KEY) ?? '{}') } } catch { /* ignore */ }
+  const next = { ...cur, ...(look ?? {}) }
+  document.documentElement.dataset.accent = next.accent
+  document.documentElement.dataset.style = next.style
+  try { localStorage.setItem(LOOK_KEY, JSON.stringify(next)) } catch { /* ignore */ }
+  window.dispatchEvent(new Event('tbk-theme'))
+  return next
+}
+function Appearance() {
   const [t, set] = useTheme()
-  return <label className="fld"><span>Look</span><div className="seg">
-    <button className={t === 'light' ? 'on' : ''} onClick={() => set('light')}><Icon name="sun" size={13} />Day mode</button>
-    <button className={t === 'dark' ? 'on' : ''} onClick={() => set('dark')}><Icon name="moon" size={13} />Night mode</button></div></label>
+  const [look, setLook] = useState(() => applyLook())
+  const pick = (l: { accent?: string; style?: string }) => setLook(applyLook(l))
+  return <div className="panel"><h2 className="h-sub"><Icon name="magic" size={16} />Appearance</h2>
+    <div className="field"><span className="field-label"><Icon name="sun" size={14} />Mode</span>
+      <div className="choices">
+        <button className={`choice ${t === 'light' ? 'on' : ''}`} onClick={() => set('light')}><span className="badge-ic tone-orange"><Icon name="sun" size={16} /></span><b>Day</b><span className="muted">Bright, for daytime and classrooms</span></button>
+        <button className={`choice ${t === 'dark' ? 'on' : ''}`} onClick={() => set('dark')}><span className="badge-ic tone-violet"><Icon name="moon" size={16} /></span><b>Night</b><span className="muted">Dark, easy on the eyes at night</span></button>
+      </div></div>
+    <div className="field"><span className="field-label"><Icon name="rules" size={14} />Style</span>
+      <div className="choices">{STYLES.map(([k, n, d]) => <button key={k} className={`choice ${look.style === k ? 'on' : ''}`} onClick={() => pick({ style: k })}>
+        <span className={`style-preview sp-${k}`}><i /><i /></span><b>{n}</b><span className="muted">{d}</span></button>)}</div></div>
+    <div className="field"><span className="field-label"><Icon name="highlight" size={14} />Colour</span>
+      <div className="swatches">{ACCENTS.map(([k, n, a, b]) => <button key={k} className={`swatch ${look.accent === k ? 'on' : ''}`} onClick={() => pick({ accent: k })} title={n}>
+        <span style={{ background: `linear-gradient(135deg, ${a}, ${b})` }}>{look.accent === k && <Icon name="check" size={14} />}</span>{n}</button>)}</div></div>
+    <p className="muted small">Saved on this computer. Each student can choose their own look.</p>
+  </div>
 }
 
 // ---------------------------------------------------------------- Alt codes

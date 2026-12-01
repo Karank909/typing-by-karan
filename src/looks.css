@@ -1,0 +1,110 @@
+/* ================= accents ================= */
+:root { --glow: 79, 99, 255; --g1: #4f63ff; --g2: #8b5cf6; }
+html[data-accent='ocean']  { --brand: #0284c7; --brand-2: #0369a1; --brand-soft: #e0f2fe; --brand-ink: #0369a1; --violet: #0d9488; --violet-soft: #ccfbf1; --g1: #0284c7; --g2: #14b8a6; --glow: 2, 132, 199; }
+html[data-accent='sunset'] { --brand: #ea580c; --brand-2: #c2410c; --brand-soft: #ffedd5; --brand-ink: #c2410c; --violet: #db2777; --violet-soft: #fce7f3; --g1: #f97316; --g2: #ec4899; --glow: 234, 88, 12; }
+html[data-accent='forest'] { --brand: #16a34a; --brand-2: #15803d; --brand-soft: #dcfce7; --brand-ink: #15803d; --violet: #0d9488; --violet-soft: #ccfbf1; --g1: #16a34a; --g2: #0d9488; --glow: 22, 163, 74; }
+html[data-accent='royal']  { --brand: #7c3aed; --brand-2: #6d28d9; --brand-soft: #ede9fe; --brand-ink: #6d28d9; --violet: #c026d3; --violet-soft: #fae8ff; --g1: #7c3aed; --g2: #c026d3; --glow: 124, 58, 237; }
+html[data-accent='rose']   { --brand: #e11d48; --brand-2: #be123c; --brand-soft: #ffe4e6; --brand-ink: #be123c; --violet: #ea580c; --violet-soft: #ffedd5; --g1: #e11d48; --g2: #f97316; --glow: 225, 29, 72; }
+html[data-accent='slate']  { --brand: #334155; --brand-2: #1e293b; --brand-soft: #e2e8f0; --brand-ink: #1e293b; --violet: #64748b; --violet-soft: #f1f5f9; --g1: #334155; --g2: #64748b; --glow: 51, 65, 85; }
+html[data-theme='dark'][data-accent='ocean']  { --brand: #38bdf8; --brand-soft: #0c2a3d; --brand-ink: #7dd3fc; --violet-soft: #0f302d; }
+html[data-theme='dark'][data-accent='sunset'] { --brand: #fb923c; --brand-soft: #3a2010; --brand-ink: #fdba74; --violet-soft: #3a1630; }
+html[data-theme='dark'][data-accent='forest'] { --brand: #4ade80; --brand-soft: #0f2e1c; --brand-ink: #86efac; --violet-soft: #0f302d; }
+html[data-theme='dark'][data-accent='royal']  { --brand: #a78bfa; --brand-soft: #261a48; --brand-ink: #c4b5fd; --violet-soft: #351a40; }
+html[data-theme='dark'][data-accent='rose']   { --brand: #fb7185; --brand-soft: #3d1420; --brand-ink: #fda4af; --violet-soft: #3a2010; }
+html[data-theme='dark'][data-accent='slate']  { --brand: #94a3b8; --brand-soft: #1e293b; --brand-ink: #cbd5e1; --g1: #475569; --g2: #94a3b8; }
+:root { --grad: linear-gradient(135deg, var(--g1) 0%, var(--g2) 100%); }
+html[data-theme='dark'] { --grad: linear-gradient(135deg, var(--g1) 0%, var(--g2) 100%); }
+
+/* ================= settings: style previews + swatches ================= */
+.swatches { display: flex; gap: 12px; flex-wrap: wrap; }
+.swatch { display: flex; flex-direction: column; align-items: center; gap: 6px; background: none; border: 0; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--ink-2); cursor: pointer; padding: 0; }
+.swatch > span { width: 50px; height: 50px; border-radius: 16px; display: grid; place-items: center; color: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.15); transition: transform .15s; outline: 3px solid transparent; outline-offset: 3px; }
+.swatch:hover > span { transform: translateY(-2px); }
+.swatch.on > span { outline-color: var(--brand); }
+.style-preview { width: 100%; height: 54px; border-radius: 12px; display: flex; gap: 10px; align-items: center; justify-content: center; }
+.style-preview i { width: 46px; height: 28px; border-radius: 9px; display: block; }
+.sp-modern { background: #f4f6fc; } .sp-modern i { background: #fff; box-shadow: 0 4px 12px rgba(22,27,51,.12); } .sp-modern i + i { background: var(--grad); }
+.sp-neu { background: #e4e8f0; } .sp-neu i { background: #e4e8f0; box-shadow: 5px 5px 10px #c2c8d4, -5px -5px 10px #ffffff; } .sp-neu i + i { box-shadow: inset 4px 4px 8px #c2c8d4, inset -4px -4px 8px #ffffff; }
+.sp-flat { background: #f4f6fc; } .sp-flat i { background: #fff; border: 1.5px solid #d5daea; } .sp-flat i + i { background: var(--brand); border: 0; }
+
+/* ================= FLAT style ================= */
+html[data-style='flat'] { --shadow: none; --shadow-lg: none; }
+html[data-style='flat'] .btn.primary, html[data-style='flat'] .side nav button.on, html[data-style='flat'] .hero, html[data-style='flat'] .summary-card { box-shadow: none; }
+html[data-style='flat'] .hero, html[data-style='flat'] .summary-card, html[data-style='flat'] .card.big, html[data-style='flat'] .btn.primary, html[data-style='flat'] .side nav button.on, html[data-style='flat'] .seg button.on, html[data-style='flat'] .timer { background: var(--brand); }
+
+/* ================= NEUMORPHISM ================= */
+html[data-style='neu'] {
+  --bg: #e4e8f0; --panel: #e4e8f0; --side: #e4e8f0; --line: transparent; --line-2: #cfd5e1;
+  --neu-d: #bec5d2; --neu-l: #ffffff;
+  --shadow: 7px 7px 16px var(--neu-d), -7px -7px 16px var(--neu-l);
+  --shadow-lg: 10px 10px 22px var(--neu-d), -10px -10px 22px var(--neu-l);
+  --neu-in: inset 5px 5px 10px var(--neu-d), inset -5px -5px 10px var(--neu-l);
+  --neu-sm: 4px 4px 9px var(--neu-d), -4px -4px 9px var(--neu-l);
+}
+html[data-style='neu'][data-theme='dark'] {
+  --bg: #252a35; --panel: #252a35; --side: #252a35; --line-2: #333a48;
+  --neu-d: #1a1e26; --neu-l: #303644;
+}
+html[data-style='neu'] body { background: var(--bg); }
+html[data-style='neu'] .side { border: 0; box-shadow: 6px 0 18px var(--neu-d); }
+html[data-style='neu'] .panel, html[data-style='neu'] .card, html[data-style='neu'] .stat, html[data-style='neu'] .tile, html[data-style='neu'] .tbl,
+html[data-style='neu'] .chart, html[data-style='neu'] .kb, html[data-style='neu'] .alt-card, html[data-style='neu'] .step, html[data-style='neu'] .passage,
+html[data-style='neu'] .checked, html[data-style='neu'] .runner-bar, html[data-style='neu'] .empty, html[data-style='neu'] .lib-group, html[data-style='neu'] .continue-card,
+html[data-style='neu'] .result-hero, html[data-style='neu'] .routine-step, html[data-style='neu'] .course-progress, html[data-style='neu'] .login, html[data-style='neu'] .toggle-row,
+html[data-style='neu'] .choice, html[data-style='neu'] .tools-menu, html[data-style='neu'] .notice, html[data-style='neu'] .banner, html[data-style='neu'] .unlock-note, html[data-style='neu'] .day-note, html[data-style='neu'] .cred {
+  background: var(--panel); border-color: transparent; box-shadow: var(--shadow);
+}
+html[data-style='neu'] .tile:hover, html[data-style='neu'] .choice:hover, html[data-style='neu'] .step:hover:not(:disabled) { box-shadow: var(--shadow-lg); border-color: transparent; }
+html[data-style='neu'] .choice.on { box-shadow: var(--neu-in); border-color: transparent; }
+html[data-style='neu'] .choice.on b { color: var(--brand-ink); }
+html[data-style='neu'] .lib-group .lib-item, html[data-style='neu'] .tbl th { background: transparent; box-shadow: none; }
+html[data-style='neu'] .lib-group .lib-item { box-shadow: var(--neu-sm); }
+html[data-style='neu'] .tbl td { border-color: rgba(0,0,0,.05); }
+html[data-style='neu'] .tbl tbody tr:hover td { background: rgba(0,0,0,.025); }
+/* inputs are pressed in */
+html[data-style='neu'] .inp, html[data-style='neu'] .fld select, html[data-style='neu'] select.inp, html[data-style='neu'] .typebox, html[data-style='neu'] .profile {
+  background: var(--bg); border-color: transparent; box-shadow: var(--neu-in);
+}
+html[data-style='neu'] .typebox:focus, html[data-style='neu'] .inp:focus { box-shadow: var(--neu-in), 0 0 0 3px rgba(var(--glow), .35); }
+/* buttons are raised, pressed when active */
+html[data-style='neu'] .btn, html[data-style='neu'] .theme-btn, html[data-style='neu'] .pill, html[data-style='neu'] .admin-tabs button {
+  background: var(--panel); border-color: transparent; box-shadow: var(--neu-sm); color: var(--ink-2);
+}
+html[data-style='neu'] .btn:hover:not(:disabled), html[data-style='neu'] .theme-btn:hover, html[data-style='neu'] .pill:hover { background: var(--panel); color: var(--brand-ink); }
+html[data-style='neu'] .btn:active:not(:disabled), html[data-style='neu'] .theme-btn:active { box-shadow: var(--neu-in); transform: none; }
+html[data-style='neu'] .btn.ghost { box-shadow: none; background: transparent; }
+html[data-style='neu'] .btn.ghost:hover:not(:disabled) { box-shadow: var(--neu-sm); }
+html[data-style='neu'] .icon-btn.on, html[data-style='neu'] .pill.on, html[data-style='neu'] .admin-tabs button.on { box-shadow: var(--neu-in); background: var(--panel); color: var(--brand); }
+html[data-style='neu'] .admin-tabs button.on svg { color: var(--brand); }
+html[data-style='neu'] .btn.primary, html[data-style='neu'] .theme-btn.login-btn { background: var(--grad) !important; color: #fff; box-shadow: var(--neu-sm); }
+html[data-style='neu'] .btn.primary:hover:not(:disabled) { color: #fff; filter: brightness(1.05); }
+html[data-style='neu'] .seg { background: var(--panel); box-shadow: var(--neu-in); border-color: transparent; }
+html[data-style='neu'] .seg button.on { background: var(--panel); color: var(--brand); box-shadow: var(--neu-sm); }
+/* sidebar nav: raised active item */
+html[data-style='neu'] .side nav button:hover { background: transparent; box-shadow: var(--neu-sm); }
+html[data-style='neu'] .side nav button.on { background: var(--panel); color: var(--brand); box-shadow: var(--neu-in); }
+html[data-style='neu'] .side nav button.on svg { color: var(--brand); }
+html[data-style='neu'] .side-foot { border-color: transparent; }
+/* icon badges become soft wells */
+html[data-style='neu'] .badge-ic, html[data-style='neu'] .tile-ic, html[data-style='neu'] .stat-ic, html[data-style='neu'] .ph-ic, html[data-style='neu'] .alt-glyph {
+  background: var(--panel); box-shadow: var(--neu-in);
+}
+html[data-style='neu'] .tone-grad, html[data-style='neu'] .ph-ic.tone-grad { background: var(--grad); box-shadow: var(--neu-sm); color: #fff; }
+html[data-style='neu'] .stat-pill, html[data-style='neu'] .chip, html[data-style='neu'] .tag, html[data-style='neu'] .login-feats span { background: var(--panel); box-shadow: var(--neu-in); }
+html[data-style='neu'] .progress-line, html[data-style='neu'] .bar { background: var(--bg); box-shadow: inset 2px 2px 4px var(--neu-d), inset -2px -2px 4px var(--neu-l); }
+html[data-style='neu'] .switch { background: var(--bg); box-shadow: inset 3px 3px 6px var(--neu-d), inset -3px -3px 6px var(--neu-l); }
+html[data-style='neu'] .switch:checked { background: var(--brand); box-shadow: none; }
+html[data-style='neu'] .key { background: var(--panel) !important; border: 0; box-shadow: var(--neu-sm); }
+html[data-style='neu'] .key.target { background: var(--brand) !important; color: #fff; }
+html[data-style='neu'] .passage.big-pass { border-left: 0; }
+html[data-style='neu'] .hero, html[data-style='neu'] .summary-card, html[data-style='neu'] .card.big { box-shadow: var(--shadow-lg); }
+html[data-style='neu'] .score-ring .bg { stroke: var(--bg); }
+html[data-style='neu'] .notice { border-left: 0; }
+html[data-style='neu'] .login-wrap { background: var(--bg); }
+html[data-style='neu'] footer { border-color: transparent; }
+html[data-style='neu'] .who .av, html[data-style='neu'] .stu-av { box-shadow: var(--neu-sm); }
+@media (max-width: 900px) { html[data-style='neu'] .side nav { box-shadow: 0 -6px 16px var(--neu-d); border: 0; } html[data-style='neu'] .side { box-shadow: 0 6px 16px var(--neu-d); } }
+html[data-style='neu'] .hero .btn.primary, html[data-style='neu'] .summary-card .btn { background: #fff !important; color: var(--brand-2) !important; box-shadow: 0 6px 16px rgba(0,0,0,.18); }
+html[data-style='neu'] .hero .btn.light { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35); color: #fff; box-shadow: none; }
+html[data-style='neu'] .hero .btn.light:hover:not(:disabled) { background: rgba(255,255,255,.26); color: #fff; }
+html[data-theme='dark'] .hero .btn.primary { color: #1e2550; }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Home, Practice, Lessons, Mistakes, Library, Progress, SettingsPage, AltCodes, PAGE_NAMES, applyTheme, initialTheme, useTheme, type Starter } from './pages'
+import { Home, Practice, Lessons, Mistakes, Library, Progress, SettingsPage, AltCodes, PAGE_NAMES, applyTheme, applyLook, initialTheme, useTheme, type Starter } from './pages'
 import { Admin } from './admin'
 import { Login } from './login'
 import { initCloud, useCloud, logout, guestChosen } from './lib/cloud'
@@ -9,8 +9,10 @@ import { LogoMark, Wordmark } from './components/Logo'
 import './extra.css'
 import './theme.css'
 import './design.css'
+import './looks.css'
 
 applyTheme(initialTheme())
+applyLook()
 import { useProfile, useStore, setState, loadSavedFont, saveFontFile, krutidevInstalled } from './lib/store'
 
 const GROUP_START: Record<string, string> = { home: 'Practice', progress: 'Track', settings: 'Account' }
