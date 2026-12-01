@@ -6,7 +6,7 @@ import {
 } from './lib/store'
 import { isAdmin, saveClass, useCloud, changeMyPassword } from './lib/cloud'
 import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
-import { lessonStatus, ruleText, shortfall, lessonsNeedingPassage, firstOpenLesson, complete } from './lib/unlock'
+import { lessonStatus, ruleText, shortfall, lessonsNeedingPassage, firstOpenLesson, complete, wordTargets, wordsOn } from './lib/unlock'
 import { activeWeak, buildDrill, describeKey, learnFromOps, courseFor, repeatDrill, lessonText, MASTERED_STREAK, randomWordsTest, similarWords, topProblemKeys } from './lib/coach'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import Runner, { normFor, type TestConfig } from './components/Runner'
@@ -84,6 +84,8 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
   const name = useStore(s => s.profiles.find(x => x.id === s.current)?.name ?? '')
   const passages = usePassages()
   const notice = useStore(s => s.cls?.notice?.trim())
+  const cls = useStore(s => s.cls)
+  const daily = wordTargets(cls).dailyWords, wordsToday = wordsOn(p)
   const today = p.results.filter(r => r.date.slice(0, 10) === todayKey())
   const mins = Math.round(today.reduce((a, r) => a + r.stats.seconds, 0) / 60)
   const goal = p.settings.dailyGoalMin
@@ -120,6 +122,9 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
       </div>
 
       <div className="stat-row">
+        <div className={`stat words-stat ${daily && wordsToday >= daily ? 'done' : ''}`}><span className="stat-ic blue"><Icon name="keyboard" /></span><div style={{ flex: 1 }}>
+          <b>{wordsToday}{daily ? ` / ${daily}` : ''} words</b><span>{daily ? (wordsToday >= daily ? 'Daily target done ✔' : `Typed today · ${daily - wordsToday} more to go`) : 'Correct words typed today'}</span>
+          {daily > 0 && <div className="bar"><div style={{ width: `${Math.min(100, wordsToday / daily * 100)}%` }} /></div>}</div></div>
         <div className="stat"><span className="stat-ic orange"><Icon name="flame" /></span><div><b>{streakDays(p.results)} days</b><span>Practice streak</span></div></div>
         <div className="stat"><span className="stat-ic blue"><Icon name="bolt" /></span><div><b>{best('hi')} / {best('rg')} WPM</b><span>Best Kruti Dev / Remington Gail</span></div></div>
         <div className="stat"><span className="stat-ic green"><Icon name="bolt" /></span><div><b>{best('en')} WPM</b><span>Best English · last accuracy {lastAcc('en')}%</span></div></div>
@@ -216,6 +221,9 @@ export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
         } else if (st.lessonOk && !st.passageOk) {
           lockNote = `${thisOk ? 'Lesson done! ' : ''}One more step: type “${titleOf(st.rule.passageId)}” with ${ruleText(st.rule)} to unlock Lesson ${i + 2}.`
           nextLabel = `Type “${titleOf(st.rule.passageId)}” now →`; next = () => typePassage(st.rule.passageId!)
+        } else if (st.lessonOk && st.passageOk && !st.wordsOk) {
+          lockNote = `${thisOk ? 'Good attempt! ' : ''}Practice needed: you have typed ${st.practised} of ${st.rule.words} correct words in this lesson. Type it again — ${st.rule.words - st.practised} more words to unlock Lesson ${i + 2}.`
+          nextLabel = 'Practise this lesson again →'; next = () => startLesson(i)
         } else if (!st.lessonOk) {
           lockNote = `To unlock Lesson ${i + 2}, type the whole lesson with ${ruleText(st.rule)}${st.rule.passageId ? `, then type “${titleOf(st.rule.passageId)}”` : ''}. This time: ${shortfall(phase.r, st.rule)}.`
           nextLabel = 'Try this lesson again →'; next = () => startLesson(i)
@@ -227,6 +235,7 @@ export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
         const st = lessonStatus(prof, cls, cfg.lang, l.id)
         if (st.passed && i + 1 < course.length) { goodNote = `Requirement done! Lesson ${i + 2} — ${course[i + 1].name} is unlocked.`; nextLabel = `Start Lesson ${i + 2} →`; next = () => startLesson(i + 1); break }
         if (!st.passageOk) { lockNote = `For Lesson ${i + 2} this passage needs ${ruleText(st.rule)}. This time: ${shortfall(phase.r, st.rule)}.`; nextLabel = 'Try again →'; next = () => run(cfg); break }
+        if (st.lessonOk && !st.wordsOk) { lockNote = `Passage done ✔ — now practise Lesson ${i + 1}: ${st.rule.words - st.practised} more correct words to unlock Lesson ${i + 2}.`; nextLabel = `Go to Lesson ${i + 1} →`; next = () => startLesson(i); break }
         if (!st.lessonOk) { lockNote = `Passage done ✔ — now pass Lesson ${i + 1} (${ruleText(st.rule)}) to unlock Lesson ${i + 2}.`; nextLabel = `Go to Lesson ${i + 1} →`; next = () => startLesson(i); break }
       }
     }
@@ -241,7 +250,9 @@ export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
       updateProfile(pr => ({ ...pr, results: pr.results.map(x => x.id === r.id ? r : x) }))
       setPhase({ ...phase, cfg: { ...cfg, text }, r, ops, notReached })
     } : undefined
-    return <ResultView next={next} nextLabel={nextLabel} lockNote={lockNote} goodNote={goodNote} onFixWord={fixWord} r={phase.r} ops={phase.ops} notReached={phase.notReached}
+    const daily = wordTargets(cls).dailyWords, today = wordsOn(prof)
+    const dayNote = daily ? (today >= daily ? `✔ Daily target done: ${today} / ${daily} words today` : `Today: ${today} / ${daily} words — ${daily - today} more to reach your daily target`) : ''
+    return <ResultView next={next} nextLabel={nextLabel} lockNote={lockNote} goodNote={goodNote} dayNote={dayNote} onFixWord={fixWord} r={phase.r} ops={phase.ops} notReached={phase.notReached}
       target={cfg.lang === 'en' ? p.settings.targetEn : p.settings.targetHi}
       onRetry={() => run(cfg)}
       onNew={() => setPhase({ k: 'setup' })}
@@ -348,7 +359,8 @@ export function Lessons({ start }: { start: Starter }) {
   const cur = firstOpen >= 0 ? status[firstOpen] : null
   const weak = activeWeak(p, lang).map(w => w.word)
   const runRepeat = (words: string[], title: string) => start({ lang, mode: 'learn', duration: 0, hideText: hide, text: repeatDrill(words, 6), title, source: 'repeat' })
-  const defaultRule = cls?.unlock ? ruleText({ acc: cls.unlock.acc ?? 90, wpm: cls.unlock.wpm ?? 0 }) : '90% accuracy'
+  const lw = wordTargets(cls).lessonWords
+  const defaultRule = (cls?.unlock ? ruleText({ acc: cls.unlock.acc ?? 90, wpm: cls.unlock.wpm ?? 0, words: 0 }) : '90% accuracy') + (lw ? `, ${lw} words of practice` : '')
   return (
     <div className="page">
       <PageHead title="Lessons" sub={unlockAll ? 'A step-by-step course. All lessons are open.' : `A step-by-step course. Pass each lesson (${defaultRule}) to unlock the next one.`} />
@@ -357,7 +369,7 @@ export function Lessons({ start }: { start: Starter }) {
       <p className="muted small">Fingers on the home row (A S D F — J K L ;), feel the bumps on F and J, and use the on-screen keyboard instead of looking down.{lang !== 'en' && ' In Kruti Dev and Remington Gail the same keys type Hindi letters — the keyboard map shows which.'}</p>
       <div className="course">
         {course.map((l, i) => {
-          const st = status[i], passed = st.passed, half = st.lessonOk && !st.passageOk, locked = !unlockAll && firstOpen >= 0 && i > firstOpen
+          const st = status[i], passed = st.passed, half = st.lessonOk && !st.passed, locked = !unlockAll && firstOpen >= 0 && i > firstOpen
           return (
             <button key={l.id} className={`step ${passed ? 'passed' : ''} ${half ? 'half' : ''} ${locked ? 'locked' : ''} ${i === firstOpen ? 'current' : ''}`} disabled={locked} onClick={() => startStep(i)} title={locked ? 'Finish the earlier lessons first' : ''}>
               <span className="step-no">{passed ? '✓' : locked ? '🔒' : i + 1}</span>
@@ -365,13 +377,17 @@ export function Lessons({ start }: { start: Starter }) {
                 <span className={lang === 'hi' ? 'kd' : lang === 'rg' ? 'dev' : 'mono'}>{lang === 'rg' ? [...l.newKeys.slice(0, 12)].map(c => krutidevToUnicode(c)).join(' ') : l.newKeys.slice(0, 12)}</span>
                 <span className="need">🎯 {st.rule.acc}%{st.rule.wpm ? ` · ${st.rule.wpm} WPM` : ''}</span>
                 {st.rule.passageId && <span className="need pass-need" title={titleOf(st.rule.passageId)}>📖 + {titleOf(st.rule.passageId)}</span>}
-                <span className="muted small">{passed ? `Passed · best ${st.bestAcc}% · ${st.bestWpm} WPM` : half ? 'Lesson done — type the passage' : st.tried ? `Best ${st.bestAcc}% · ${st.bestWpm} WPM` : locked ? 'Locked' : 'Not started'}</span></span>
+                {st.rule.words > 0 && <span className="need words-need">✍ {Math.min(st.practised, st.rule.words)} / {st.rule.words} words{st.wordsOk && ' ✓'}</span>}
+                <span className="muted small">{passed ? `Passed · best ${st.bestAcc}% · ${st.bestWpm} WPM` : half ? (!st.passageOk ? 'Lesson done — type the passage' : 'Lesson done — practise more words') : st.tried ? `Best ${st.bestAcc}% · ${st.bestWpm} WPM` : locked ? 'Locked' : 'Not started'}</span></span>
             </button>)
         })}
       </div>
       {cur && (cur.lessonOk && !cur.passageOk
         ? <div className="unlock-note"><span>🔒 Lesson {firstOpen + 1} done. To unlock Lesson {firstOpen + 2}, type <b>{titleOf(cur.rule.passageId)}</b> with {ruleText(cur.rule)}.</span>
             <button className="btn primary" onClick={() => typePassage(cur.rule.passageId!)}>Type it now →</button></div>
+        : cur.lessonOk && !cur.wordsOk
+        ? <div className="unlock-note"><span>✍ Lesson {firstOpen + 1}: you have practised {cur.practised} of {cur.rule.words} words. Type it {Math.ceil((cur.rule.words - cur.practised) / Math.max(1, splitWords(lessonText(course[firstOpen], lang, bank)).length))} more time(s) to unlock Lesson {firstOpen + 2}.</span>
+            <button className="btn primary" onClick={() => startStep(firstOpen)}>Practise now →</button></div>
         : <button className="btn primary lg" style={{ alignSelf: 'flex-start' }} onClick={() => startStep(firstOpen)}>Continue: Lesson {firstOpen + 1} →</button>)}
 
       <div className="panel"><h2 className="h-sub">Word repeat drill (book style)</h2>

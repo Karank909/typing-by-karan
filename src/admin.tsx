@@ -7,7 +7,7 @@ import { activeWeak } from './lib/coach'
 import { PageHead } from './components/ui'
 import { ResultTable, Chart, download, usePassages, groupsOf } from './pages'
 import { courseFor } from './lib/coach'
-import { ruleKey, type RuleEdit } from './lib/unlock'
+import { ruleKey, dayKey, type RuleEdit, type WordTarget } from './lib/unlock'
 
 const SITE = 'https://typing-by-karan.vercel.app'
 const LN: Record<Lang, string> = { hi: 'Kruti Dev', rg: 'Remington', en: 'English' }
@@ -24,7 +24,7 @@ const isToday = (iso?: string | null) => !!iso && new Date(iso).toDateString() =
 const genPassword = () => { const w = ['type', 'key', 'fast', 'star', 'desk', 'ink', 'book', 'page']; return w[Math.floor(Math.random() * w.length)] + (1000 + Math.floor(Math.random() * 9000)) }
 const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 14)
 
-type View = 'students' | 'add' | 'class' | 'unlock' | 'passages'
+type View = 'students' | 'add' | 'class' | 'unlock' | 'words' | 'passages'
 
 export function Admin() {
   const me = useCloud().me
@@ -41,7 +41,7 @@ export function Admin() {
     <div className="page">
       <PageHead title="Admin panel" sub="Your class — students, their progress, and the rules everyone follows." />
       <div className="seg">
-        {([['students', 'Students'], ['add', '+ Add student'], ['class', 'Class rules & notice'], ['unlock', 'Lesson unlock rules'], ['passages', 'Class passages']] as [View, string][]).map(([k, n]) =>
+        {([['students', 'Students'], ['add', '+ Add student'], ['class', 'Class rules & notice'], ['unlock', 'Lesson unlock rules'], ['words', 'Word targets'], ['passages', 'Class passages']] as [View, string][]).map(([k, n]) =>
           <button key={k} className={view === k ? 'on' : ''} onClick={() => { setView(k); setOpen(null) }}>{n}</button>)}
       </div>
       {err && <div className="banner"><span>✖ {err}</span><button className="btn sm" onClick={reload}>Try again</button></div>}
@@ -50,6 +50,7 @@ export function Admin() {
       {view === 'add' && <AddStudent batches={[...new Set((rows ?? []).map(r => r.batch).filter(Boolean))]} onDone={reload} />}
       {view === 'class' && <ClassRules />}
       {view === 'unlock' && <UnlockRules />}
+      {view === 'words' && (rows ? <WordTargets rows={rows} /> : <p className="muted">Loading students…</p>)}
       {view === 'passages' && <ClassPassages />}
     </div>
   )
@@ -94,11 +95,12 @@ function StudentList({ rows, onOpen, onAdd }: { rows: StudentRow[]; onOpen: (id:
     </div>
     {list.length === 0 ? <div className="empty">{rows.length <= 1 ? 'No students yet. Click “+ Add student” to create the first login.' : 'No student matches.'}</div> :
     <table className="tbl admin-tbl">
-      <thead><tr><th>Student</th><th>Last practice</th><th>This week</th><th>Best WPM <span className="muted">KD · RG · EN</span></th><th>Accuracy</th><th>Lessons</th><th /></tr></thead>
+      <thead><tr><th>Student</th><th>Last practice</th><th>Words today</th><th>This week</th><th>Best WPM <span className="muted">KD · RG · EN</span></th><th>Accuracy</th><th>Lessons</th><th /></tr></thead>
       <tbody>{list.map(r => { const s = sm(r); return (
         <tr key={r.id} className={r.active ? '' : 'off'} onClick={() => onOpen(r.id)} style={{ cursor: 'pointer' }}>
           <td><b>{r.full_name}</b>{r.role === 'admin' && <span className="tag">admin</span>}{!r.active && <span className="tag bad">disabled</span>}<div className="muted small">{r.username}{r.batch && ` · ${r.batch}`}</div></td>
           <td className={isToday(s.last) ? 'ok-txt' : ''}>{ago(s.last)}</td>
+          <td><TodayWords r={r} /></td>
           <td>{s.tests7 ?? 0} tests · {s.minutes7 ?? 0} min</td>
           <td><b>{s.best?.hi ?? 0}</b> · <b>{s.best?.rg ?? 0}</b> · <b>{s.best?.en ?? 0}</b></td>
           <td>{s.tests7 ? <span className={(s.acc7 ?? 0) >= 90 ? 'ok-txt' : (s.acc7 ?? 0) < 75 ? 'bad-txt' : ''}>{s.acc7}%</span> : <span className="muted">—</span>}</td>
@@ -317,6 +319,89 @@ function UnlockRules() {
     </table>
     <div className="row gap wrap"><button className="btn primary" onClick={save}>Save unlock rules</button>
       <button className="btn ghost" onClick={() => { const next = { ...rules }; for (const k of Object.keys(next)) if (k.startsWith(lang + ':')) delete next[k]; setRules(next) }}>Clear {lang === 'en' ? 'English' : lang === 'hi' ? 'Kruti Dev' : 'Remington'} lesson rules</button>
+      {msg && <span className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</span>}</div>
+  </div>
+}
+
+function targetOf(cls: { words?: { dailyWords?: number; lessonWords?: number; perStudent?: Record<string, WordTarget> } } | undefined, id: string) {
+  const w = cls?.words, p = w?.perStudent?.[id]
+  return { daily: p?.dailyWords ?? w?.dailyWords ?? 0, lesson: p?.lessonWords ?? w?.lessonWords ?? 0 }
+}
+function TodayWords({ r }: { r: StudentRow }) {
+  const cls = useStore(s => s.cls)
+  const n = (r.summary as Partial<Summary>).days?.[dayKey()] ?? 0
+  const t = targetOf(cls, r.id).daily
+  if (!t) return <span>{n}</span>
+  return <span className={n >= t ? 'ok-txt' : n === 0 ? 'bad-txt' : ''}>{n} / {t}{n >= t && ' ✔'}</span>
+}
+
+// ---------------------------------------------------------------- word targets
+function WordTargets({ rows }: { rows: StudentRow[] }) {
+  const cls = useStore(s => s.cls)
+  const [lessonW, setLessonW] = useState<number | undefined>(cls?.words?.lessonWords)
+  const [dailyW, setDailyW] = useState<number | undefined>(cls?.words?.dailyWords)
+  const [per, setPer] = useState<Record<string, WordTarget>>(cls?.words?.perStudent ?? {})
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [batch, setBatch] = useState('')
+  const [bulk, setBulk] = useState<WordTarget>({})
+  const [msg, setMsg] = useState('')
+  const num = (v: string) => v === '' ? undefined : Math.min(1000000, Math.max(0, Math.round(+v)))
+  const students = rows.filter(r => r.role === 'student' && (!batch || r.batch === batch))
+  const batches = [...new Set(rows.map(r => r.batch).filter(Boolean))]
+  const setOne = (id: string, patch: WordTarget) => {
+    const v = { ...per[id], ...patch }, next = { ...per }
+    if (v.lessonWords === undefined && v.dailyWords === undefined) delete next[id]; else next[id] = v
+    setPer(next); setMsg('')
+  }
+  const applyBulk = (clear = false) => {
+    const next = { ...per }
+    for (const id of sel) {
+      if (clear) { delete next[id]; continue }
+      const v = { ...next[id] }
+      if (bulk.lessonWords !== undefined) v.lessonWords = bulk.lessonWords
+      if (bulk.dailyWords !== undefined) v.dailyWords = bulk.dailyWords
+      next[id] = v
+    }
+    setPer(next); setMsg('')
+  }
+  const save = async () => {
+    try { await saveClass({ words: { lessonWords: lessonW, dailyWords: dailyW, perStudent: per } }); setMsg('✔ Saved — students get the new targets when they open the site.') } catch (e) { setMsg('✖ ' + (e as Error).message) }
+  }
+  const today = dayKey()
+  const allOn = students.length > 0 && students.every(s => sel.has(s.id))
+  return <div className="panel">
+    <h2 className="h-sub">Word targets</h2>
+    <p className="muted small"><b>Words per lesson:</b> correct words a student must type in a lesson (adding up all their attempts) before the next lesson opens — so they practise each lesson several times. <b>Daily words:</b> the target shown on the student's Home page every day. 0 or empty = no target.</p>
+    <div className="row gap wrap">
+      <b>Whole class:</b>
+      <label className="row gap">Words per lesson <input className="inp num" type="number" min={0} placeholder="0" value={lessonW ?? ''} onChange={e => { setLessonW(num(e.target.value)); setMsg('') }} /></label>
+      <label className="row gap">Daily words <input className="inp num" type="number" min={0} placeholder="0" value={dailyW ?? ''} onChange={e => { setDailyW(num(e.target.value)); setMsg('') }} /></label>
+    </div>
+
+    <h2 className="h-sub">Different target for some students</h2>
+    <div className="row gap wrap">
+      <select className="inp" style={{ width: 'auto' }} value={batch} onChange={e => setBatch(e.target.value)}><option value="">All batches</option>{batches.map(b => <option key={b}>{b}</option>)}</select>
+      <span className="muted small">Tick students, then set their numbers together — or type in a row. Empty = class target.</span>
+    </div>
+    {sel.size > 0 && <div className="wt-bulk"><b>{sel.size} selected:</b>
+      <label className="row gap">Words per lesson <input className="inp" type="number" min={0} value={bulk.lessonWords ?? ''} onChange={e => setBulk({ ...bulk, lessonWords: num(e.target.value) })} /></label>
+      <label className="row gap">Daily words <input className="inp" type="number" min={0} value={bulk.dailyWords ?? ''} onChange={e => setBulk({ ...bulk, dailyWords: num(e.target.value) })} /></label>
+      <button className="btn sm primary" disabled={bulk.lessonWords === undefined && bulk.dailyWords === undefined} onClick={() => applyBulk()}>Apply</button>
+      <button className="btn sm ghost" onClick={() => applyBulk(true)}>Use class target</button></div>}
+    {students.length === 0 ? <div className="empty">No students yet.</div> :
+    <table className="tbl wt-tbl">
+      <thead><tr><th><input type="checkbox" checked={allOn} onChange={e => setSel(e.target.checked ? new Set(students.map(s => s.id)) : new Set())} aria-label="Select all" /></th>
+        <th>Student</th><th>Words today</th><th>Words per lesson</th><th>Daily words</th></tr></thead>
+      <tbody>{students.map(r => { const p = per[r.id] ?? {}; const n = (r.summary as Partial<Summary>).days?.[today] ?? 0; const t = p.dailyWords ?? dailyW ?? 0; return (
+        <tr key={r.id}>
+          <td><input type="checkbox" checked={sel.has(r.id)} onChange={e => { const x = new Set(sel); if (e.target.checked) x.add(r.id); else x.delete(r.id); setSel(x) }} aria-label={'Select ' + r.full_name} /></td>
+          <td><b>{r.full_name}</b><div className="muted small">{r.username}{r.batch && ` · ${r.batch}`}</div></td>
+          <td className={t ? (n >= t ? 'ok-txt' : '') : ''}>{n}{t ? ` / ${t}` : ''}</td>
+          <td><input className="inp" type="number" min={0} placeholder={String(lessonW ?? 0)} value={p.lessonWords ?? ''} onChange={e => setOne(r.id, { lessonWords: num(e.target.value) })} /></td>
+          <td><input className="inp" type="number" min={0} placeholder={String(dailyW ?? 0)} value={p.dailyWords ?? ''} onChange={e => setOne(r.id, { dailyWords: num(e.target.value) })} /></td>
+        </tr>) })}</tbody>
+    </table>}
+    <div className="row gap wrap"><button className="btn primary" onClick={save}>Save word targets</button>
       {msg && <span className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</span>}</div>
   </div>
 }

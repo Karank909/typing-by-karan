@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Stats } from './diff'
-import type { UnlockCfg } from './unlock'
+import type { UnlockCfg, WordCfg } from './unlock'
 
 export type Lang = 'hi' | 'en' | 'rg'
 export type Mode = 'exam' | 'learn'
@@ -11,6 +11,7 @@ export interface Passage { id: string; lang: Lang; title: string; text: string; 
 export interface ClassCfg {
   notice?: string; passages?: Passage[]; edits?: Record<string, string>
   unlock?: UnlockCfg
+  words?: WordCfg
   unlockAll?: boolean; noBackspaceInExam?: boolean; targetHi?: number; targetEn?: number; dailyGoalMin?: number; examDuration?: number
 }
 

@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { getState, setState, subscribe, normalizeProfile, emptyProfile, type ProfileData, type ClassCfg, type Lang } from './store'
 import { courseFor } from './coach'
-import { lessonStatus } from './unlock'
+import { lessonStatus, dayKey, wordsOn } from './unlock'
 
 // Public project keys (safe in the browser — every table is protected by row-level security).
 const URL = 'https://sqvkswfvcqbjggchiixw.supabase.co'
@@ -42,6 +42,8 @@ export function friendlyError(e: unknown): string {
 export interface Summary {
   tests: number; last: string | null; minutes: number; minutes7: number; tests7: number
   acc7: number; wpm7: number; best: Record<Lang, number>; lessons: Record<Lang, number>; weak: number
+  /** correct words typed per day, last 7 days */
+  days: Record<string, number>
 }
 export function summarize(p: ProfileData): Summary {
   const now = Date.now()
@@ -49,14 +51,16 @@ export function summarize(p: ProfileData): Summary {
   const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0
   const best = (l: Lang) => Math.max(0, ...p.results.filter(r => r.lang === l && r.mode === 'exam').map(r => r.stats.netWpm))
   const cls = getState().cls
-  const lessons = (l: Lang) => courseFor(l).filter(ls => lessonStatus(p, cls, l, ls.id).passed).length
+  const lessons = (l: Lang) => courseFor(l).filter(ls => lessonStatus(p, cls, l, ls.id, cs.me?.id).passed).length
+  const days: Record<string, number> = {}
+  for (let i = 0; i < 7; i++) { const k = dayKey(new Date(now - i * 864e5)); const w = wordsOn(p, k); if (w) days[k] = w }
   return {
     tests: p.results.length, last: p.results.length ? p.results[p.results.length - 1].date : null,
     minutes: Math.round(p.results.reduce((a, r) => a + r.stats.seconds, 0) / 60),
     minutes7: Math.round(wk.reduce((a, r) => a + r.stats.seconds, 0) / 60), tests7: wk.length,
     acc7: avg(wk.map(r => r.stats.accuracy)), wpm7: avg(wk.filter(r => r.mode === 'exam').map(r => r.stats.netWpm)),
     best: { hi: best('hi'), rg: best('rg'), en: best('en') }, lessons: { hi: lessons('hi'), rg: lessons('rg'), en: lessons('en') },
-    weak: Object.values(p.weak).filter(w => w.streak < 3).length,
+    weak: Object.values(p.weak).filter(w => w.streak < 3).length, days,
   }
 }
 

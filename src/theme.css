@@ -116,3 +116,12 @@ html[data-theme='dark'] .unlock-note { border-color: #6b4f1c; } html[data-theme=
 .rules-tbl select.inp { min-height: 36px; padding: 6px 8px; width: 100%; max-width: 320px; }
 .rules-tbl td { padding: 8px 10px; }
 .step .need.pass-need { color: var(--orange); }
+.step .need.words-need { color: var(--ok); }
+.day-note { background: var(--brand-soft); color: var(--brand-ink); border-radius: var(--r); padding: 10px 16px; font-weight: 600; }
+.day-note.done { background: var(--ok-soft); color: var(--ok); }
+.words-stat .bar { margin-top: 6px; }
+.words-stat.done { border-color: #bfe7cf; }
+.wt-tbl input.inp { min-height: 34px; padding: 5px 8px; width: 110px; }
+.wt-tbl td { padding: 8px 12px; }
+.wt-bulk { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--brand-soft); border-radius: 12px; padding: 10px 14px; }
+.wt-bulk .inp { width: 110px; min-height: 36px; }
