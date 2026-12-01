@@ -1,4 +1,4 @@
-// "Typing by Karan" logo: a keycap with the Hindi letter क and a typing cursor.
+// "Typing by Karan" logo: a keycap with K (Karan) and a typing cursor.
 export function LogoMark({ size = 40 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 64 64" aria-hidden="true">
@@ -12,10 +12,10 @@ export function LogoMark({ size = 40 }: { size?: number }) {
       {/* keycap top */}
       <rect x="4" y="4" width="56" height="50" rx="14" fill="url(#lg-cap)" />
       <rect x="10" y="9" width="44" height="38" rx="10" fill="#ffffff" opacity="0.10" />
-      {/* क */}
-      <text x="27" y="41" textAnchor="middle" fontFamily="'Noto Sans Devanagari','Mangal','Nirmala UI',sans-serif" fontWeight="700" fontSize="30" fill="#ffffff">क</text>
+      {/* K for Karan */}
+      <text x="28" y="42" textAnchor="middle" fontFamily="'Poppins',system-ui,sans-serif" fontWeight="700" fontSize="32" fill="#ffffff">K</text>
       {/* cursor */}
-      <rect x="47" y="19" width="4" height="24" rx="2" fill="#ffb547" />
+      <rect x="44" y="19" width="4.5" height="25" rx="2.2" fill="#ffb547" />
     </svg>
   )
 }
