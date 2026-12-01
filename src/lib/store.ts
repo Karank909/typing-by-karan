@@ -1,0 +1,151 @@
+import { useSyncExternalStore } from 'react'
+import type { Stats } from './diff'
+
+export type Lang = 'hi' | 'en' | 'rg'
+export type Mode = 'exam' | 'learn'
+
+export interface Passage { id: string; lang: Lang; title: string; text: string; custom?: boolean; group?: string; page?: number; format?: boolean }
+
+export interface Result {
+  id: string; date: string; lang: Lang; mode: Mode; source: string; title: string; stats: Stats
+}
+export interface WeakWord { word: string; lang: Lang; wrong: number; streak: number; lastTyped: string; updated: string }
+
+export interface Settings {
+  duration: number; hideTextInExam: boolean; allowBackspace: boolean
+  targetHi: number; targetEn: number; hideTextInLessons: boolean; dailyGoalMin: number; fontSize: number; showKeyboard: boolean; highlightWords: boolean; lastLang: Lang; liveStats: boolean; sound: boolean
+}
+
+export interface ProfileData {
+  results: Result[]
+  weak: Record<string, WeakWord>
+  charStats: Record<Lang, Record<string, number>>
+  settings: Settings
+}
+
+export interface AppState {
+  profiles: { id: string; name: string }[]
+  current: string
+  data: Record<string, ProfileData>
+  customPassages: Passage[]
+  passageEdits?: Record<string, string>
+}
+
+const KEY = 'karan_typing_v1'
+
+export const defaultSettings: Settings = {
+  duration: 10, hideTextInExam: false, allowBackspace: true,
+  targetHi: 25, targetEn: 30, hideTextInLessons: false, dailyGoalMin: 30, fontSize: 22, showKeyboard: true, highlightWords: true, lastLang: 'hi', liveStats: true, sound: false,
+}
+const emptyProfile = (): ProfileData => ({ results: [], weak: {}, charStats: { hi: {}, en: {}, rg: {} }, settings: { ...defaultSettings } })
+
+function fresh(): AppState {
+  return { profiles: [{ id: 'p1', name: 'Karan' }], current: 'p1', data: { p1: emptyProfile() }, customPassages: [] }
+}
+
+function load(): AppState {
+  try {
+    const raw = localStorage.getItem(KEY)
+    if (raw) {
+      const s = JSON.parse(raw) as AppState
+      for (const p of s.profiles) {
+        s.data[p.id] = { ...emptyProfile(), ...s.data[p.id] }
+        s.data[p.id].settings = { ...defaultSettings, ...s.data[p.id].settings }
+        s.data[p.id].charStats = Object.assign({ hi: {}, en: {}, rg: {} }, s.data[p.id].charStats)
+      }
+      return s
+    }
+  } catch { /* storage unavailable or corrupt */ }
+  return fresh()
+}
+
+let state: AppState = load()
+const listeners = new Set<() => void>()
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* quota or blocked */ }
+}
+
+export function setState(fn: (s: AppState) => AppState) {
+  state = fn(state)
+  save()
+  listeners.forEach(l => l())
+}
+export function getState() { return state }
+
+/** Save a corrected copy of a passage (used to fix scanned book text). */
+export function editPassage(id: string, text: string) {
+  setState(s => ({ ...s, passageEdits: { ...(s.passageEdits ?? {}), [id]: text } }))
+}
+export function resetPassage(id: string) {
+  setState(s => { const e = { ...(s.passageEdits ?? {}) }; delete e[id]; return { ...s, passageEdits: e } })
+}
+export function replaceState(s: AppState) { setState(() => s) }
+
+export function useStore<T>(sel: (s: AppState) => T): T {
+  return useSyncExternalStore(cb => { listeners.add(cb); return () => listeners.delete(cb) }, () => sel(state))
+}
+
+export const useProfile = () => useStore(s => s.data[s.current])
+
+/** Language chosen last on any page; shared by Test, Lessons, Mistakes, Passages and Progress. */
+export function useLang(): [Lang, (l: Lang) => void] {
+  const lang = useProfile().settings.lastLang
+  return [lang, l => updateProfile(p => ({ ...p, settings: { ...p.settings, lastLang: l } }))]
+}
+
+export function updateProfile(fn: (p: ProfileData) => ProfileData) {
+  setState(s => ({ ...s, data: { ...s.data, [s.current]: fn(s.data[s.current]) } }))
+}
+
+export function addProfile(name: string) {
+  const id = 'p' + Date.now()
+  setState(s => ({ ...s, profiles: [...s.profiles, { id, name }], data: { ...s.data, [id]: emptyProfile() }, current: id }))
+}
+export function deleteProfile(id: string) {
+  setState(s => {
+    if (s.profiles.length <= 1) return s
+    const profiles = s.profiles.filter(p => p.id !== id)
+    const data = { ...s.data }; delete data[id]
+    return { ...s, profiles, data, current: s.current === id ? profiles[0].id : s.current }
+  })
+}
+
+export const uid = () => Math.random().toString(36).slice(2, 10)
+
+// ---- Kruti Dev font (user-supplied file, kept in its own storage key) ----
+const FONT_KEY = 'karan_typing_font'
+export async function loadSavedFont(): Promise<boolean> {
+  try {
+    const b64 = localStorage.getItem(FONT_KEY)
+    if (!b64) return false
+    const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0))
+    await registerFont(bin.buffer)
+    return true
+  } catch { return false }
+}
+export async function saveFontFile(file: File): Promise<void> {
+  const buf = await file.arrayBuffer()
+  await registerFont(buf)
+  let bin = ''
+  const bytes = new Uint8Array(buf)
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
+  try { localStorage.setItem(FONT_KEY, btoa(bin)) } catch { /* too big to keep; works this session only */ }
+}
+async function registerFont(buf: ArrayBuffer) {
+  const face = new FontFace('KrutiDevUser', buf)
+  await face.load()
+  document.fonts.add(face)
+}
+export function krutidevInstalled(): boolean {
+  try {
+    const c = document.createElement('canvas').getContext('2d')!
+    const sample = 'dkSu lk Hkkjr ds fy, 123'
+    c.font = '40px monospace'; const base = c.measureText(sample).width
+    for (const f of ["'KrutiDevUser'", "'Kruti Dev 010'", "'KrutiDev010'", "'Kruti Dev 10'"]) {
+      c.font = `40px ${f}, monospace`
+      if (Math.abs(c.measureText(sample).width - base) > 0.5) return true
+    }
+  } catch { /* ignore */ }
+  return false
+}

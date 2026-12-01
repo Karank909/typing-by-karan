@@ -1,0 +1,637 @@
+import { useEffect, useMemo, useState } from 'react'
+import { BUILTIN, buildBank } from './data'
+import {
+  useProfile, useLang, useStore, updateProfile, editPassage, resetPassage, setState, getState, replaceState, addProfile, deleteProfile, uid, saveFontFile,
+  type Lang, type Mode, type Passage, type Result, type Settings,
+} from './lib/store'
+import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
+import { activeWeak, buildDrill, describeKey, learnFromOps, courseFor, UNLOCK_ACCURACY, repeatDrill, lessonText, MASTERED_STREAK, randomWordsTest, similarWords, topProblemKeys } from './lib/coach'
+import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
+import Runner, { normFor, type TestConfig } from './components/Runner'
+import ResultView from './components/ResultView'
+import { Icon, PageHead, Section } from './components/ui'
+import { KD_ALT, KD_KEYS, EN_ALT, kdCode } from './data/altcodes'
+
+export type Starter = (c: Partial<TestConfig> & { lang: Lang; text: string; title: string; source: string; mode: Mode }) => void
+
+const langName = (l: Lang) => l === 'hi' ? 'Hindi (Kruti Dev)' : l === 'rg' ? 'Hindi (Remington Gail)' : 'English'
+const fontCls = (l: Lang) => l === 'hi' ? 'kd' : l === 'rg' ? 'dev' : ''
+const todayKey = (d = new Date()) => d.toISOString().slice(0, 10)
+export function groupsOf(list: Passage[]): [string, Passage[]][] {
+  const m = new Map<string, Passage[]>()
+  for (const p of list) { const g = p.custom ? 'My passages' : p.group ?? 'Practice passages'; if (!m.has(g)) m.set(g, []); m.get(g)!.push(p) }
+  return [...m.entries()]
+}
+export type FixKind = 'replace' | 'remove' | 'insert'
+/** Change the n-th word of a passage (keeping line breaks): replace it, remove it, or insert a word before it. */
+function fixNthWord(text: string, n: number, kind: FixKind, word: string) {
+  let i = -1, done = false
+  const out = text.replace(/\S+(\s*)/g, (m, ws) => {
+    i++
+    if (i !== n) return m
+    done = true
+    return kind === 'replace' ? word + ws : kind === 'remove' ? '' : word + ' ' + m
+  })
+  return done ? out : out.replace(/\s*$/, '') + ' ' + word
+}
+export function getPassages(): Passage[] {
+  const s = getState(), edits = s.passageEdits ?? {}
+  return [...BUILTIN, ...s.customPassages].map(p => edits[p.id] !== undefined ? { ...p, text: edits[p.id] } : p)
+}
+
+export function usePassages(): Passage[] {
+  const custom = useStore(s => s.customPassages)
+  const edits = useStore(s => s.passageEdits)
+  return useMemo(() => [...BUILTIN, ...custom].map(p => edits?.[p.id] !== undefined ? { ...p, text: edits[p.id], edited: true } : p), [custom, edits])
+}
+export function useBank(lang: Lang) {
+  const all = usePassages()
+  return useMemo(() => buildBank(lang, all), [lang, all])
+}
+
+function LangToggle({ lang, set }: { lang: Lang; set: (l: Lang) => void }) {
+  return <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => set(l)}>{langName(l)}</button>)}</div>
+}
+
+function streakDays(results: Result[]): number {
+  const days = new Set(results.map(r => r.date.slice(0, 10)))
+  let n = 0; const d = new Date()
+  if (!days.has(todayKey(d))) d.setDate(d.getDate() - 1)
+  while (days.has(todayKey(d))) { n++; d.setDate(d.getDate() - 1) }
+  return n
+}
+
+// ---------------------------------------------------------------- Home
+export function Home({ start, go }: { start: Starter; go: (t: string) => void }) {
+  const p = useProfile()
+  const name = useStore(s => s.profiles.find(x => x.id === s.current)?.name ?? '')
+  const passages = usePassages()
+  const today = p.results.filter(r => r.date.slice(0, 10) === todayKey())
+  const mins = Math.round(today.reduce((a, r) => a + r.stats.seconds, 0) / 60)
+  const goal = p.settings.dailyGoalMin
+  const pct = Math.min(100, Math.round((mins / Math.max(1, goal)) * 100))
+  const best = (l: Lang) => Math.max(0, ...p.results.filter(r => r.lang === l && r.mode === 'exam').map(r => r.stats.netWpm))
+  const lastAcc = (l: Lang) => p.results.filter(r => r.lang === l).slice(-1)[0]?.stats.accuracy ?? 0
+  const quick = (lang: Lang) => {
+    const list = passages.filter(x => x.lang === lang)
+    const ps = list[Math.floor(Math.random() * list.length)]
+    start({ lang, mode: 'exam', text: ps.text, title: ps.title, source: ps.id })
+  }
+  const weakHi = activeWeak(p, 'hi').length + activeWeak(p, 'rg').length, weakEn = activeWeak(p, 'en').length
+  const hour = new Date().getHours()
+  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const R = 46, C = 2 * Math.PI * R
+  return (
+    <div className="page">
+      <div className="hero">
+        <div className="hero-text">
+          <span className="hero-kicker">{greet}{name ? `, ${name}` : ''}</span>
+          <h1>{mins >= goal ? 'Goal done for today. Great work!' : `${Math.max(0, goal - mins)} minutes of practice left today`}</h1>
+          <p>Accuracy first, speed later. Keep your eyes on the passage, not on the keys.</p>
+          <div className="hero-actions">
+            <button className="btn primary lg" onClick={() => quick('hi')}><Icon name="play" size={18} /> Kruti Dev test</button>
+            <button className="btn light lg" onClick={() => quick('rg')}><Icon name="play" size={18} /> Remington Gail test</button>
+            <button className="btn light lg" onClick={() => quick('en')}><Icon name="play" size={18} /> English test</button>
+          </div>
+        </div>
+        <div className="ring" aria-label={`${pct}% of daily goal`}>
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r={R} className="ring-bg" /><circle cx="60" cy="60" r={R} className="ring-fg" strokeDasharray={C} strokeDashoffset={C * (1 - pct / 100)} /></svg>
+          <div className="ring-label"><b>{mins}</b><span>of {goal} min</span></div>
+        </div>
+      </div>
+
+      <div className="stat-row">
+        <div className="stat"><span className="stat-ic orange"><Icon name="flame" /></span><div><b>{streakDays(p.results)} days</b><span>Practice streak</span></div></div>
+        <div className="stat"><span className="stat-ic blue"><Icon name="bolt" /></span><div><b>{best('hi')} / {best('rg')} WPM</b><span>Best Kruti Dev / Remington Gail</span></div></div>
+        <div className="stat"><span className="stat-ic green"><Icon name="bolt" /></span><div><b>{best('en')} WPM</b><span>Best English · last accuracy {lastAcc('en')}%</span></div></div>
+        <div className="stat"><span className="stat-ic red"><Icon name="mistakes" /></span><div><b>{weakHi + weakEn} words</b><span>To fix · {weakHi} Hindi, {weakEn} English</span></div></div>
+      </div>
+
+      <Section title="Practice">
+        <div className="tiles">
+          <button className="tile" onClick={() => go('lessons')}><span className="tile-ic blue"><Icon name="lessons" /></span><b>Lessons</b><span>Step-by-step course, F J to full keyboard</span></button>
+          <button className="tile" onClick={() => go('mistakes')}><span className="tile-ic red"><Icon name="mistakes" /></span><b>Fix my mistakes</b><span>Personal drill from your wrong words</span></button>
+          <button className="tile" onClick={() => go('practice')}><span className="tile-ic green"><Icon name="test" /></span><b>Custom test</b><span>Choose passage, time and mode</span></button>
+          <button className="tile" onClick={() => go('library')}><span className="tile-ic blue"><Icon name="library" /></span><b>Type from the book</b><span>Pick a book page, hide the passage, type from the book — every word checked</span></button>
+          <button className="tile" onClick={() => go('altcodes')}><span className="tile-ic orange"><Icon name="altcodes" /></span><b>Alt codes</b><span>क्र, द्र, ऊ and other special letters</span></button>
+        </div>
+      </Section>
+
+      <Section title="Recent tests" right={p.results.length > 0 ? <button className="btn sm ghost" onClick={() => go('progress')}>See all</button> : undefined}>
+        {p.results.length === 0 ? <div className="empty">No tests yet. If you are new, start with <b>Finger lessons → Home row</b>. Otherwise take an exam test to see where you stand.</div> :
+          <ResultTable results={p.results.slice(-6).reverse()} />}
+      </Section>
+
+      <div className="tipbox">
+        <b>Daily routine</b>
+        <ol><li>10 min finger lesson</li><li>One Hindi and one English exam test</li><li>5 min "Fix my mistakes" drill</li></ol>
+      </div>
+    </div>
+  )
+}
+
+function ResultTable({ results, onDelete }: { results: Result[]; onDelete?: (id: string) => void }) {
+  return (
+    <table className="tbl">
+      <thead><tr><th>Date</th><th>Lang</th><th>Mode</th><th>Passage</th><th>Net WPM</th><th>Accuracy</th><th>Mistakes</th>{onDelete && <th />}</tr></thead>
+      <tbody>{results.map(r => (
+        <tr key={r.id}>
+          <td>{new Date(r.date).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+          <td>{r.lang === 'hi' ? 'Kruti Dev' : r.lang === 'rg' ? 'Remington' : 'English'}</td><td>{r.mode === 'exam' ? 'Exam' : 'Learn'}</td>
+          <td>{r.title}</td>
+          <td><b>{r.stats.netWpm}</b></td><td>{r.stats.accuracy}%</td><td>{r.stats.mistakes}</td>
+          {onDelete && <td><button className="link" onClick={() => onDelete(r.id)}>delete</button></td>}
+        </tr>))}</tbody>
+    </table>
+  )
+}
+
+// ---------------------------------------------------------------- Practice
+type Phase = { k: 'setup' } | { k: 'run'; cfg: TestConfig; key: number } | { k: 'result'; cfg: TestConfig; r: Result; ops: Op[]; notReached: string[]; typed: string }
+
+export const PAGE_NAMES: Record<string, string> = { home: 'Home', practice: 'New test', lessons: 'Lessons', mistakes: 'My mistakes', library: 'Passages', progress: 'Progress', altcodes: 'Alt codes', settings: 'Settings' }
+
+export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
+  initial: TestConfig | null; clearInitial: () => void; origin: string; goBack: () => void; setBusy: (b: boolean) => void
+}) {
+  const p = useProfile()
+  const [phase, setPhase] = useState<Phase>(initial ? { k: 'run', cfg: initial, key: Date.now() } : { k: 'setup' })
+  const [seen, setSeen] = useState(initial)
+  if (initial && initial !== seen) { setSeen(initial); setPhase({ k: 'run', cfg: initial, key: Date.now() }) }
+
+  const run = (cfg: TestConfig) => setPhase({ k: 'run', cfg, key: Date.now() })
+  useEffect(() => { setBusy(phase.k === 'run'); window.scrollTo({ top: 0 }) }, [phase.k, setBusy])
+  useEffect(() => () => setBusy(false), [setBusy])
+  const fromElsewhere = origin !== 'practice'
+  const exit = () => { clearInitial(); if (fromElsewhere) goBack(); else setPhase({ k: 'setup' }) }
+
+  const done = (cfg: TestConfig, typed: string, seconds: number) => {
+    clearInitial()
+    const exp = splitWords(cfg.text), got = splitWords(typed)
+    const { ops, notReached } = compareWords(exp, got, normFor(cfg.lang))
+    const stats = computeStats(ops, cfg.duration ? notReached.length : 0, exp.length, seconds, got.length)
+    const r: Result = { id: uid(), date: new Date().toISOString(), lang: cfg.lang, mode: cfg.mode, source: cfg.source, title: cfg.title, stats }
+    if (got.length > 0) updateProfile(pr => ({ ...learnFromOps(pr, cfg.lang, ops), results: [...pr.results, r] }))
+    setPhase({ k: 'result', cfg, r, ops, notReached, typed })
+  }
+
+  if (phase.k === 'run') return <Runner key={phase.key} cfg={phase.cfg} onDone={(t, s) => done(phase.cfg, t, s)} onCancel={exit} />
+  if (phase.k === 'result') {
+    const { cfg } = phase
+    let next: (() => void) | undefined, nextLabel = ''
+    if (cfg.source.startsWith('course-')) {
+      const id = cfg.source.slice(7, cfg.source.lastIndexOf('-'))
+      const course = courseFor(cfg.lang), i = course.findIndex(l => l.id === id)
+      if (i >= 0 && i + 1 < course.length && phase.r.stats.accuracy >= UNLOCK_ACCURACY) {
+        const l = course[i + 1]
+        nextLabel = `Next: Lesson ${i + 2} — ${l.name} →`
+        next = () => run({ ...cfg, text: lessonText(l, cfg.lang, buildBank(cfg.lang, [...BUILTIN, ...getState().customPassages])), title: `Lesson ${i + 2}: ${l.name}`, source: `course-${l.id}-${cfg.lang}` })
+      } else if (i >= 0 && phase.r.stats.accuracy < UNLOCK_ACCURACY) nextLabel = `Get ${UNLOCK_ACCURACY}% accuracy to unlock the next lesson`
+    }
+    const passage = getPassages().find(x => x.id === cfg.source)
+    const fixWord = passage ? (n: number, kind: FixKind, word: string) => {
+      const text = fixNthWord(passage.text, n, kind, word)
+      editPassage(passage.id, text)
+      const exp = splitWords(text), got = splitWords(phase.typed)
+      const { ops, notReached } = compareWords(exp, got, normFor(cfg.lang))
+      const stats = computeStats(ops, cfg.duration ? notReached.length : 0, exp.length, phase.r.stats.seconds, got.length)
+      const r = { ...phase.r, stats }
+      updateProfile(pr => ({ ...pr, results: pr.results.map(x => x.id === r.id ? r : x) }))
+      setPhase({ ...phase, cfg: { ...cfg, text }, r, ops, notReached })
+    } : undefined
+    return <ResultView next={next} nextLabel={nextLabel} onFixWord={fixWord} r={phase.r} ops={phase.ops} notReached={phase.notReached}
+      target={cfg.lang === 'en' ? p.settings.targetEn : p.settings.targetHi}
+      onRetry={() => run(cfg)}
+      onNew={() => setPhase({ k: 'setup' })}
+      backLabel={fromElsewhere ? `Back to ${PAGE_NAMES[origin] ?? 'previous page'}` : undefined}
+      onBack={goBack}
+      onDrill={() => {
+        const prof = getState().data[getState().current]
+        const bank = buildBank(cfg.lang, [...BUILTIN, ...getState().customPassages])
+        run({ ...cfg, mode: 'learn', duration: 0, hideText: prof.settings.hideTextInLessons, title: 'My mistakes drill', source: 'drill', text: buildDrill(prof, cfg.lang, bank) })
+      }} />
+  }
+  return <Setup onStart={run} />
+}
+
+function Setup({ onStart }: { onStart: (c: TestConfig) => void }) {
+  const p = useProfile()
+  const st = p.settings
+  const passages = usePassages()
+  const [lang, setLang] = useLang()
+  const [mode, setMode] = useState<Mode>('exam')
+  const [src, setSrc] = useState<'random' | 'pick' | 'words' | 'drill'>('random')
+  const [pick, setPick] = useState('')
+  const [duration, setDuration] = useState(st.duration)
+  const [backspace, setBackspace] = useState(st.allowBackspace)
+  const [hide, setHide] = useState(st.hideTextInExam)
+  const [hidePassage, setHidePassage] = useState(false)
+  useEffect(() => { setHide(mode === 'exam' ? st.hideTextInExam : st.hideTextInLessons) }, [mode, st.hideTextInExam, st.hideTextInLessons])
+  const bank = useBank(lang)
+  const list = passages.filter(x => x.lang === lang)
+  const weakCount = activeWeak(p, lang).length
+
+  const go = () => {
+    let text = '', title = '', source = ''
+    if (src === 'random' || (src === 'pick' && !pick)) {
+      const recent = new Set(p.results.slice(-Math.min(list.length - 1, 8)).map(r => r.source))
+      const pool = list.filter(x => !recent.has(x.id))
+      const ps = (pool.length ? pool : list)[Math.floor(Math.random() * (pool.length || list.length))]
+      text = ps.text; title = ps.title; source = ps.id
+    } else if (src === 'pick') { const ps = list.find(x => x.id === pick)!; text = ps.text; title = ps.title; source = ps.id }
+    else if (src === 'words') { text = randomWordsTest(bank, 250); title = 'Random words'; source = 'words' }
+    else { text = buildDrill(p, lang, bank); title = 'My mistakes drill'; source = 'drill' }
+    onStart({ lang, mode, text, title, source, duration, allowBackspace: backspace, hideText: hide, hidePassage, showKeyboard: st.showKeyboard, fontSize: st.fontSize })
+  }
+
+  return (
+    <div className="page setup">
+      <PageHead title="New test" sub="Pick a language, mode and passage. The timer starts with your first key." />
+      <div className="panel">
+      <label className="fld"><span>Language</span><LangToggle lang={lang} set={l => { setLang(l); setPick('') }} /></label>
+      {lang === 'rg' && <p className="muted small">Remington Gail = typewriter (Kruti Dev) keys, but the text comes out in Unicode Hindi (Mangal), like CPCT and many court / govt exam software. No font file needed.</p>}
+      <label className="fld"><span>Mode</span>
+        <div className="seg">
+          <button className={mode === 'exam' ? 'on' : ''} onClick={() => setMode('exam')}>Exam mode</button>
+          <button className={mode === 'learn' ? 'on' : ''} onClick={() => setMode('learn')}>Learning mode</button>
+        </div>
+      </label>
+      <p className="muted small">{mode === 'exam' ? 'Like the real test: passage on top, plain typing box, result only at the end.' : 'Shows each word green/red as you go, live speed and the keyboard map with the next key.'}</p>
+      <label className="fld"><span>Passage</span>
+        <select value={src} onChange={e => setSrc(e.target.value as typeof src)}>
+          <option value="random">Random passage (avoids recent ones)</option>
+          <option value="pick">Choose a passage</option>
+          <option value="words">Random common words (new every time)</option>
+          <option value="drill" disabled={weakCount === 0}>My mistakes drill ({weakCount} weak words)</option>
+        </select>
+      </label>
+      {src === 'pick' && <label className="fld"><span>Which one</span>
+        <select value={pick} onChange={e => setPick(e.target.value)}>
+          <option value="">— select —</option>
+          {groupsOf(list).map(([g, ps]) => <optgroup key={g} label={g}>{ps.map(x => <option key={x.id} value={x.id}>{x.title}{x.custom ? ' ★' : ''}</option>)}</optgroup>)}
+        </select></label>}
+      <label className="fld"><span>Time</span>
+        <select value={duration} onChange={e => setDuration(+e.target.value)}>
+          {[1, 2, 5, 10, 15, 30].map(m => <option key={m} value={m}>{m} minutes</option>)}
+          <option value={0}>No time limit</option>
+        </select></label>
+      <label className="chk"><input type="checkbox" checked={backspace} onChange={e => setBackspace(e.target.checked)} /> Allow Backspace</label>
+      <label className="chk"><input type="checkbox" checked={hidePassage} onChange={e => setHidePassage(e.target.checked)} /> 📖 Hide passage — I am typing from the book (every word is checked at the end)</label>
+      <label className="chk"><input type="checkbox" checked={hide} onChange={e => setHide(e.target.checked)} /> Hide my typing (forces eyes on the passage — you can also switch it during the test)</label>
+      <button className="btn primary lg" onClick={go}>Start test</button>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- Lessons
+export function Lessons({ start }: { start: Starter }) {
+  const [lang, setLang] = useLang()
+  const bank = useBank(lang)
+  const p = useProfile()
+  const course = courseFor(lang)
+  const best = (id: string) => Math.max(-1, ...p.results.filter(r => r.source === `course-${id}-${lang}`).map(r => r.stats.accuracy))
+  const hide = p.settings.hideTextInLessons
+  const setHide = (v: boolean) => updateProfile(pr => ({ ...pr, settings: { ...pr.settings, hideTextInLessons: v } }))
+  const [drillWords, setDrillWords] = useState('')
+  const firstOpen = course.findIndex(l => best(l.id) < UNLOCK_ACCURACY)
+  const kd = fontCls(lang)
+  const startStep = (i: number) => { const l = course[i]; start({ lang, mode: 'learn', duration: 0, hideText: hide, text: lessonText(l, lang, bank), title: `Lesson ${i + 1}: ${l.name}`, source: `course-${l.id}-${lang}` }) }
+  const weak = activeWeak(p, lang).map(w => w.word)
+  const runRepeat = (words: string[], title: string) => start({ lang, mode: 'learn', duration: 0, hideText: hide, text: repeatDrill(words, 6), title, source: 'repeat' })
+  return (
+    <div className="page">
+      <PageHead title="Lessons" sub={`A step-by-step course. Get ${UNLOCK_ACCURACY}% accuracy to unlock the next lesson.`} />
+      <div className="row gap wrap"><LangToggle lang={lang} set={setLang} />
+        <label className="chk"><input type="checkbox" checked={hide} onChange={e => setHide(e.target.checked)} /> Hide my typing in lessons</label></div>
+      <p className="muted small">Fingers on the home row (A S D F — J K L ;), feel the bumps on F and J, and use the on-screen keyboard instead of looking down.{lang !== 'en' && ' In Kruti Dev and Remington Gail the same keys type Hindi letters — the keyboard map shows which.'}</p>
+      <div className="course">
+        {course.map((l, i) => {
+          const b = best(l.id), passed = b >= UNLOCK_ACCURACY, locked = firstOpen >= 0 && i > firstOpen
+          return (
+            <button key={l.id} className={`step ${passed ? 'passed' : ''} ${locked ? 'locked' : ''} ${i === firstOpen ? 'current' : ''}`} disabled={locked} onClick={() => startStep(i)} title={locked ? 'Finish the earlier lessons first' : ''}>
+              <span className="step-no">{passed ? '✓' : locked ? '🔒' : i + 1}</span>
+              <span className="step-body"><b>{l.name}</b>
+                <span className={lang === 'hi' ? 'kd' : lang === 'rg' ? 'dev' : 'mono'}>{lang === 'rg' ? [...l.newKeys.slice(0, 12)].map(c => krutidevToUnicode(c)).join(' ') : l.newKeys.slice(0, 12)}</span>
+                <span className="muted small">{b >= 0 ? `Best ${b}%` : locked ? 'Locked' : 'Not started'}</span></span>
+            </button>)
+        })}
+      </div>
+      {firstOpen >= 0 && <button className="btn primary lg" style={{ alignSelf: 'flex-start' }} onClick={() => startStep(firstOpen)}>Continue: Lesson {firstOpen + 1} →</button>}
+
+      <div className="panel"><h2 className="h-sub">Word repeat drill (book style)</h2>
+        <p className="muted small">Each word is typed 6 times in a row, like पाठ 1–13 in the book. Use your weak words, common words, or type your own list.</p>
+        <div className="row gap wrap">
+          <button className="btn" disabled={!weak.length} onClick={() => runRepeat(weak.slice(0, 12), 'Repeat drill: my weak words')}>My weak words ({weak.length})</button>
+          <button className="btn" onClick={() => runRepeat([...bank].sort(() => Math.random() - 0.5).slice(0, 12), 'Repeat drill: common words')}>12 common words</button>
+        </div>
+        <input className={`inp ${kd}`} placeholder={lang === 'en' ? 'Your own words, separated by spaces' : 'Your own words (Kruti Dev keys or Hindi), separated by spaces'} value={drillWords} onChange={e => setDrillWords(e.target.value)} />
+        <button className="btn" style={{ alignSelf: 'flex-start' }} disabled={!drillWords.trim()} onClick={() => {
+          let ws = splitWords(drillWords)
+          if (lang === 'hi' && isDevanagari(drillWords)) ws = ws.map(unicodeToKrutidev)
+          if (lang === 'rg' && !isDevanagari(drillWords)) ws = ws.map(krutidevToUnicode)
+          runRepeat(ws, 'Repeat drill: my words')
+        }}>Start my word drill</button>
+      </div>
+    </div>
+  )
+}
+
+export function Mistakes({ start }: { start: Starter }) {
+  const p = useProfile()
+  const [lang, setLang] = useLang()
+  const bank = useBank(lang)
+  const weak = activeWeak(p, lang)
+  const mastered = Object.values(p.weak).filter(w => w.lang === lang && w.streak >= MASTERED_STREAK)
+  const keys = topProblemKeys(p, lang, 8)
+  const kd = fontCls(lang)
+  return (
+    <div className="page">
+      <PageHead title="My mistakes" sub="Every wrong word is saved here automatically, with drills to fix it." />
+      <LangToggle lang={lang} set={setLang} />
+      {weak.length === 0 && keys.length === 0 ? <p className="muted">No mistakes recorded yet in {langName(lang)}. Take a test and your wrong words will appear here automatically.</p> : <>
+        <div className="row gap">
+          <button className="btn primary" onClick={() => start({ lang, mode: 'learn', duration: 0, text: buildDrill(p, lang, bank), title: 'My mistakes drill', source: 'drill' })}>
+            Start personal drill</button>
+          <span className="muted small">Your weak words twice each + similar words with the same problem keys. A word is "mastered" after {MASTERED_STREAK} correct in a row.</span>
+        </div>
+
+        {keys.length > 0 && <><h2 className="h-sub">Problem keys</h2>
+          <div className="chips">{keys.map(k => { const d = describeKey(k.key, lang); return (
+            <span key={k.key} className="chip lg">{d.glyph && <span className="kd big-kd">{d.glyph}</span>} {d.label} <b>×{k.count}</b></span>) })}</div></>}
+
+        <h2 className="h-sub">Weak words ({weak.length})</h2>
+        <table className="tbl">
+          <thead><tr><th>Word</th><th>Times wrong</th><th>Last typed</th><th>Progress</th><th>Similar words to practise</th></tr></thead>
+          <tbody>{weak.slice(0, 60).map(w => (
+            <tr key={w.word}>
+              <td className={`${kd} strong`}>{w.word}</td><td>{w.wrong}</td><td className={kd}>{w.lastTyped}</td>
+              <td>{'●'.repeat(w.streak)}{'○'.repeat(MASTERED_STREAK - w.streak)}</td>
+              <td className={kd}>{similarWords(w.word, bank, 5).join('  ')}</td>
+            </tr>))}</tbody>
+        </table>
+        {mastered.length > 0 && <p className="muted small">Mastered: <span className={kd}>{mastered.map(m => m.word).join('  ')}</span></p>}
+        <button className="btn ghost" onClick={() => { if (confirm('Clear all mistake history for ' + langName(lang) + '?')) updateProfile(pr => ({ ...pr, weak: Object.fromEntries(Object.entries(pr.weak).filter(([, w]) => w.lang !== lang)), charStats: { ...pr.charStats, [lang]: {} } })) }}>Reset mistake history</button>
+      </>}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- Library
+export function Library({ start }: { start: Starter }) {
+  const passages = usePassages()
+  const [lang, setLang] = useLang()
+  const [open, setOpen] = useState<string | null>(null)
+  const [title, setTitle] = useState('')
+  const [text, setText] = useState('')
+  const [conv, setConv] = useState('')
+  const [q, setQ] = useState('')
+  const [editing, setEditing] = useState<{ id: string; text: string } | null>(null)
+  const list = passages.filter(p => p.lang === lang && (!q || p.title.includes(q) || String(p.page ?? '') === q.trim()))
+  const kd = fontCls(lang)
+  const preview = lang === 'hi' && isDevanagari(text) ? unicodeToKrutidev(text) : lang === 'rg' && !isDevanagari(text) ? krutidevToUnicode(text) : text
+  const [conv2, setConv2] = useState('')
+
+  const add = (t: string, body: string) => {
+    const clean = body.replace(/\s+/g, ' ').trim()
+    if (!clean) return
+    const final = lang === 'hi' && isDevanagari(clean) ? unicodeToKrutidev(clean) : lang === 'rg' && !isDevanagari(clean) ? krutidevToUnicode(clean) : lang === 'rg' ? clean.normalize('NFC') : clean
+    setState(s => ({ ...s, customPassages: [...s.customPassages, { id: 'c-' + uid(), lang, title: t || `My passage ${s.customPassages.length + 1}`, text: final, custom: true }] }))
+  }
+  const importFile = async (f: File) => {
+    const raw = await f.text()
+    const parts = raw.split(/\n\s*\n/).map(x => x.trim()).filter(x => splitWords(x).length >= 20)
+    parts.forEach((x, i) => add(`${f.name.replace(/\.\w+$/, '')} ${i + 1}`, x))
+    alert(`Added ${parts.length} passages (paragraphs separated by a blank line, 20+ words each).`)
+  }
+
+  return (
+    <div className="page">
+      <PageHead title="Passages" sub="Built-in passages, your own passages and Unicode ⇄ Kruti Dev converters." />
+      <div className="panel">
+      <div className="row gap wrap between"><LangToggle lang={lang} set={setLang} />
+        <input className="inp search" placeholder="Search title or book page no. (e.g. 24)" value={q} onChange={e => setQ(e.target.value)} /></div>
+      {groupsOf(list).map(([g, ps]) => <details key={g} className="lib-group" open={!!q || !g.startsWith('Book') || ps.length < 8}>
+      <summary><b>{g}</b> <span className="muted small">· {ps.length}</span></summary>
+      <div className="lib">
+        {ps.map(p => (
+          <div key={p.id} className="lib-item">
+            <div className="row between">
+              <button className="link strong" onClick={() => setOpen(open === p.id ? null : p.id)}><span>{p.title}</span> {p.custom && '★'} <span className="muted small">· {splitWords(p.text).length} words</span></button>
+              <div className="row gap">
+                <button className="btn sm" onClick={() => start({ lang, mode: 'exam', text: p.text, title: p.title, source: p.id })}>Exam</button>
+                <button className="btn sm ghost" onClick={() => start({ lang, mode: 'learn', duration: 0, text: p.text, title: p.title, source: p.id })}>Learn</button>
+                <button className="link" onClick={() => setEditing({ id: p.id, text: p.text })}>edit</button>
+                {p.custom && <button className="link" onClick={() => setState(s => ({ ...s, customPassages: s.customPassages.filter(x => x.id !== p.id) }))}>delete</button>}
+              </div>
+            </div>
+            {open === p.id && editing?.id !== p.id && <div className={`passage small-pass ${kd}`}>{p.text}</div>}
+            {editing?.id === p.id && <div className="edit-box">
+              <textarea className={`inp area ${kd}`} rows={10} value={editing.text} onChange={e => setEditing({ id: p.id, text: e.target.value })} />
+              <div className="row gap wrap">
+                <button className="btn sm primary" onClick={() => { if (p.custom) setState(s => ({ ...s, customPassages: s.customPassages.map(x => x.id === p.id ? { ...x, text: editing.text } : x) })); else editPassage(p.id, editing.text); setEditing(null) }}>Save</button>
+                <button className="btn sm ghost" onClick={() => setEditing(null)}>Cancel</button>
+                {!p.custom && 'edited' in p && <button className="btn sm ghost" onClick={() => { resetPassage(p.id); setEditing(null) }}>Restore original</button>}
+              </div></div>}
+          </div>))}
+      </div></details>)}
+
+      </div><div className="panel"><h2 className="h-sub">Add your own passage</h2>
+      <p className="muted small">{lang === 'rg' ? 'Paste Unicode Hindi from anywhere (or Kruti Dev text — it is converted to Unicode).' : lang === 'hi' ? 'Paste Hindi from anywhere — normal Unicode Hindi (from websites, news) is converted to Kruti Dev automatically. Kruti Dev text can be pasted as it is.' : 'Paste any English paragraph from a newspaper, book or old exam paper.'}</p>
+      <input className="inp" placeholder="Title (optional)" value={title} onChange={e => setTitle(e.target.value)} />
+      <textarea className="inp area" placeholder="Paste passage here…" value={text} onChange={e => setText(e.target.value)} />
+      {text && lang !== 'en' && <div className={`passage small-pass ${kd}`}>{preview}</div>}
+      <div className="row gap">
+        <button className="btn primary" onClick={() => { add(title, text); setTitle(''); setText('') }} disabled={!text.trim()}>Save passage</button>
+        <label className="btn ghost">Import .txt file<input type="file" accept=".txt,text/plain" hidden onChange={e => e.target.files?.[0] && importFile(e.target.files[0])} /></label>
+      </div>
+
+      </div><div className="panel"><h2 className="h-sub">Unicode → Kruti Dev converter</h2>
+      <textarea className="inp area" placeholder="Paste Unicode Hindi (e.g. from Google, news websites)…" value={conv} onChange={e => setConv(e.target.value)} />
+      {conv && <>
+        <div className="passage small-pass kd">{unicodeToKrutidev(conv)}</div>
+        <button className="btn sm" onClick={() => navigator.clipboard?.writeText(unicodeToKrutidev(conv))}>Copy Kruti Dev text</button>
+      </>}
+
+      </div><div className="panel"><h2 className="h-sub">Kruti Dev → Unicode converter</h2>
+      <textarea className="inp area kd" placeholder="Paste Kruti Dev text…" value={conv2} onChange={e => setConv2(e.target.value)} />
+      {conv2 && <>
+        <div className="passage small-pass dev">{krutidevToUnicode(conv2)}</div>
+        <button className="btn sm" onClick={() => navigator.clipboard?.writeText(krutidevToUnicode(conv2))}>Copy Unicode text</button>
+      </>}
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- Progress
+export function Progress() {
+  const p = useProfile()
+  const [lang, setLang] = useLang()
+  const [mode, setMode] = useState<Mode | 'all'>('exam')
+  const rs = p.results.filter(r => r.lang === lang && (mode === 'all' || r.mode === mode))
+  const last = rs.slice(-40)
+  const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : 0
+  const week = rs.filter(r => Date.now() - new Date(r.date).getTime() < 7 * 864e5)
+  const totalMin = Math.round(p.results.reduce((a, r) => a + r.stats.seconds, 0) / 60)
+
+  const exportCsv = () => {
+    const rows = [['date', 'language', 'mode', 'passage', 'net_wpm', 'gross_wpm', 'accuracy', 'mistakes', 'seconds']]
+    for (const r of p.results) rows.push([r.date, r.lang, r.mode, r.title.replace(/,/g, ' '), String(r.stats.netWpm), String(r.stats.grossWpm), String(r.stats.accuracy), String(r.stats.mistakes), String(Math.round(r.stats.seconds))])
+    download('typing-results.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv')
+  }
+  return (
+    <div className="page">
+      <PageHead title="Progress" sub="Your speed and accuracy over time." />
+      <div className="row gap wrap"><LangToggle lang={lang} set={setLang} />
+        <div className="seg">{(['exam', 'learn', 'all'] as const).map(m => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{m === 'exam' ? 'Exam tests' : m === 'learn' ? 'Learning' : 'All'}</button>)}</div></div>
+      <div className="cards">
+        <div className="card"><div className="lbl">Tests</div><div className="val">{rs.length}</div></div>
+        <div className="card"><div className="lbl">This week avg</div><div className="val">{avg(week.map(r => r.stats.netWpm))}<small> WPM</small></div></div>
+        <div className="card"><div className="lbl">This week accuracy</div><div className="val">{avg(week.map(r => r.stats.accuracy))}%</div></div>
+        <div className="card"><div className="lbl">Total practice (all)</div><div className="val">{totalMin}<small> min</small></div></div>
+      </div>
+      {last.length >= 2 ? <Chart data={last} target={lang === 'en' ? p.settings.targetEn : p.settings.targetHi} /> : <p className="muted">Take at least 2 tests to see your graph.</p>}
+      <div className="row between"><h2 className="h-sub">History</h2><button className="btn sm ghost" onClick={exportCsv}>Export CSV</button></div>
+      <ResultTable results={rs.slice().reverse()} onDelete={id => updateProfile(pr => ({ ...pr, results: pr.results.filter(r => r.id !== id) }))} />
+    </div>
+  )
+}
+
+function Chart({ data, target }: { data: Result[]; target: number }) {
+  const W = 720, H = 240, P = 36
+  const maxW = Math.max(target + 5, ...data.map(d => d.stats.netWpm)) * 1.1
+  const x = (i: number) => P + (i * (W - 2 * P)) / Math.max(1, data.length - 1)
+  const yW = (v: number) => H - P - (v / maxW) * (H - 2 * P)
+  const yA = (v: number) => H - P - (v / 100) * (H - 2 * P)
+  const line = (f: (r: Result) => number, y: (v: number) => number) => data.map((d, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(f(d)).toFixed(1)}`).join(' ')
+  return (
+    <div className="chart">
+      <div className="legend"><span className="lg-wpm">Net WPM</span><span className="lg-acc">Accuracy %</span><span className="lg-tgt">Target {target} WPM</span></div>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Speed and accuracy over recent tests">
+        {[0, 0.25, 0.5, 0.75, 1].map(t => <g key={t}><line x1={P} x2={W - P} y1={H - P - t * (H - 2 * P)} y2={H - P - t * (H - 2 * P)} className="grid" />
+          <text x={P - 6} y={H - P - t * (H - 2 * P) + 4} textAnchor="end" className="axis">{Math.round(t * maxW)}</text>
+          <text x={W - P + 6} y={H - P - t * (H - 2 * P) + 4} className="axis">{t * 100}%</text></g>)}
+        <line x1={P} x2={W - P} y1={yW(target)} y2={yW(target)} className="tgt" />
+        <path d={line(r => r.stats.accuracy, yA)} className="acc" />
+        <path d={line(r => r.stats.netWpm, yW)} className="wpm" />
+        {data.map((d, i) => <circle key={d.id} cx={x(i)} cy={yW(d.stats.netWpm)} r={3.5} className="dot"><title>{`${d.stats.netWpm} WPM · ${d.stats.accuracy}% · ${new Date(d.date).toLocaleDateString('en-IN')}`}</title></circle>)}
+        <text x={P} y={H - 10} className="axis">older</text><text x={W - P} y={H - 10} textAnchor="end" className="axis">latest</text>
+      </svg>
+    </div>
+  )
+}
+
+function download(name: string, content: string, type: string) {
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(new Blob([content], { type }))
+  a.download = name; a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+// ---------------------------------------------------------------- Settings
+export function SettingsPage({ fontOk, onFont }: { fontOk: boolean; onFont: () => void }) {
+  const p = useProfile()
+  const profiles = useStore(s => s.profiles)
+  const current = useStore(s => s.current)
+  const st = p.settings
+  const set = (patch: Partial<Settings>) => updateProfile(pr => ({ ...pr, settings: { ...pr.settings, ...patch } }))
+  const [newName, setNewName] = useState('')
+  return (
+    <div className="page setup">
+      <PageHead title="Settings" sub="Font, test defaults, student profiles and backup." />
+      <div className="panel"><h2 className="h-sub">Kruti Dev font</h2>
+      <p className={fontOk ? 'ok-txt' : 'bad-txt'}>{fontOk ? '✔ Kruti Dev font is working on this computer.' : '✖ Kruti Dev font not found. Kruti Dev Hindi will show as English letters.'}</p>
+      <p className="muted small">Choose the Kruti Dev 010 font file (usually <code>K010.TTF</code>, from C:\Windows\Fonts or any typing software). It is saved inside this app, so you only do it once per computer/browser. Remington Gail does not need it.</p>
+      <label className="btn">Load font file (.ttf)<input type="file" accept=".ttf,.otf,.woff,.woff2" hidden onChange={async e => { const f = e.target.files?.[0]; if (f) { try { await saveFontFile(f); onFont() } catch { alert('Could not read that font file.') } } }} /></label>
+
+      </div><div className="panel"><h2 className="h-sub">Test defaults</h2>
+      <label className="fld"><span>Default time</span><select value={st.duration} onChange={e => set({ duration: +e.target.value })}>{[1, 2, 5, 10, 15, 30].map(m => <option key={m} value={m}>{m} minutes</option>)}</select></label>
+      <label className="fld"><span>Hindi target (WPM)</span><input className="inp num" type="number" value={st.targetHi} onChange={e => set({ targetHi: +e.target.value })} /></label>
+      <label className="fld"><span>English target (WPM)</span><input className="inp num" type="number" value={st.targetEn} onChange={e => set({ targetEn: +e.target.value })} /></label>
+      <label className="fld"><span>Daily goal (minutes)</span><input className="inp num" type="number" value={st.dailyGoalMin} onChange={e => set({ dailyGoalMin: +e.target.value })} /></label>
+      <label className="fld"><span>Text size</span><input type="range" min={16} max={34} value={st.fontSize} onChange={e => set({ fontSize: +e.target.value })} /> {st.fontSize}px</label>
+      <label className="chk"><input type="checkbox" checked={st.allowBackspace} onChange={e => set({ allowBackspace: e.target.checked })} /> Allow Backspace by default</label>
+      <label className="chk"><input type="checkbox" checked={st.hideTextInExam} onChange={e => set({ hideTextInExam: e.target.checked })} /> Hide typing in exam mode by default</label>
+      <label className="chk"><input type="checkbox" checked={st.hideTextInLessons} onChange={e => set({ hideTextInLessons: e.target.checked })} /> Hide typing in lessons and learning mode by default</label>
+      <label className="chk"><input type="checkbox" checked={st.highlightWords} onChange={e => set({ highlightWords: e.target.checked })} /> Highlight right / wrong words while typing (learning mode)</label>
+      <label className="chk"><input type="checkbox" checked={st.liveStats} onChange={e => set({ liveStats: e.target.checked })} /> Show live speed, errors and accuracy while typing (exam and learning)</label>
+      <label className="chk"><input type="checkbox" checked={st.sound} onChange={e => set({ sound: e.target.checked })} /> Key sounds (click when right, buzz when wrong)</label>
+      <label className="chk"><input type="checkbox" checked={st.showKeyboard} onChange={e => set({ showKeyboard: e.target.checked })} /> Show keyboard map in learning mode</label>
+
+      </div><div className="panel"><h2 className="h-sub">Students / profiles</h2>
+      <p className="muted small">Each profile keeps its own results and mistakes — useful for your typing class.</p>
+      <table className="tbl"><tbody>{profiles.map(pr => (
+        <tr key={pr.id}><td>{pr.name} {pr.id === current && <b>(active)</b>}</td>
+          <td>{pr.id !== current && <button className="link" onClick={() => setState(s => ({ ...s, current: pr.id }))}>switch</button>}</td>
+          <td>{profiles.length > 1 && <button className="link" onClick={() => confirm(`Delete ${pr.name} and all their results?`) && deleteProfile(pr.id)}>delete</button>}</td></tr>))}</tbody></table>
+      <div className="row gap"><input className="inp" placeholder="New student name" value={newName} onChange={e => setNewName(e.target.value)} />
+        <button className="btn" disabled={!newName.trim()} onClick={() => { addProfile(newName.trim()); setNewName('') }}>Add</button></div>
+
+      </div><div className="panel"><h2 className="h-sub">Backup</h2>
+      <p className="muted small">Data is stored in this browser only. Take a backup to move it to another computer.</p>
+      <div className="row gap">
+        <button className="btn" onClick={() => download(`typing-backup-${todayKey()}.json`, JSON.stringify(getState()), 'application/json')}>Download backup</button>
+        <label className="btn ghost">Restore backup<input type="file" accept=".json" hidden onChange={async e => {
+          const f = e.target.files?.[0]; if (!f) return
+          try { const s = JSON.parse(await f.text()); if (!s.profiles || !s.data) throw 0; if (confirm('Replace all current data with this backup?')) { replaceState(s); location.reload() } }
+          catch { alert('That is not a valid backup file.') }
+        }} /></label>
+      </div>
+      </div>
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- Alt codes
+export function AltCodes() {
+  const [q, setQ] = useState('')
+  const [copied, setCopied] = useState('')
+  const [tryKd, setTryKd] = useState('')
+  const copy = (t: string) => { try { navigator.clipboard?.writeText(t); setCopied(t); setTimeout(() => setCopied(''), 1200) } catch { /* blocked */ } }
+  const m = (s: string) => s.toLowerCase().includes(q.toLowerCase())
+  const kdAlt = KD_ALT.filter(x => m(x.hindi + x.note + kdCode(x.ch)))
+  const kdKeys = KD_KEYS.filter(x => m(x.hindi + x.keys))
+  const enAlt = EN_ALT.filter(x => m(x.name + x.code + x.ch))
+  return (
+    <div className="page">
+      <PageHead title="Alt codes & special keys" sub="Hold Alt, type the number on the numpad (Num Lock on), then release Alt. Works in MS Word, LibreOffice on Windows and in this app.">
+        <input className="inp search" placeholder="Search… e.g. क्र, ऊ, bracket, rupee" value={q} onChange={e => setQ(e.target.value)} />
+      </PageHead>
+
+      <Section title="Kruti Dev — Alt codes" sub="Letters that are not printed on any key. The same codes work in Remington Gail mode here.">
+        <div className="alt-grid">
+          {kdAlt.map(x => (
+            <button key={x.ch} className="alt-card" onClick={() => copy(x.ch)} title="Click to copy">
+              <span className="alt-glyph kd">{x.ch}</span>
+              <span className="alt-body"><b>{x.hindi}</b><span className="alt-code">{kdCode(x.ch)}</span><span className="muted small">{x.note}</span></span>
+              {copied === x.ch && <span className="copied"><Icon name="check" size={14} /> copied</span>}
+            </button>))}
+        </div>
+      </Section>
+
+      <Section title="Kruti Dev — tricky keys" sub="These are on the keyboard but students often can't find them.">
+        <table className="tbl">
+          <thead><tr><th>Hindi</th><th>Press</th><th>Looks like</th></tr></thead>
+          <tbody>{kdKeys.map(x => (
+            <tr key={x.keys}><td className="strong">{x.hindi}</td><td><kbd>{x.keys}</kbd></td><td className="kd td-kd">{x.typed}</td></tr>))}</tbody>
+        </table>
+      </Section>
+
+      <Section title="Try it here" sub="Type with the Kruti Dev font — try Alt + 0216 for क्र.">
+        <textarea className="typebox kd short" value={tryKd} onChange={e => setTryKd(e.target.value)} placeholder="Practice Alt codes here…" />
+      </Section>
+
+      <Section title="English — common Alt codes" sub="Useful for office, court and form-filling work.">
+        <div className="alt-grid">
+          {enAlt.map(x => (
+            <button key={x.code} className="alt-card" onClick={() => copy(x.ch)} title="Click to copy">
+              <span className="alt-glyph">{x.ch}</span>
+              <span className="alt-body"><b>{x.name}</b><span className="alt-code">{x.code}</span></span>
+              {copied === x.ch && <span className="copied"><Icon name="check" size={14} /> copied</span>}
+            </button>))}
+        </div>
+      </Section>
+    </div>
+  )
+}
