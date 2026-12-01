@@ -88,7 +88,9 @@ export default function App() {
   const hideBanner = () => { setBannerHidden(true); try { localStorage.setItem(BANNER_KEY, '1') } catch { /* ignore */ } }
 
   if (cloud.status === 'loading') return <div className="login-wrap"><div className="muted">Loading…</div></div>
-  if (!me && !guestChosen() && tab !== 'login' ) return <Login canSkip onDone={() => navTo('home')} />
+  // logged out (or first visit): a clean full-page login, no sidebar
+  if (!me && (tab === 'login' || !guestChosen())) return <Login canSkip onDone={() => navTo('home')}
+    corner={<button className="theme-btn corner" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>{theme === 'dark' ? '☀️ Day' : '🌙 Night'}</button>} />
 
   return (
     <div className="shell">
@@ -141,7 +143,7 @@ export default function App() {
           {tab === 'altcodes' && <AltCodes />}
           {tab === 'settings' && <SettingsPage fontOk={fontOk} onFont={checkFont} />}
           {tab === 'admin' && (admin ? <Admin /> : <div className="empty">Only the admin can open this page. <button className="link" onClick={() => navTo('login')}>Log in</button></div>)}
-          {tab === 'login' && (me ? <div className="empty">You are logged in as <b>{me.full_name}</b>. <button className="link" onClick={() => navTo('home')}>Go to Home</button></div> : <Login canSkip onDone={() => navTo('home')} />)}
+          {tab === 'login' && <div className="empty">You are logged in as <b>{me?.full_name}</b>. <button className="link" onClick={() => navTo('home')}>Go to Home</button></div>}
         </main>
         <footer>{me ? 'Logged in — your practice is saved online' : 'Practising without an account — data stays on this computer'} · Kruti Dev and Remington Gail use the typewriter layout — keep the Windows keyboard on English</footer>
       </div>

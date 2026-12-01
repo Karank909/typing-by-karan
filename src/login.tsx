@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { login, chooseGuest, useCloud } from './lib/cloud'
 import { LogoMark } from './components/Logo'
 
-export function Login({ onDone, canSkip }: { onDone: () => void; canSkip: boolean }) {
+export function Login({ onDone, canSkip, corner }: { onDone: () => void; canSkip: boolean; corner?: React.ReactNode }) {
   const err0 = useCloud().error
   const [u, setU] = useState('')
   const [p, setP] = useState('')
@@ -16,6 +16,7 @@ export function Login({ onDone, canSkip }: { onDone: () => void; canSkip: boolea
   }
   return (
     <div className="login-wrap">
+      {corner}
       <form className="login" onSubmit={submit}>
         <div className="login-brand"><LogoMark size={56} /><div><b>Typing by Karan</b><span>Hindi Kruti Dev · Remington Gail · English</span></div></div>
         <h1>Student login</h1>

@@ -102,3 +102,5 @@ a.btn { text-decoration: none; }
   .who span { display: none; }
   .login { padding: 24px 20px; }
 }
+.login-wrap { position: relative; }
+.theme-btn.corner { position: absolute; top: 16px; right: 16px; background: var(--panel); color: var(--ink); border-color: var(--line-2); }
