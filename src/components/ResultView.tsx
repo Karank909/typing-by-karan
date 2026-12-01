@@ -4,10 +4,11 @@ import type { Lang, Result } from '../lib/store'
 import { charDiff } from '../lib/diff'
 import { describeKey } from '../lib/coach'
 
-export default function ResultView({ r, ops, notReached, target, onRetry, onDrill, onNew, backLabel, onBack, next, nextLabel, onFixWord }: {
+export default function ResultView({ r, ops, notReached, target, onRetry, onDrill, onNew, backLabel, onBack, next, nextLabel, onFixWord, lockNote, goodNote }: {
   r: Result; ops: Op[]; notReached: string[]; target: number
   onRetry: () => void; onDrill: () => void; onNew: () => void; backLabel?: string; onBack?: () => void; next?: () => void; nextLabel?: string
   onFixWord?: (n: number, kind: 'replace' | 'remove' | 'insert', word: string) => void
+  lockNote?: string; goodNote?: string
 }) {
   const s = r.stats
   const kd = r.lang === 'hi' ? 'kd' : r.lang === 'rg' ? 'dev' : ''
@@ -31,6 +32,8 @@ export default function ResultView({ r, ops, notReached, target, onRetry, onDril
         <Card label="Court-style marks" value={`${s.marks} / ${s.totalWords}`} hint="1 mark cut per mistake or untyped word" />
       </div>
 
+      {goodNote && <div className="unlock-note ok">🎉 {goodNote}</div>}
+      {lockNote && <div className="unlock-note">🔒 {lockNote}</div>}
       {nextLabel && (next ? <button className="btn primary lg" style={{ alignSelf: 'flex-start' }} onClick={next}>{nextLabel}</button> : <div className="muted">🔒 {nextLabel}</div>)}
       <div className="row gap wrap">
         {mistakes.length > 0 && <button className="btn primary" onClick={onDrill}>Practise my mistakes now</button>}

@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { getState, setState, subscribe, normalizeProfile, emptyProfile, type ProfileData, type ClassCfg, type Lang } from './store'
-import { courseFor, UNLOCK_ACCURACY } from './coach'
+import { courseFor } from './coach'
+import { lessonStatus } from './unlock'
 
 // Public project keys (safe in the browser — every table is protected by row-level security).
 const URL = 'https://sqvkswfvcqbjggchiixw.supabase.co'
@@ -47,7 +48,8 @@ export function summarize(p: ProfileData): Summary {
   const wk = p.results.filter(r => now - Date.parse(r.date) < 7 * 864e5)
   const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0
   const best = (l: Lang) => Math.max(0, ...p.results.filter(r => r.lang === l && r.mode === 'exam').map(r => r.stats.netWpm))
-  const lessons = (l: Lang) => courseFor(l).filter(ls => p.results.some(r => r.source === `course-${ls.id}-${l}` && r.stats.accuracy >= UNLOCK_ACCURACY)).length
+  const cls = getState().cls
+  const lessons = (l: Lang) => courseFor(l).filter(ls => lessonStatus(p, cls, l, ls.id).passed).length
   return {
     tests: p.results.length, last: p.results.length ? p.results[p.results.length - 1].date : null,
     minutes: Math.round(p.results.reduce((a, r) => a + r.stats.seconds, 0) / 60),

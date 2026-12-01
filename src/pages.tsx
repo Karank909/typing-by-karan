@@ -6,7 +6,8 @@ import {
 } from './lib/store'
 import { isAdmin, saveClass, useCloud, changeMyPassword } from './lib/cloud'
 import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
-import { activeWeak, buildDrill, describeKey, learnFromOps, courseFor, UNLOCK_ACCURACY, repeatDrill, lessonText, MASTERED_STREAK, randomWordsTest, similarWords, topProblemKeys } from './lib/coach'
+import { lessonStatus, ruleText, shortfall, lessonsNeedingPassage, firstOpenLesson, complete } from './lib/unlock'
+import { activeWeak, buildDrill, describeKey, learnFromOps, courseFor, repeatDrill, lessonText, MASTERED_STREAK, randomWordsTest, similarWords, topProblemKeys } from './lib/coach'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import Runner, { normFor, type TestConfig } from './components/Runner'
 import ResultView from './components/ResultView'
@@ -196,15 +197,38 @@ export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
   if (phase.k === 'run') return <Runner key={phase.key} cfg={phase.cfg} onDone={(t, s) => done(phase.cfg, t, s)} onCancel={exit} />
   if (phase.k === 'result') {
     const { cfg } = phase
-    let next: (() => void) | undefined, nextLabel = ''
+    let next: (() => void) | undefined, nextLabel = '', lockNote = '', goodNote = ''
+    const cls = getState().cls, prof = getState().data[getState().current]
+    const course = courseFor(cfg.lang)
+    const startLesson = (i: number) => { const l = course[i]; run({ ...cfg, mode: 'learn', duration: 0, text: lessonText(l, cfg.lang, buildBank(cfg.lang, getPassages())), title: `Lesson ${i + 1}: ${l.name}`, source: `course-${l.id}-${cfg.lang}` }) }
+    const typePassage = (id: string) => { const ps = getPassages().find(x => x.id === id); if (ps) run({ ...cfg, mode: 'exam', duration: 0, text: ps.text, title: ps.title, source: ps.id, hidePassage: false }) }
+    const titleOf = (id?: string) => getPassages().find(x => x.id === id)?.title ?? 'the set passage'
     if (cfg.source.startsWith('course-')) {
       const id = cfg.source.slice(7, cfg.source.lastIndexOf('-'))
-      const course = courseFor(cfg.lang), i = course.findIndex(l => l.id === id)
-      if (i >= 0 && i + 1 < course.length && phase.r.stats.accuracy >= UNLOCK_ACCURACY) {
-        const l = course[i + 1]
-        nextLabel = `Next: Lesson ${i + 2} — ${l.name} →`
-        next = () => run({ ...cfg, text: lessonText(l, cfg.lang, buildBank(cfg.lang, getPassages())), title: `Lesson ${i + 2}: ${l.name}`, source: `course-${l.id}-${cfg.lang}` })
-      } else if (i >= 0 && phase.r.stats.accuracy < UNLOCK_ACCURACY) nextLabel = `Get ${UNLOCK_ACCURACY}% accuracy to unlock the next lesson`
+      const i = course.findIndex(l => l.id === id)
+      if (i >= 0) {
+        const st = lessonStatus(prof, cls, cfg.lang, id)
+        const thisOk = complete(phase.r) && phase.r.stats.accuracy >= st.rule.acc && phase.r.stats.netWpm >= st.rule.wpm
+        const hasNext = i + 1 < course.length
+        if (st.passed && hasNext) {
+          nextLabel = `Next: Lesson ${i + 2} — ${course[i + 1].name} →`; next = () => startLesson(i + 1)
+          if (thisOk) goodNote = `Lesson ${i + 1} passed! Lesson ${i + 2} is unlocked.`
+        } else if (st.lessonOk && !st.passageOk) {
+          lockNote = `${thisOk ? 'Lesson done! ' : ''}One more step: type “${titleOf(st.rule.passageId)}” with ${ruleText(st.rule)} to unlock Lesson ${i + 2}.`
+          nextLabel = `Type “${titleOf(st.rule.passageId)}” now →`; next = () => typePassage(st.rule.passageId!)
+        } else if (!st.lessonOk) {
+          lockNote = `To unlock Lesson ${i + 2}, type the whole lesson with ${ruleText(st.rule)}${st.rule.passageId ? `, then type “${titleOf(st.rule.passageId)}”` : ''}. This time: ${shortfall(phase.r, st.rule)}.`
+          nextLabel = 'Try this lesson again →'; next = () => startLesson(i)
+        } else if (st.passed && !hasNext) goodNote = 'You finished the whole course! 🎓'
+      }
+    } else {
+      // a passage the teacher set as a lesson requirement
+      for (const { l, i } of lessonsNeedingPassage(cls, cfg.lang, cfg.source)) {
+        const st = lessonStatus(prof, cls, cfg.lang, l.id)
+        if (st.passed && i + 1 < course.length) { goodNote = `Requirement done! Lesson ${i + 2} — ${course[i + 1].name} is unlocked.`; nextLabel = `Start Lesson ${i + 2} →`; next = () => startLesson(i + 1); break }
+        if (!st.passageOk) { lockNote = `For Lesson ${i + 2} this passage needs ${ruleText(st.rule)}. This time: ${shortfall(phase.r, st.rule)}.`; nextLabel = 'Try again →'; next = () => run(cfg); break }
+        if (!st.lessonOk) { lockNote = `Passage done ✔ — now pass Lesson ${i + 1} (${ruleText(st.rule)}) to unlock Lesson ${i + 2}.`; nextLabel = `Go to Lesson ${i + 1} →`; next = () => startLesson(i); break }
+      }
     }
     const passage = getPassages().find(x => x.id === cfg.source)
     const fixWord = passage ? (n: number, kind: FixKind, word: string) => {
@@ -217,7 +241,7 @@ export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
       updateProfile(pr => ({ ...pr, results: pr.results.map(x => x.id === r.id ? r : x) }))
       setPhase({ ...phase, cfg: { ...cfg, text }, r, ops, notReached })
     } : undefined
-    return <ResultView next={next} nextLabel={nextLabel} onFixWord={fixWord} r={phase.r} ops={phase.ops} notReached={phase.notReached}
+    return <ResultView next={next} nextLabel={nextLabel} lockNote={lockNote} goodNote={goodNote} onFixWord={fixWord} r={phase.r} ops={phase.ops} notReached={phase.notReached}
       target={cfg.lang === 'en' ? p.settings.targetEn : p.settings.targetHi}
       onRetry={() => run(cfg)}
       onNew={() => setPhase({ k: 'setup' })}
@@ -309,35 +333,46 @@ export function Lessons({ start }: { start: Starter }) {
   const bank = useBank(lang)
   const p = useProfile()
   const course = courseFor(lang)
-  const best = (id: string) => Math.max(-1, ...p.results.filter(r => r.source === `course-${id}-${lang}`).map(r => r.stats.accuracy))
+  const cls = useStore(s => s.cls)
+  const passages = usePassages()
   const hide = p.settings.hideTextInLessons
   const setHide = (v: boolean) => updateProfile(pr => ({ ...pr, settings: { ...pr.settings, hideTextInLessons: v } }))
   const [drillWords, setDrillWords] = useState('')
-  const firstOpen = course.findIndex(l => best(l.id) < UNLOCK_ACCURACY)
-  const unlockAll = !!useStore(s => s.cls?.unlockAll)
+  const status = course.map(l => lessonStatus(p, cls, lang, l.id))
+  const firstOpen = firstOpenLesson(p, cls, lang)
+  const unlockAll = !!cls?.unlockAll
   const kd = fontCls(lang)
   const startStep = (i: number) => { const l = course[i]; start({ lang, mode: 'learn', duration: 0, hideText: hide, text: lessonText(l, lang, bank), title: `Lesson ${i + 1}: ${l.name}`, source: `course-${l.id}-${lang}` }) }
+  const titleOf = (id?: string) => passages.find(x => x.id === id)?.title ?? 'set passage'
+  const typePassage = (id: string) => { const ps = passages.find(x => x.id === id); if (ps) start({ lang, mode: 'exam', duration: 0, text: ps.text, title: ps.title, source: ps.id }) }
+  const cur = firstOpen >= 0 ? status[firstOpen] : null
   const weak = activeWeak(p, lang).map(w => w.word)
   const runRepeat = (words: string[], title: string) => start({ lang, mode: 'learn', duration: 0, hideText: hide, text: repeatDrill(words, 6), title, source: 'repeat' })
+  const defaultRule = cls?.unlock ? ruleText({ acc: cls.unlock.acc ?? 90, wpm: cls.unlock.wpm ?? 0 }) : '90% accuracy'
   return (
     <div className="page">
-      <PageHead title="Lessons" sub={`A step-by-step course. Get ${UNLOCK_ACCURACY}% accuracy to unlock the next lesson.`} />
+      <PageHead title="Lessons" sub={unlockAll ? 'A step-by-step course. All lessons are open.' : `A step-by-step course. Pass each lesson (${defaultRule}) to unlock the next one.`} />
       <div className="row gap wrap"><LangToggle lang={lang} set={setLang} />
         <label className="chk"><input type="checkbox" checked={hide} onChange={e => setHide(e.target.checked)} /> Hide my typing in lessons</label></div>
       <p className="muted small">Fingers on the home row (A S D F — J K L ;), feel the bumps on F and J, and use the on-screen keyboard instead of looking down.{lang !== 'en' && ' In Kruti Dev and Remington Gail the same keys type Hindi letters — the keyboard map shows which.'}</p>
       <div className="course">
         {course.map((l, i) => {
-          const b = best(l.id), passed = b >= UNLOCK_ACCURACY, locked = !unlockAll && firstOpen >= 0 && i > firstOpen
+          const st = status[i], passed = st.passed, half = st.lessonOk && !st.passageOk, locked = !unlockAll && firstOpen >= 0 && i > firstOpen
           return (
-            <button key={l.id} className={`step ${passed ? 'passed' : ''} ${locked ? 'locked' : ''} ${i === firstOpen ? 'current' : ''}`} disabled={locked} onClick={() => startStep(i)} title={locked ? 'Finish the earlier lessons first' : ''}>
+            <button key={l.id} className={`step ${passed ? 'passed' : ''} ${half ? 'half' : ''} ${locked ? 'locked' : ''} ${i === firstOpen ? 'current' : ''}`} disabled={locked} onClick={() => startStep(i)} title={locked ? 'Finish the earlier lessons first' : ''}>
               <span className="step-no">{passed ? '✓' : locked ? '🔒' : i + 1}</span>
               <span className="step-body"><b>{l.name}</b>
                 <span className={lang === 'hi' ? 'kd' : lang === 'rg' ? 'dev' : 'mono'}>{lang === 'rg' ? [...l.newKeys.slice(0, 12)].map(c => krutidevToUnicode(c)).join(' ') : l.newKeys.slice(0, 12)}</span>
-                <span className="muted small">{b >= 0 ? `Best ${b}%` : locked ? 'Locked' : 'Not started'}</span></span>
+                <span className="need">🎯 {st.rule.acc}%{st.rule.wpm ? ` · ${st.rule.wpm} WPM` : ''}</span>
+                {st.rule.passageId && <span className="need pass-need" title={titleOf(st.rule.passageId)}>📖 + {titleOf(st.rule.passageId)}</span>}
+                <span className="muted small">{passed ? `Passed · best ${st.bestAcc}% · ${st.bestWpm} WPM` : half ? 'Lesson done — type the passage' : st.tried ? `Best ${st.bestAcc}% · ${st.bestWpm} WPM` : locked ? 'Locked' : 'Not started'}</span></span>
             </button>)
         })}
       </div>
-      {firstOpen >= 0 && <button className="btn primary lg" style={{ alignSelf: 'flex-start' }} onClick={() => startStep(firstOpen)}>Continue: Lesson {firstOpen + 1} →</button>}
+      {cur && (cur.lessonOk && !cur.passageOk
+        ? <div className="unlock-note"><span>🔒 Lesson {firstOpen + 1} done. To unlock Lesson {firstOpen + 2}, type <b>{titleOf(cur.rule.passageId)}</b> with {ruleText(cur.rule)}.</span>
+            <button className="btn primary" onClick={() => typePassage(cur.rule.passageId!)}>Type it now →</button></div>
+        : <button className="btn primary lg" style={{ alignSelf: 'flex-start' }} onClick={() => startStep(firstOpen)}>Continue: Lesson {firstOpen + 1} →</button>)}
 
       <div className="panel"><h2 className="h-sub">Word repeat drill (book style)</h2>
         <p className="muted small">Each word is typed 6 times in a row, like पाठ 1–13 in the book. Use your weak words, common words, or type your own list.</p>

@@ -5,7 +5,9 @@ import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutid
 import { splitWords } from './lib/diff'
 import { activeWeak } from './lib/coach'
 import { PageHead } from './components/ui'
-import { ResultTable, Chart, download } from './pages'
+import { ResultTable, Chart, download, usePassages, groupsOf } from './pages'
+import { courseFor } from './lib/coach'
+import { ruleKey, type RuleEdit } from './lib/unlock'
 
 const SITE = 'https://typing-by-karan.vercel.app'
 const LN: Record<Lang, string> = { hi: 'Kruti Dev', rg: 'Remington', en: 'English' }
@@ -22,7 +24,7 @@ const isToday = (iso?: string | null) => !!iso && new Date(iso).toDateString() =
 const genPassword = () => { const w = ['type', 'key', 'fast', 'star', 'desk', 'ink', 'book', 'page']; return w[Math.floor(Math.random() * w.length)] + (1000 + Math.floor(Math.random() * 9000)) }
 const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 14)
 
-type View = 'students' | 'add' | 'class' | 'passages'
+type View = 'students' | 'add' | 'class' | 'unlock' | 'passages'
 
 export function Admin() {
   const me = useCloud().me
@@ -39,7 +41,7 @@ export function Admin() {
     <div className="page">
       <PageHead title="Admin panel" sub="Your class — students, their progress, and the rules everyone follows." />
       <div className="seg">
-        {([['students', 'Students'], ['add', '+ Add student'], ['class', 'Class rules & notice'], ['passages', 'Class passages']] as [View, string][]).map(([k, n]) =>
+        {([['students', 'Students'], ['add', '+ Add student'], ['class', 'Class rules & notice'], ['unlock', 'Lesson unlock rules'], ['passages', 'Class passages']] as [View, string][]).map(([k, n]) =>
           <button key={k} className={view === k ? 'on' : ''} onClick={() => { setView(k); setOpen(null) }}>{n}</button>)}
       </div>
       {err && <div className="banner"><span>✖ {err}</span><button className="btn sm" onClick={reload}>Try again</button></div>}
@@ -47,6 +49,7 @@ export function Admin() {
         rows ? <StudentList rows={rows} onOpen={setOpen} onAdd={() => setView('add')} /> : !err && <p className="muted">Loading students…</p>)}
       {view === 'add' && <AddStudent batches={[...new Set((rows ?? []).map(r => r.batch).filter(Boolean))]} onDone={reload} />}
       {view === 'class' && <ClassRules />}
+      {view === 'unlock' && <UnlockRules />}
       {view === 'passages' && <ClassPassages />}
     </div>
   )
@@ -267,4 +270,53 @@ function ClassPassages() {
           <td><button className="link" onClick={() => confirm(`Remove "${p.title}" (${LN[p.lang]}) for everyone?`) && remove(p.id)}>remove</button></td></tr>)}</tbody></table>}
     </div>
   </>
+}
+
+// ---------------------------------------------------------------- lesson unlock rules
+function UnlockRules() {
+  const cls = useStore(s => s.cls) ?? {}
+  const passages = usePassages()
+  const [lang, setLang] = useState<Lang>('hi')
+  const [acc, setAcc] = useState<number | undefined>(cls.unlock?.acc)
+  const [wpm, setWpm] = useState<number | undefined>(cls.unlock?.wpm)
+  const [rules, setRules] = useState<Record<string, RuleEdit>>(cls.unlock?.rules ?? {})
+  const [msg, setMsg] = useState('')
+  const course = courseFor(lang)
+  const list = passages.filter(p => p.lang === lang)
+  const num = (v: string) => v === '' ? undefined : Math.min(100000, Math.max(0, +v))
+  const setRule = (id: string, patch: RuleEdit) => {
+    const k = ruleKey(lang, id), r = { ...rules[k], ...patch }
+    const next = { ...rules }
+    if (r.acc === undefined && r.wpm === undefined && !r.passageId) delete next[k]; else next[k] = r
+    setRules(next); setMsg('')
+  }
+  const save = async () => {
+    try { await saveClass({ unlock: { acc, wpm, rules } }); setMsg('✔ Saved — students see the new rules when they open Lessons.') } catch (e) { setMsg('✖ ' + (e as Error).message) }
+  }
+  const dAcc = acc ?? 90, dWpm = wpm ?? 0
+  return <div className="panel">
+    <h2 className="h-sub">Lesson unlock rules</h2>
+    <p className="muted small">A student opens the next lesson only after one attempt of this lesson reaches <b>both</b> the accuracy and the speed. If you pick a passage (for example a book page), they must also type that passage at the same accuracy and speed. Empty boxes use the default.</p>
+    <div className="row gap wrap">
+      <label className="row gap"><b>Default for every lesson:</b></label>
+      <label className="row gap">Accuracy <input className="inp num" style={{ width: 84 }} type="number" min={0} max={100} placeholder="90" value={acc ?? ''} onChange={e => { setAcc(num(e.target.value)); setMsg('') }} /> %</label>
+      <label className="row gap">Speed <input className="inp num" style={{ width: 84 }} type="number" min={0} placeholder="0" value={wpm ?? ''} onChange={e => { setWpm(num(e.target.value)); setMsg('') }} /> WPM</label>
+    </div>
+    {cls.unlockAll && <p className="bad-txt small">“Unlock all lessons” is ON in Class rules, so these rules are not used until you turn it off.</p>}
+    <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{l === 'hi' ? 'Kruti Dev' : l === 'rg' ? 'Remington Gail' : 'English'}</button>)}</div>
+    <table className="tbl rules-tbl">
+      <thead><tr><th>#</th><th>Lesson</th><th>Accuracy %</th><th>Speed WPM</th><th>Must also type (optional)</th></tr></thead>
+      <tbody>{course.map((l, i) => { const r = rules[ruleKey(lang, l.id)] ?? {}; return (
+        <tr key={l.id}><td>{i + 1}</td><td><b>{l.name}</b></td>
+          <td><input className="inp" type="number" min={0} max={100} placeholder={String(dAcc)} value={r.acc ?? ''} onChange={e => setRule(l.id, { acc: num(e.target.value) })} /></td>
+          <td><input className="inp" type="number" min={0} placeholder={String(dWpm)} value={r.wpm ?? ''} onChange={e => setRule(l.id, { wpm: num(e.target.value) })} /></td>
+          <td><select className="inp" value={r.passageId ?? ''} onChange={e => setRule(l.id, { passageId: e.target.value || undefined })}>
+            <option value="">— nothing extra —</option>
+            {groupsOf(list).map(([g, ps]) => <optgroup key={g} label={g}>{ps.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}</optgroup>)}
+          </select></td></tr>) })}</tbody>
+    </table>
+    <div className="row gap wrap"><button className="btn primary" onClick={save}>Save unlock rules</button>
+      <button className="btn ghost" onClick={() => { const next = { ...rules }; for (const k of Object.keys(next)) if (k.startsWith(lang + ':')) delete next[k]; setRules(next) }}>Clear {lang === 'en' ? 'English' : lang === 'hi' ? 'Kruti Dev' : 'Remington'} lesson rules</button>
+      {msg && <span className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</span>}</div>
+  </div>
 }

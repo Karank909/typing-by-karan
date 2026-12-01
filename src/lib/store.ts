@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Stats } from './diff'
+import type { UnlockCfg } from './unlock'
 
 export type Lang = 'hi' | 'en' | 'rg'
 export type Mode = 'exam' | 'learn'
@@ -9,6 +10,7 @@ export interface Passage { id: string; lang: Lang; title: string; text: string; 
 /** Rules and content Karan sets for the whole class (admin panel). */
 export interface ClassCfg {
   notice?: string; passages?: Passage[]; edits?: Record<string, string>
+  unlock?: UnlockCfg
   unlockAll?: boolean; noBackspaceInExam?: boolean; targetHi?: number; targetEn?: number; dailyGoalMin?: number; examDuration?: number
 }
 
