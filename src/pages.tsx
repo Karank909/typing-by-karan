@@ -91,7 +91,6 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
   const goal = p.settings.dailyGoalMin
   const pct = Math.min(100, Math.round((mins / Math.max(1, goal)) * 100))
   const best = (l: Lang) => Math.max(0, ...p.results.filter(r => r.lang === l && r.mode === 'exam').map(r => r.stats.netWpm))
-  const lastAcc = (l: Lang) => p.results.filter(r => r.lang === l).slice(-1)[0]?.stats.accuracy ?? 0
   const quick = (lang: Lang) => {
     const list = passages.filter(x => x.lang === lang)
     const ps = list[Math.floor(Math.random() * list.length)]
@@ -145,20 +144,40 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
         <button className="btn primary" onClick={startLesson}>Continue lesson <Icon name="next" size={14} /></button>
       </div>}
 
-      <div className="stat-row">
-        <div className={`stat words-stat ${daily && wordsToday >= daily ? 'done' : ''}`}><span className="stat-ic blue"><Icon name="keyboard" size={20} /></span><div style={{ flex: 1 }}>
-          <b>{wordsToday}{daily ? ` / ${daily}` : ''}</b><span>{daily ? (wordsToday >= daily ? 'Words today — target done' : `Words today · ${daily - wordsToday} to go`) : 'Correct words today'}</span>
-          {daily > 0 && <div className="bar"><div style={{ width: `${Math.min(100, wordsToday / daily * 100)}%` }} /></div>}</div></div>
-        <div className="stat"><span className="stat-ic orange"><Icon name="flame" size={20} /></span><div><b>{streakDays(p.results)} {streakDays(p.results) === 1 ? "day" : "days"}</b><span>Practice streak</span></div></div>
-        <div className="stat"><span className="stat-ic violet"><Icon name="bolt" size={20} /></span><div><b>{Math.max(best('hi'), best('rg'))} WPM</b><span>Best Hindi · {best('hi')} KD / {best('rg')} RG</span></div></div>
-        <div className="stat"><span className="stat-ic green"><Icon name="gauge" size={20} /></span><div><b>{best('en')} WPM</b><span>Best English · last {lastAcc('en')}% acc.</span></div></div>
-        <div className="stat"><span className="stat-ic red"><Icon name="spell" size={20} /></span><div><b>{weakHi + weakEn} words</b><span>To fix · {weakHi} Hindi, {weakEn} English</span></div></div>
+      <div className="kpi-row">
+        <div className={`kpi kpi-blue ${daily && wordsToday >= daily ? 'done' : ''}`}>
+          <div className="kpi-top"><span className="kpi-label">Words today</span><span className="kpi-ic"><Icon name="keyboard" size={15} /></span></div>
+          <div className="kpi-val">{wordsToday.toLocaleString('en-IN')}{daily > 0 && <small> / {daily.toLocaleString('en-IN')}</small>}</div>
+          {daily > 0 ? <><div className="kpi-bar"><div style={{ width: `${Math.min(100, wordsToday / daily * 100)}%` }} /></div>
+            <div className="kpi-sub">{wordsToday >= daily ? <><Icon name="ok" size={11} /> Target done</> : `${(daily - wordsToday).toLocaleString('en-IN')} to go`}</div></>
+            : <div className="kpi-sub">Correct words typed</div>}
+        </div>
+        <div className="kpi kpi-orange">
+          <div className="kpi-top"><span className="kpi-label">Streak</span><span className="kpi-ic"><Icon name="flame" size={15} /></span></div>
+          <div className="kpi-val">{streakDays(p.results)}<small> {streakDays(p.results) === 1 ? 'day' : 'days'}</small></div>
+          <div className="kpi-dots">{Array.from({ length: 7 }, (_, k) => { const d = new Date(); d.setDate(d.getDate() - (6 - k)); const on = p.results.some(r => r.date.slice(0, 10) === todayKey(d)); return <i key={k} className={on ? 'on' : ''} title={d.toLocaleDateString('en-IN', { weekday: 'short' })} /> })}</div>
+          <div className="kpi-sub">Last 7 days</div>
+        </div>
+        <div className="kpi kpi-violet">
+          <div className="kpi-top"><span className="kpi-label">Best speed</span><span className="kpi-ic"><Icon name="bolt" size={15} /></span></div>
+          <div className="kpi-split">
+            <div><div className="kpi-val">{Math.max(best('hi'), best('rg'))}</div><div className="kpi-sub">Hindi WPM</div></div>
+            <div><div className="kpi-val">{best('en')}</div><div className="kpi-sub">English WPM</div></div>
+          </div>
+        </div>
+        <div className="kpi kpi-red">
+          <div className="kpi-top"><span className="kpi-label">Words to fix</span><span className="kpi-ic"><Icon name="spell" size={15} /></span></div>
+          <div className="kpi-val">{weakHi + weakEn}</div>
+          <div className="kpi-tags"><span>{weakHi} Hindi</span><span>{weakEn} English</span></div>
+        </div>
       </div>
 
       <Section title="What do you want to practise?" icon="target">
-        <div className="tiles">
-          {TILES.map(([to, ic, tone, t, d]) => <button key={to} className="tile" onClick={() => go(to)}>
-            <span className={`tile-ic tone-${tone}`}><Icon name={ic} size={21} /></span><b>{t}</b><span>{d}</span><span className="tile-go"><Icon name="next" size={14} /></span></button>)}
+        <div className="tiles2">
+          {TILES.map(([to, ic, tone, t, d]) => <button key={to} className={`tile2 t-${tone}`} onClick={() => go(to)}>
+            <span className={`tile2-ic tone-${tone}`}><Icon name={ic} size={20} /></span>
+            <span className="tile2-body"><b>{t}</b><span>{d}</span></span>
+            <span className="tile2-go"><Icon name="next" size={13} /></span></button>)}
         </div>
       </Section>
 
