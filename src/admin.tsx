@@ -413,31 +413,32 @@ function WordTargets({ rows }: { rows: StudentRow[] }) {
 
 // ---------------------------------------------------------------- reset (fresh start)
 function ResetPanel({ rows, onDone }: { rows: StudentRow[]; onDone: () => void }) {
-  const [o, setO] = useState({ results: true, students: false, classCfg: false })
+  const [o, setO] = useState({ results: true, students: false, classCfg: false, admin: false })
   const [ask, setAsk] = useState(false)
   const [word, setWord] = useState('')
   const [busy, setBusy] = useState(false)
   const [msg, setMsg] = useState('')
   const nStu = rows.filter(r => r.role === 'student').length
-  const nothing = !o.results && !o.students && !o.classCfg
-  const what = [o.students && `delete ${nStu} student account${nStu === 1 ? '' : 's'}`, o.results && 'clear all practice results', o.classCfg && 'clear class settings'].filter(Boolean).join(', ')
+  const nothing = !o.results && !o.students && !o.classCfg && !o.admin
+  const what = [o.students && `delete ${nStu} student account${nStu === 1 ? '' : 's'}`, o.results && 'clear all students\' practice results', o.admin && 'clear your own (admin) practice results', o.classCfg && 'clear class settings'].filter(Boolean).join(', ')
   const go = async () => {
     setBusy(true); setMsg('')
     try {
       const r = await adminReset(o)
-      setMsg(`✔ Done. ${o.students ? `${r.students_deleted} student account(s) deleted. ` : ''}${o.results ? `${r.accounts_cleared} account(s) cleared. ` : ''}${o.classCfg ? 'Class settings cleared.' : ''}`)
-      setAsk(false); setWord(''); setO({ results: true, students: false, classCfg: false }); onDone()
+      setMsg(`✔ Done. ${o.students ? `${r.students_deleted} student account(s) deleted. ` : ''}${o.results ? `${r.accounts_cleared} student account(s) cleared. ` : ''}${o.admin ? 'Your admin results cleared. ' : ''}${o.classCfg ? 'Class settings cleared.' : ''}`)
+      setAsk(false); setWord(''); setO({ results: true, students: false, classCfg: false, admin: false }); onDone()
     } catch (e) { setMsg('✖ ' + (e as Error).message) } finally { setBusy(false) }
   }
   const Opt = ({ k, title, sub }: { k: keyof typeof o; title: string; sub: string }) =>
-    <label className="toggle-row"><span className="badge-ic tone-red" style={{ width: 36, height: 36 }}><Icon name={k === 'students' ? 'disable' : k === 'results' ? 'eraser' : 'rules'} size={15} /></span>
+    <label className="toggle-row"><span className="badge-ic tone-red" style={{ width: 36, height: 36 }}><Icon name={k === 'students' ? 'disable' : k === 'results' ? 'eraser' : k === 'admin' ? 'admin' : 'rules'} size={15} /></span>
       <span className="tr-text"><b>{title}</b><span>{sub}</span></span>
       <input type="checkbox" className="switch" checked={o[k]} onChange={e => { setO({ ...o, [k]: e.target.checked }); setAsk(false); setMsg('') }} /></label>
   return <div className="panel danger-panel">
     <h2 className="h-sub"><Icon name="eraser" size={16} />Reset — fresh start</h2>
     <p className="muted small">Choose what to remove. Your own admin login always stays. This cannot be undone, so download a CSV from the Students tab first if you need a record.</p>
     <div className="toggles" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
-      <Opt k="results" title="Clear all practice results" sub="Every student's (and your) tests, mistakes, lessons passed and daily log go back to zero. Logins stay." />
+      <Opt k="results" title="Clear students' practice results" sub="Every student's tests, mistakes, lessons passed and daily log go back to zero. Logins stay." />
+      <Opt k="admin" title="Clear my (admin) practice results" sub="Your own tests, mistakes, lessons and daily log. Your login and password stay." />
       <Opt k="students" title={`Delete all student accounts (${nStu})`} sub="Removes every student login and their data. Admin logins stay." />
       <Opt k="classCfg" title="Clear class settings" sub="Notice, class rules, lesson unlock rules, word targets, class passages and book text fixes." />
     </div>

@@ -131,8 +131,8 @@ export async function pullClass() {
     }
   }
 }
-export async function adminReset(o: { results: boolean; students: boolean; classCfg: boolean }) {
-  const r = await rpc('admin_reset', { p_results: o.results, p_students: o.students, p_class: o.classCfg }) as { students_deleted: number; accounts_cleared: number }
+export async function adminReset(o: { results: boolean; students: boolean; classCfg: boolean; admin: boolean }) {
+  const r = await rpc('admin_reset', { p_results: o.results, p_students: o.students, p_class: o.classCfg, p_admin_results: o.admin }) as { students_deleted: number; accounts_cleared: number; admins_cleared: number }
   await pullClass()
   return r
 }
