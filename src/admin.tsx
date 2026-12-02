@@ -7,6 +7,7 @@ import { activeWeak } from './lib/coach'
 import { PageHead, Icon } from './components/ui'
 import { ResultTable, Chart, download, usePassages, groupsOf } from './pages'
 import { courseFor } from './lib/coach'
+import { DailyLog } from './daily'
 import { ruleKey, dayKey, type RuleEdit, type WordTarget } from './lib/unlock'
 
 const SITE = 'https://typing-by-karan.vercel.app'
@@ -125,6 +126,7 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
   const exams = rs.filter(r => r.mode === 'exam').slice(-40)
   const weak = data ? activeWeak(data, lang) : []
   const sm = s.summary as Partial<Summary>
+  const cls = useStore(st => st.cls)
   return <>
     <div className="row gap wrap between">
       <button className="btn ghost" onClick={onBack}><Icon name="back" size={13} />All students</button>
@@ -161,6 +163,8 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
         <div className="card bad"><div className="lbl"><Icon name="spell" size={13} />Weak words</div><div className="val">{weak.length}</div></div>
       </div>
       {exams.length >= 2 ? <Chart data={exams} target={lang === 'en' ? data.settings.targetEn : data.settings.targetHi} /> : <p className="muted small">Not enough {LN[lang]} exam tests for a graph yet.</p>}
+      <h2 className="h-sub" style={{ marginTop: 8 }}><Icon name="today" size={16} />Daily log</h2>
+      <DailyLog p={data} dailyWords={targetOf(cls, s.id).daily} goalMin={data.settings.dailyGoalMin} />
       {weak.length > 0 && <div className="panel"><h2 className="h-sub"><Icon name="spell" size={16} />Words {s.full_name.split(' ')[0]} gets wrong</h2>
         <div className="chips">{weak.slice(0, 40).map(w => <span key={w.word} className="chip lg"><span className={fontCls(lang)} style={{ fontSize: 20 }}>{w.word}</span> <b>×{w.wrong}</b></span>)}</div></div>}
       {rs.length > 0 && <ResultTable results={rs.slice().reverse().slice(0, 100)} />}

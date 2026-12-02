@@ -6,10 +6,11 @@ import {
 } from './lib/store'
 import { isAdmin, saveClass, useCloud, changeMyPassword } from './lib/cloud'
 import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
-import { lessonStatus, ruleText, shortfall, lessonsNeedingPassage, firstOpenLesson, complete, wordTargets, wordsOn } from './lib/unlock'
+import { lessonStatus, ruleText, shortfall, lessonsNeedingPassage, firstOpenLesson, complete, wordTargets, wordsOn, dayKey } from './lib/unlock'
 import { activeWeak, buildDrill, describeKey, learnFromOps, courseFor, repeatDrill, lessonText, MASTERED_STREAK, randomWordsTest, similarWords, topProblemKeys } from './lib/coach'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import Runner, { normFor, type TestConfig } from './components/Runner'
+import { DailyLog } from './daily'
 import ResultView from './components/ResultView'
 import { Icon, PageHead, Section } from './components/ui'
 import { KD_ALT, KD_KEYS, EN_ALT, kdCode } from './data/altcodes'
@@ -18,7 +19,8 @@ export type Starter = (c: Partial<TestConfig> & { lang: Lang; text: string; titl
 
 const langName = (l: Lang) => l === 'hi' ? 'Hindi (Kruti Dev)' : l === 'rg' ? 'Hindi (Remington Gail)' : 'English'
 const fontCls = (l: Lang) => l === 'hi' ? 'kd' : l === 'rg' ? 'dev' : ''
-const todayKey = (d = new Date()) => d.toISOString().slice(0, 10)
+/** Local calendar day (India time on Indian PCs) — the day changes at midnight, not 5:30 AM. */
+const todayKey = (d: Date | string = new Date()) => dayKey(d)
 export function groupsOf(list: Passage[]): [string, Passage[]][] {
   const m = new Map<string, Passage[]>()
   for (const p of list) { const g = p.custom ? 'My passages' : p.group ?? 'Practice passages'; if (!m.has(g)) m.set(g, []); m.get(g)!.push(p) }
@@ -70,8 +72,8 @@ function LangToggle({ lang, set }: { lang: Lang; set: (l: Lang) => void }) {
   return <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => set(l)}><Icon name={l === 'en' ? 'font' : 'keyboard'} size={13} />{langName(l)}</button>)}</div>
 }
 
-function streakDays(results: Result[]): number {
-  const days = new Set(results.map(r => r.date.slice(0, 10)))
+export function streakDays(results: Result[]): number {
+  const days = new Set(results.map(r => todayKey(r.date)))
   let n = 0; const d = new Date()
   if (!days.has(todayKey(d))) d.setDate(d.getDate() - 1)
   while (days.has(todayKey(d))) { n++; d.setDate(d.getDate() - 1) }
@@ -86,7 +88,7 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
   const notice = useStore(s => s.cls?.notice?.trim())
   const cls = useStore(s => s.cls)
   const daily = wordTargets(cls).dailyWords, wordsToday = wordsOn(p)
-  const today = p.results.filter(r => r.date.slice(0, 10) === todayKey())
+  const today = p.results.filter(r => todayKey(r.date) === todayKey())
   const mins = Math.round(today.reduce((a, r) => a + r.stats.seconds, 0) / 60)
   const goal = p.settings.dailyGoalMin
   const pct = Math.min(100, Math.round((mins / Math.max(1, goal)) * 100))
@@ -153,7 +155,7 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
         <div className="kpi kpi-orange">
           <div className="kpi-top"><span className="kpi-label">Streak</span><span className="kpi-ic"><Icon name="flame" size={15} /></span></div>
           <div className="kpi-val">{streakDays(p.results)}<small> {streakDays(p.results) === 1 ? 'day' : 'days'}</small></div>
-          <div className="kpi-dots">{Array.from({ length: 7 }, (_, k) => { const d = new Date(); d.setDate(d.getDate() - (6 - k)); const on = p.results.some(r => r.date.slice(0, 10) === todayKey(d)); return <i key={k} className={on ? 'on' : ''} title={d.toLocaleDateString('en-IN', { weekday: 'short' })} /> })}</div>
+          <div className="kpi-dots">{Array.from({ length: 7 }, (_, k) => { const d = new Date(); d.setDate(d.getDate() - (6 - k)); const on = p.results.some(r => todayKey(r.date) === todayKey(d)); return <i key={k} className={on ? 'on' : ''} title={d.toLocaleDateString('en-IN', { weekday: 'short' })} /> })}</div>
           <div className="kpi-sub">Last 7 days</div>
         </div>
         <div className="kpi kpi-violet">
@@ -610,6 +612,8 @@ export function Library({ start }: { start: Starter }) {
 // ---------------------------------------------------------------- Progress
 export function Progress() {
   const p = useProfile()
+  const cls = useStore(s => s.cls)
+  const [tab, setTab] = useState<'daily' | 'tests'>('daily')
   const [lang, setLang] = useLang()
   const [mode, setMode] = useState<Mode | 'all'>('exam')
   const rs = p.results.filter(r => r.lang === lang && (mode === 'all' || r.mode === mode))
@@ -625,7 +629,9 @@ export function Progress() {
   }
   return (
     <div className="page">
-      <PageHead title="Progress" icon="progress" tone="green" sub="Your speed and accuracy over time." />
+      <PageHead title="Progress" icon="progress" tone="green" sub="Your practice day by day, and your speed and accuracy over time." />
+      <div className="seg"><button className={tab === 'daily' ? 'on' : ''} onClick={() => setTab('daily')}><Icon name="today" size={13} />Daily log</button><button className={tab === 'tests' ? 'on' : ''} onClick={() => setTab('tests')}><Icon name="progress" size={13} />Speed &amp; tests</button></div>
+      {tab === 'daily' ? <DailyLog p={p} dailyWords={wordTargets(cls).dailyWords} goalMin={p.settings.dailyGoalMin} /> : <>
       <div className="row gap wrap"><LangToggle lang={lang} set={setLang} />
         <div className="seg">{(['exam', 'learn', 'all'] as const).map(m => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{m === 'exam' ? 'Exam tests' : m === 'learn' ? 'Learning' : 'All'}</button>)}</div></div>
       <div className="cards">
@@ -637,6 +643,7 @@ export function Progress() {
       {last.length >= 2 ? <Chart data={last} target={lang === 'en' ? p.settings.targetEn : p.settings.targetHi} /> : <p className="muted">Take at least 2 tests to see your graph.</p>}
       <div className="row between"><h2 className="h-sub"><Icon name="list" size={16} />History</h2><button className="btn sm" onClick={exportCsv}><Icon name="export" size={12} />Export CSV</button></div>
       <ResultTable results={rs.slice().reverse()} onDelete={id => updateProfile(pr => ({ ...pr, results: pr.results.filter(r => r.id !== id) }))} />
+      </>}
     </div>
   )
 }
