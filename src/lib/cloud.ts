@@ -238,6 +238,12 @@ export async function adminState(id: string): Promise<ProfileData> {
   if (error) throw new Error(friendlyError(error))
   return normalizeProfile((data?.state ?? {}) as ProfileData)
 }
+/** The password Karan last set for this account (null = set before passwords were saved). */
+export async function adminPassword(id: string): Promise<{ password: string; set_at: string } | null> {
+  const { data, error } = await sb.from('student_passwords').select('password, set_at').eq('user_id', id).maybeSingle()
+  if (error) return null
+  return data
+}
 export async function adminResetProgress(id: string) {
   const fresh = emptyProfile()
   const { error } = await sb.from('student_state').update({ state: fresh, summary: summarize(fresh), updated_at: new Date().toISOString() }).eq('user_id', id)

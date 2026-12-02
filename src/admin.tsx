@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, uid, type Lang, type ProfileData, type ClassCfg, type Passage } from './lib/store'
-import { adminReset, adminList, adminState, adminCreate, adminSetPassword, adminUpdate, adminDelete, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
+import { adminReset, adminList, adminState, adminCreate, adminSetPassword, adminPassword, adminUpdate, adminDelete, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import { splitWords } from './lib/diff'
 import { activeWeak } from './lib/coach'
@@ -120,8 +120,11 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
   const [form, setForm] = useState({ full_name: s.full_name, batch: s.batch, phone: s.phone, active: s.active })
   const [pw, setPw] = useState('')
   const [msg, setMsg] = useState('')
+  const [cur, setCur] = useState<{ password: string; set_at: string } | null | undefined>(undefined)
+  const [showPw, setShowPw] = useState(false)
   const self = s.id === meId
   useEffect(() => { adminState(s.id).then(setData).catch(e => setMsg('✖ ' + (e as Error).message)) }, [s.id])
+  useEffect(() => { adminPassword(s.id).then(setCur) }, [s.id])
   const act = async (f: () => Promise<unknown>, ok: string) => { try { await f(); setMsg('✔ ' + ok); onChanged() } catch (e) { setMsg('✖ ' + (e as Error).message) } }
   const rs = data?.results.filter(r => r.lang === lang) ?? []
   const exams = rs.filter(r => r.mode === 'exam').slice(-40)
@@ -144,10 +147,19 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
         <label className="chk" style={{ alignSelf: 'end' }}><input type="checkbox" checked={form.active} disabled={self} onChange={e => setForm({ ...form, active: e.target.checked })} /> Account active (can log in)</label>
       </div>
       <div className="row gap wrap"><button className="btn primary" onClick={() => act(() => adminUpdate(s.id, form), 'Saved.')}><Icon name="check" size={13} />Save details</button></div>
+      <div className="pw-now row gap wrap">
+        <Icon name="key" size={14} /><span>Current password:</span>
+        {cur === undefined ? <span className="muted">loading…</span>
+          : cur ? <><code className="pw-code">{showPw ? cur.password : '••••••••'}</code>
+            <button className="btn ghost sm" onClick={() => setShowPw(!showPw)}><Icon name={showPw ? 'eyeoff' : 'eye'} size={13} />{showPw ? 'Hide' : 'Show'}</button>
+            <button className="btn ghost sm" onClick={() => { navigator.clipboard?.writeText(cur.password); setMsg('✔ Password copied.') }}><Icon name="copy" size={13} />Copy</button>
+            <span className="muted small">set {new Date(cur.set_at).toLocaleDateString('en-IN')}</span></>
+          : <span className="muted small">Not saved — this password was made before the website started keeping them. Reset it once below and it will show here.</span>}
+      </div>
       <div className="row gap wrap">
         <input className="inp" style={{ maxWidth: 220 }} placeholder="New password" value={pw} onChange={e => setPw(e.target.value)} />
         <button className="btn ghost sm" onClick={() => setPw(genPassword())}>Suggest</button>
-        <button className="btn" disabled={pw.length < 6} onClick={() => act(() => adminSetPassword(s.id, pw), `Password changed. New password: ${pw}`)}><Icon name="key" size={13} />Reset password</button>
+        <button className="btn" disabled={pw.length < 6} onClick={() => act(async () => { await adminSetPassword(s.id, pw); setCur(await adminPassword(s.id)); setShowPw(true); setPw('') }, `Password changed. New password: ${pw}`)}><Icon name="key" size={13} />Reset password</button>
       </div>
       <div className="row gap wrap danger-row">
         <button className="btn ghost" onClick={() => confirm(`Delete all practice results and mistakes of ${s.full_name}? The login stays.`) && act(async () => { await adminResetProgress(s.id); setData(await adminState(s.id)) }, 'Progress cleared.')}><Icon name="eraser" size={13} />Clear progress</button>

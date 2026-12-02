@@ -299,3 +299,7 @@ html[data-style='contrast'] .cal-d.lv1, html[data-style='contrast'] .cal-d.lv2 {
 .btn.danger-solid { background: var(--bad); color: #fff; border: 0; }
 .btn.danger-solid:hover:not(:disabled) { background: var(--bad); color: #fff; filter: brightness(1.08); }
 .btn.danger { border-color: var(--bad); }
+
+/* admin: student's current password */
+.pw-now { align-items: center; padding: 10px 12px; border: 1px dashed var(--line, #dfe3ee); border-radius: 12px; background: var(--panel-2, rgba(99,102,241,.04)); }
+.pw-code { font-size: 15px; padding: 3px 10px; border-radius: 8px; background: var(--chip, rgba(99,102,241,.1)); letter-spacing: .5px; }
