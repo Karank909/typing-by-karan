@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { ProfileData, Result, Lang } from './lib/store'
-import { dayKey } from './lib/unlock'
+import { dayKey, goalOn } from './lib/unlock'
 import { Icon } from './components/ui'
 
 export interface DayRow { key: string; date: Date; words: number; minutes: number; tests: number; exams: number; avgWpm: number; bestWpm: number; acc: number; langs: Lang[]; results: Result[] }
@@ -34,7 +34,8 @@ export function DailyLog({ p, dailyWords, goalMin }: { p: ProfileData; dailyWord
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
   const [sel, setSel] = useState<string | null>(null)
   const [all, setAll] = useState(false)
-  const met = (r?: DayRow) => !!r && (dailyWords ? r.words >= dailyWords : r.minutes >= goalMin)
+  const goal = (r: DayRow) => goalOn(p, r.key, dailyWords)
+  const met = (r?: DayRow) => !!r && (goal(r) ? r.words >= goal(r) : r.minutes >= goalMin)
   const target = dailyWords ? `${dailyWords} words` : `${goalMin} min`
 
   const y = month.getFullYear(), mo = month.getMonth()
@@ -100,7 +101,7 @@ export function DailyLog({ p, dailyWords, goalMin }: { p: ProfileData; dailyWord
             <td><b>{r.avgWpm}</b> WPM</td><td>{r.bestWpm}</td>
             <td><span className={r.acc >= 90 ? 'ok-txt' : r.acc < 75 ? 'bad-txt' : ''}>{r.acc}%</span></td>
             <td>{r.langs.map(l => <span key={l} className={`tag lang-${l}`} style={{ marginRight: 4 }}>{LN[l]}</span>)}</td>
-            <td>{met(r) ? <span className="ok-txt"><Icon name="ok" size={13} /> Done</span> : <span className="muted">{dailyWords ? `${r.words}/${dailyWords}` : `${r.minutes}/${goalMin} min`}</span>}</td>
+            <td>{met(r) ? <span className="ok-txt"><Icon name="ok" size={13} /> Done</span> : <span className="muted">{goal(r) ? `${r.words}/${goal(r)}` : `${r.minutes}/${goalMin} min`}</span>}</td>
           </tr>)}</tbody>
         </table></div>}
         {rows.length > 14 && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setAll(a => !a)}>{all ? 'Show last 14 days' : `Show all ${rows.length} days`}</button>}

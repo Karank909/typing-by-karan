@@ -6,7 +6,7 @@ import {
 } from './lib/store'
 import { isAdmin, saveClass, useCloud, changeMyPassword } from './lib/cloud'
 import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
-import { lessonStatus, ruleText, shortfall, lessonsNeedingPassage, firstOpenLesson, complete, wordTargets, wordsOn, dayKey } from './lib/unlock'
+import { settle, lessonStatus, ruleText, shortfall, lessonsNeedingPassage, firstOpenLesson, complete, wordTargets, wordsOn, dayKey } from './lib/unlock'
 import { activeWeak, buildDrill, describeKey, learnFromOps, courseFor, repeatDrill, lessonText, MASTERED_STREAK, randomWordsTest, similarWords, topProblemKeys } from './lib/coach'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import Runner, { normFor, type TestConfig } from './components/Runner'
@@ -231,7 +231,7 @@ export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
     const { ops, notReached } = compareWords(exp, got, normFor(cfg.lang))
     const stats = computeStats(ops, cfg.duration ? notReached.length : 0, exp.length, seconds, got.length)
     const r: Result = { id: uid(), date: new Date().toISOString(), lang: cfg.lang, mode: cfg.mode, source: cfg.source, title: cfg.title, stats }
-    if (got.length > 0) updateProfile(pr => ({ ...learnFromOps(pr, cfg.lang, ops), results: [...pr.results, r] }))
+    if (got.length > 0) updateProfile(pr => settle({ ...learnFromOps(pr, cfg.lang, ops), results: [...pr.results, r] }, getState().cls))
     setPhase({ k: 'result', cfg, r, ops, notReached, typed })
   }
 
@@ -441,9 +441,9 @@ export function Lessons({ start }: { start: Starter }) {
               <span className="step-no">{passed ? <Icon name="check" size={15} /> : locked ? <Icon name="lock" size={14} /> : i + 1}</span>
               <span className="step-body"><b>{l.name}</b>
                 <span className={lang === 'hi' ? 'kd' : lang === 'rg' ? 'dev' : 'mono'}>{lang === 'rg' ? [...l.newKeys.slice(0, 12)].map(c => krutidevToUnicode(c)).join(' ') : l.newKeys.slice(0, 12)}</span>
-                <span className="need"><Icon name="target" size={11} /> {st.rule.acc}%{st.rule.wpm ? ` · ${st.rule.wpm} WPM` : ''}</span>
+                {!passed && <><span className="need"><Icon name="target" size={11} /> {st.rule.acc}%{st.rule.wpm ? ` · ${st.rule.wpm} WPM` : ''}</span>
                 {st.rule.passageId && <span className="need pass-need" title={titleOf(st.rule.passageId)}><Icon name="book" size={11} /> + {titleOf(st.rule.passageId)}</span>}
-                {st.rule.words > 0 && <span className="need words-need"><Icon name="keyboard" size={11} /> {Math.min(st.practised, st.rule.words)} / {st.rule.words} words{st.wordsOk && ' ✓'}</span>}
+                {st.rule.words > 0 && <span className="need words-need"><Icon name="keyboard" size={11} /> {Math.min(st.practised, st.rule.words)} / {st.rule.words} words{st.wordsOk && ' ✓'}</span>}</>}
                 <span className="muted small">{passed ? `Passed · best ${st.bestAcc}% · ${st.bestWpm} WPM` : half ? (!st.passageOk ? 'Lesson done — type the passage' : 'Lesson done — practise more words') : st.tried ? `Best ${st.bestAcc}% · ${st.bestWpm} WPM` : locked ? 'Locked' : 'Not started'}</span></span>
             </button>)
         })}

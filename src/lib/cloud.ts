@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { getState, setState, subscribe, normalizeProfile, emptyProfile, type ProfileData, type ClassCfg, type Lang } from './store'
 import { courseFor } from './coach'
-import { lessonStatus, dayKey, wordsOn } from './unlock'
+import { lessonStatus, dayKey, wordsOn, settle } from './unlock'
 
 // Public project keys (safe in the browser — every table is protected by row-level security).
 const URL = 'https://sqvkswfvcqbjggchiixw.supabase.co'
@@ -108,6 +108,11 @@ export async function pullClass() {
       if (cls.examDuration) st.duration = cls.examDuration
       if (cls.noBackspaceInExam) st.allowBackspace = false
       next.data = { ...s.data, [me.id]: { ...s.data[me.id], settings: st } }
+    }
+    // lessons already earned stay open (also saves passes made before this was added)
+    if (me && next.data[me.id]) {
+      const d = next.data[me.id], kept = settle(settle(d, s.cls, me.id), cls, me.id)
+      if (kept !== d) next.data = { ...next.data, [me.id]: kept }
     }
     return next
   })

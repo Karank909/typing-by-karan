@@ -30,6 +30,10 @@ export interface ProfileData {
   weak: Record<string, WeakWord>
   charStats: Record<Lang, Record<string, number>>
   settings: Settings
+  /** Lessons already passed ("hi:l3"). They stay open even if the teacher raises the targets later. */
+  passed?: string[]
+  /** The daily word target that applied on each day practised ("2026-12-02" → 300). Old days keep their target. */
+  dayGoal?: Record<string, number>
 }
 
 export interface AppState {

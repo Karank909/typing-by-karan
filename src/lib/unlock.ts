@@ -31,9 +31,10 @@ const covered = (r: Result) => r.stats.correct + r.stats.wrong + r.stats.missed
 export const complete = (r: Result) => !r.stats.totalWords || covered(r) >= Math.ceil(r.stats.totalWords * COMPLETE)
 const meets = (r: Result, rule: Rule) => complete(r) && r.stats.accuracy >= rule.acc && r.stats.netWpm >= rule.wpm
 
-export interface Status { rule: Rule; tried: boolean; lessonOk: boolean; passageTried: boolean; passageOk: boolean; practised: number; wordsOk: boolean; passed: boolean; bestAcc: number; bestWpm: number }
+export interface Status { rule: Rule; tried: boolean; lessonOk: boolean; passageTried: boolean; passageOk: boolean; practised: number; wordsOk: boolean; passed: boolean; kept: boolean; bestAcc: number; bestWpm: number }
 
 export function lessonStatus(p: ProfileData, cls: ClassCfg | undefined, lang: Lang, lessonId: string, uid?: string): Status {
+  const kept = !!p.passed?.includes(ruleKey(lang, lessonId))
   const rule = ruleFor(cls, lang, lessonId, uid)
   const rs = p.results.filter(r => r.source === `course-${lessonId}-${lang}`)
   const lessonOk = rs.some(r => meets(r, rule))
@@ -42,8 +43,27 @@ export function lessonStatus(p: ProfileData, cls: ClassCfg | undefined, lang: La
   // "best" = the attempt closest to passing (accuracy first, then speed)
   const best = rs.slice().sort((a, b) => (Number(meets(b, rule)) - Number(meets(a, rule))) || b.stats.accuracy - a.stats.accuracy || b.stats.netWpm - a.stats.netWpm)[0]
   const practised = rs.reduce((a, r) => a + (r.stats.correct ?? 0), 0), wordsOk = practised >= rule.words
-  return { rule, tried: rs.length > 0, lessonOk, passageTried: prs.length > 0, passageOk, practised, wordsOk, passed: lessonOk && passageOk && wordsOk, bestAcc: best?.stats.accuracy ?? -1, bestWpm: best?.stats.netWpm ?? 0 }
+  return { rule, tried: rs.length > 0, lessonOk, passageTried: prs.length > 0, passageOk, practised, wordsOk, passed: kept || (lessonOk && passageOk && wordsOk), kept, bestAcc: best?.stats.accuracy ?? -1, bestWpm: best?.stats.netWpm ?? 0 }
 }
+
+const LANGS: Lang[] = ['hi', 'rg', 'en']
+/** Remember what the student has earned under the current targets: lessons passed (they stay open for good)
+ *  and today's daily target (so a later change does not rewrite old days). Returns the same object if nothing changed. */
+export function settle(p: ProfileData, cls: ClassCfg | undefined, uid?: string): ProfileData {
+  // signed-in student whose class rules have not loaded yet: don't judge with the default (easier) rules
+  if (!cls && getState().profiles.some(x => x.cloud)) return p
+  const have = new Set(p.passed ?? []), add: string[] = []
+  for (const lang of LANGS) for (const l of courseFor(lang)) {
+    const k = ruleKey(lang, l.id)
+    if (!have.has(k) && lessonStatus(p, cls, lang, l.id, uid).passed) add.push(k)
+  }
+  const today = dayKey(), goal = wordTargets(cls, uid).dailyWords
+  const goalChanged = wordsOn(p, today) > 0 && p.dayGoal?.[today] !== goal
+  if (!add.length && !goalChanged) return p
+  return { ...p, passed: add.length ? [...(p.passed ?? []), ...add] : p.passed, dayGoal: goalChanged ? { ...p.dayGoal, [today]: goal } : p.dayGoal }
+}
+/** Daily target for a day: today follows the current target, past days keep the one they had. */
+export const goalOn = (p: ProfileData, day: string, current: number) => day === dayKey() ? current : (p.dayGoal?.[day] ?? current)
 
 /** Index of the first lesson not yet passed (-1 = all passed). */
 export function firstOpenLesson(p: ProfileData, cls: ClassCfg | undefined, lang: Lang): number {
