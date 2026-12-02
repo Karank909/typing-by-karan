@@ -744,13 +744,14 @@ function AccountPanel() {
     <div className="panel"><h2 className="h-sub"><Icon name="key" size={16} />My account</h2>
       <p><b>{me.full_name}</b> <span className="muted">· username <code>{me.username}</code>{me.batch && ` · ${me.batch}`}{me.role === 'admin' && ' · Admin'}</span></p>
       <p className="muted small">Your results are saved online. Log in on any computer or phone to continue where you left off.</p>
+      {me.role !== 'admin' ? <p className="muted small"><Icon name="key" size={12} /> Only Karan can change or reset your password. Ask him if you forget it.</p> : <>
       <h3 className="h-sub" style={{ fontSize: 15 }}>Change password</h3>
       <div className="row gap wrap">
         <input className="inp" style={{ maxWidth: 220 }} type="password" placeholder="New password" value={pw} onChange={e => setPw(e.target.value)} autoComplete="new-password" />
         <input className="inp" style={{ maxWidth: 220 }} type="password" placeholder="Repeat new password" value={pw2} onChange={e => setPw2(e.target.value)} autoComplete="new-password" />
         <button className="btn" disabled={pw.length < 6 || pw !== pw2} onClick={async () => { try { await changeMyPassword(pw); setPw(''); setPw2(''); setMsg('✔ Password changed.') } catch (e) { setMsg('✖ ' + (e as Error).message) } }}><Icon name="check" size={13} />Save password</button>
       </div>
-      <p className="muted small">{pw && pw.length < 6 ? 'At least 6 characters.' : pw2 && pw !== pw2 ? 'The two passwords do not match.' : msg}</p>
+      <p className="muted small">{pw && pw.length < 6 ? 'At least 6 characters.' : pw2 && pw !== pw2 ? 'The two passwords do not match.' : msg}</p></>}
     </div>
   )
 }

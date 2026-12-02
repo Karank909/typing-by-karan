@@ -208,6 +208,7 @@ export async function logout() {
 }
 
 export async function changeMyPassword(pw: string) {
+  if (cs.me?.role !== 'admin') throw new Error('Only the admin can change passwords')
   const { error } = await sb.auth.updateUser({ password: pw })
   if (error) throw new Error(friendlyError(error))
 }
