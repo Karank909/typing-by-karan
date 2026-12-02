@@ -9,7 +9,7 @@ export interface Passage { id: string; lang: Lang; title: string; text: string; 
 
 /** Rules and content Karan sets for the whole class (admin panel). */
 export interface ClassCfg {
-  notice?: string; passages?: Passage[]; edits?: Record<string, string>
+  notice?: string; passages?: Passage[]; edits?: Record<string, string>; resetAt?: string
   unlock?: UnlockCfg
   words?: WordCfg
   unlockAll?: boolean; noBackspaceInExam?: boolean; targetHi?: number; targetEn?: number; dailyGoalMin?: number; examDuration?: number

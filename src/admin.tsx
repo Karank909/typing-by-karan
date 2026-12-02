@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, uid, type Lang, type ProfileData, type ClassCfg, type Passage } from './lib/store'
-import { adminList, adminState, adminCreate, adminSetPassword, adminUpdate, adminDelete, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
+import { adminReset, adminList, adminState, adminCreate, adminSetPassword, adminUpdate, adminDelete, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import { splitWords } from './lib/diff'
 import { activeWeak } from './lib/coach'
@@ -25,7 +25,7 @@ const isToday = (iso?: string | null) => !!iso && new Date(iso).toDateString() =
 const genPassword = () => { const w = ['type', 'key', 'fast', 'star', 'desk', 'ink', 'book', 'page']; return w[Math.floor(Math.random() * w.length)] + (1000 + Math.floor(Math.random() * 9000)) }
 const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 14)
 
-type View = 'students' | 'add' | 'class' | 'unlock' | 'words' | 'passages'
+type View = 'students' | 'add' | 'class' | 'unlock' | 'words' | 'passages' | 'reset'
 
 export function Admin() {
   const me = useCloud().me
@@ -42,7 +42,7 @@ export function Admin() {
     <div className="page">
       <PageHead title="Admin panel" icon="admin" tone="grad" sub="Your class — students, their progress, and the rules everyone follows." />
       <div className="admin-tabs">
-        {([['students', 'Students', 'users'], ['add', 'Add student', 'adduser'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage']] as [View, string, string][]).map(([k, n, ic]) =>
+        {([['students', 'Students', 'users'], ['add', 'Add student', 'adduser'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage'], ['reset', 'Reset', 'eraser']] as [View, string, string][]).map(([k, n, ic]) =>
           <button key={k} className={view === k ? 'on' : ''} onClick={() => { setView(k); setOpen(null) }}><Icon name={ic} size={14} />{n}</button>)}
       </div>
       {err && <div className="banner"><span>✖ {err}</span><button className="btn sm" onClick={reload}>Try again</button></div>}
@@ -53,6 +53,7 @@ export function Admin() {
       {view === 'unlock' && <UnlockRules />}
       {view === 'words' && (rows ? <WordTargets rows={rows} /> : <p className="muted">Loading students…</p>)}
       {view === 'passages' && <ClassPassages />}
+      {view === 'reset' && <ResetPanel rows={rows ?? []} onDone={reload} />}
     </div>
   )
 }
@@ -407,5 +408,49 @@ function WordTargets({ rows }: { rows: StudentRow[] }) {
     </table>}
     <div className="row gap wrap"><button className="btn primary" onClick={save}><Icon name="check" size={13} />Save word targets</button>
       {msg && <span className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</span>}</div>
+  </div>
+}
+
+// ---------------------------------------------------------------- reset (fresh start)
+function ResetPanel({ rows, onDone }: { rows: StudentRow[]; onDone: () => void }) {
+  const [o, setO] = useState({ results: true, students: false, classCfg: false })
+  const [ask, setAsk] = useState(false)
+  const [word, setWord] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const nStu = rows.filter(r => r.role === 'student').length
+  const nothing = !o.results && !o.students && !o.classCfg
+  const what = [o.students && `delete ${nStu} student account${nStu === 1 ? '' : 's'}`, o.results && 'clear all practice results', o.classCfg && 'clear class settings'].filter(Boolean).join(', ')
+  const go = async () => {
+    setBusy(true); setMsg('')
+    try {
+      const r = await adminReset(o)
+      setMsg(`✔ Done. ${o.students ? `${r.students_deleted} student account(s) deleted. ` : ''}${o.results ? `${r.accounts_cleared} account(s) cleared. ` : ''}${o.classCfg ? 'Class settings cleared.' : ''}`)
+      setAsk(false); setWord(''); setO({ results: true, students: false, classCfg: false }); onDone()
+    } catch (e) { setMsg('✖ ' + (e as Error).message) } finally { setBusy(false) }
+  }
+  const Opt = ({ k, title, sub }: { k: keyof typeof o; title: string; sub: string }) =>
+    <label className="toggle-row"><span className="badge-ic tone-red" style={{ width: 36, height: 36 }}><Icon name={k === 'students' ? 'disable' : k === 'results' ? 'eraser' : 'rules'} size={15} /></span>
+      <span className="tr-text"><b>{title}</b><span>{sub}</span></span>
+      <input type="checkbox" className="switch" checked={o[k]} onChange={e => { setO({ ...o, [k]: e.target.checked }); setAsk(false); setMsg('') }} /></label>
+  return <div className="panel danger-panel">
+    <h2 className="h-sub"><Icon name="eraser" size={16} />Reset — fresh start</h2>
+    <p className="muted small">Choose what to remove. Your own admin login always stays. This cannot be undone, so download a CSV from the Students tab first if you need a record.</p>
+    <div className="toggles" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <Opt k="results" title="Clear all practice results" sub="Every student's (and your) tests, mistakes, lessons passed and daily log go back to zero. Logins stay." />
+      <Opt k="students" title={`Delete all student accounts (${nStu})`} sub="Removes every student login and their data. Admin logins stay." />
+      <Opt k="classCfg" title="Clear class settings" sub="Notice, class rules, lesson unlock rules, word targets, class passages and book text fixes." />
+    </div>
+    {!ask ? <button className="btn danger" style={{ alignSelf: 'flex-start' }} disabled={nothing} onClick={() => { setAsk(true); setWord('') }}><Icon name="eraser" size={13} />Reset…</button> :
+    <div className="confirm-box">
+      <b><Icon name="mistakes" size={15} /> Do you really want to reset?</b>
+      <p>This will {what}. It cannot be undone.</p>
+      <label className="lf"><span>Type <code>RESET</code> to confirm</span><input className="inp" style={{ maxWidth: 220 }} value={word} onChange={e => setWord(e.target.value)} autoFocus /></label>
+      <div className="row gap wrap">
+        <button className="btn danger-solid" disabled={word.trim().toUpperCase() !== 'RESET' || busy} onClick={go}><Icon name="eraser" size={13} />{busy ? 'Resetting…' : 'Yes, reset now'}</button>
+        <button className="btn ghost" onClick={() => { setAsk(false); setWord('') }}>Cancel</button>
+      </div>
+    </div>}
+    {msg && <p className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</p>}
   </div>
 }

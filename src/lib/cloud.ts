@@ -111,6 +111,30 @@ export async function pullClass() {
     }
     return next
   })
+  // the teacher reset the class: replace this computer's copy with the (now empty) online copy
+  const me = cs.me
+  if (me && cls.resetAt) {
+    const seenKey = 'tbk-reset-' + me.id
+    let seen: string | null = null
+    try { seen = localStorage.getItem(seenKey) } catch { /* ignore */ }
+    if (seen !== cls.resetAt) {
+      const { data: row, error: e2 } = await sb.from('student_state').select('state').eq('user_id', me.id).maybeSingle()
+      if (!e2) {
+        const fresh = normalizeProfile((row?.state ?? {}) as ProfileData)
+        if (timer) { clearTimeout(timer); timer = null }
+        lastPushed = fresh
+        setState(st => ({ ...st, data: { ...st.data, [me.id]: { ...fresh, settings: st.data[me.id]?.settings ?? fresh.settings } } }))
+        lastPushed = getState().data[me.id]
+        setDirty(me.id, false)
+        try { localStorage.setItem(seenKey, cls.resetAt) } catch { /* ignore */ }
+      }
+    }
+  }
+}
+export async function adminReset(o: { results: boolean; students: boolean; classCfg: boolean }) {
+  const r = await rpc('admin_reset', { p_results: o.results, p_students: o.students, p_class: o.classCfg }) as { students_deleted: number; accounts_cleared: number }
+  await pullClass()
+  return r
 }
 export async function saveClass(patch: Partial<ClassCfg>) {
   const cls = { ...(getState().cls ?? {}), ...patch }
