@@ -27,6 +27,9 @@ const MAP: [string, string][] = [
   ['फ', 'Q'], ['ब', 'c'], ['भ', 'Hk'], ['म', 'e'], ['य', ';'], ['र', 'j'], ['ल', 'y'],
   ['व', 'o'], ['श', "'k"], ['ष', '"k'], ['स', 'l'], ['ह', 'g'],
   // matras & signs
+  // punctuation that has its own key in Kruti Dev (typing the plain key gives a Hindi letter)
+  [';', '('], [':', '%'], ['+', '$'], ['/', '@'], ['=', '¾'], ['‘', '^'], ['’', '*'], ["'", '*'], ['“', 'ß'], ['”', 'Þ'], ['"', 'Þ'],
+  ['॰', 'Œ'], ['ळ', 'G'], ['ॅ', 'W'],
   ['ॉ', 'kW'], ['ो', 'ks'], ['ौ', 'kS'], ['ा', 'k'], ['ि', 'f'], ['ी', 'h'], ['ु', 'q'], ['ू', 'w'],
   ['ृ', '`'], ['े', 's'], ['ै', 'S'], ['ं', 'a'], ['ँ', '¡'], ['ः', '%'], ['्', '~'], ['़', '+'],
   // punctuation & digits
@@ -41,7 +44,7 @@ const C = '[क-ह]़?'
 const CLUSTER = `${C}(?:्${C})*`
 
 export function unicodeToKrutidev(input: string): string {
-  let s = input.normalize('NFD').replace(/[‘’]/g, "'").replace(/[“”]/g, '"')
+  let s = input.normalize('NFD')
   // reph: र् at the start of a cluster moves after the cluster and its vowel signs
   s = s.replace(new RegExp(`(?<!्)र्(${CLUSTER})([ा-ौॢॣ]*)`, 'g'), `$1$2${REPH}`)
   // chhoti i matra is typed before the whole consonant cluster
@@ -77,10 +80,13 @@ const I_MARK = '', R_MARK = ''
 const REV: [string, string][] = (() => {
   const seen = new Map<string, string>()
   for (const [u, k] of MAP) if (u !== REPH && u !== RAKAR && !seen.has(k)) seen.set(k, u)
-  seen.set('f', I_MARK); seen.set('Z', R_MARK); seen.set('z', '्र')
+  seen.set('f', I_MARK); seen.set('Z', R_MARK); seen.set('z', '्र'); seen.set('%', 'ः')
+  // number keys give normal digits (as in the printed passages and the exam)
+  for (let d = 0; d <= 9; d++) seen.set(String(d), String(d))
   // extra Alt-code glyphs of Kruti Dev 010 (from the class book)
   const extra: [string, string][] = [['Ù', 'त्त'], ['|', 'द्य'], ['Ì', 'द्द'], ['í', 'द्द'], ['Í', 'ट्ट'], ['Î', 'ट्ठ'], ['Ï', 'ड्ड'], ['Ô', 'ड्ढ'],
-    ['Ý', 'फ्र'], ['à', 'ह्न'], ['á', 'ह्य'], ['â', 'हृ'], ['ã', 'ह्म'], ['ä', 'क्त'], ['é', 'न्न'], ['ó', 'स्त्र'], ['·', 'ऽ'], ['Ö', 'झ्'], ['Þ', '"'], ['¾', '=']]
+    ['Ý', 'फ्र'], ['à', 'ह्न'], ['á', 'ह्य'], ['â', 'हृ'], ['ã', 'ह्म'], ['ä', 'क्त'], ['é', 'न्न'], ['ó', 'स्त्र'], ['·', 'ऽ'], ['Ö', 'झ्'], ['Þ', '”'], ['ß', '“'], ['¾', '='],
+    ['W', 'ॅ'], ['‚', 'ॉ'], ['v‚', 'ऑ'], ['$', '+'], ['@', '/'], ['^', '‘'], ['*', '’'], ['(', ';'], ['G', 'ळ'], ['Œ', '॰']]
   for (const [k, u] of extra) seen.set(k, u)
   return [...seen.entries()]
 })()

@@ -24,7 +24,10 @@ function beep(ok: boolean) {
     o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.16)
   } catch { /* audio blocked */ }
 }
-export const normFor = (lang: Lang) => lang === 'hi' ? (w: string) => krutidevToUnicode(w) : undefined
+const DEV_DIGITS = '०१२३४५६७८९'
+/** Remington Gail: treat look-alike signs as the same (colon / visarga, curly / straight quotes, Hindi / English digits). */
+const rgNorm = (w: string) => w.normalize('NFC').replace(/:/g, 'ः').replace(/[“”"]/g, '"').replace(/[‘’']/g, "'").replace(/[०-९]/g, d => String(DEV_DIGITS.indexOf(d)))
+export const normFor = (lang: Lang) => lang === 'hi' ? (w: string) => rgNorm(krutidevToUnicode(w)) : lang === 'rg' ? rgNorm : undefined
 
 export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onDone: (typed: string, seconds: number) => void; onCancel: () => void }) {
   const [raw, setRaw] = useState('') // keys pressed (Remington Gail)
@@ -68,6 +71,8 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
   useEffect(() => { if (limit && startedAt && left <= 0) finish() })
 
   const typedWords = splitWords(typed)
+  const passRef = useRef<HTMLDivElement>(null)
+  const tokens = useMemo(() => { let n = 0; return cfg.text.split(/(\s+)/).filter(x => x !== '').map(x => /^\s+$/.test(x) ? { s: x, w: -1 } : { s: x, w: n++ }) }, [cfg.text])
   const endsWithSpace = /\s$/.test(typed)
   const curIndex = typed.length === 0 ? 0 : endsWithSpace ? typedWords.length : typedWords.length - 1
   const partial = endsWithSpace || typed.length === 0 ? '' : typedWords[typedWords.length - 1]
@@ -102,7 +107,16 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
   }, [rg, cfg.allowBackspace])
   useEffect(() => { const ta = taRef.current; if (rg && ta) ta.selectionStart = ta.selectionEnd = ta.value.length }, [raw, rg])
 
-  useEffect(() => { if (learn && highlight) curRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [curIndex, learn, highlight])
+  // keep the current word in view inside the passage box (all modes), without moving the page
+  useEffect(() => {
+    const box = passRef.current, el = curRef.current
+    if (!box || !el) return
+    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
+    const line = el.offsetHeight || fs * 2
+    if (top - box.scrollTop > box.clientHeight * 0.55 || top < box.scrollTop) box.scrollTo({ top: Math.max(0, top - line * 0.9), behavior: 'smooth' })
+  }, [curIndex, fs])
+  // the typing box always shows the end of what was typed
+  useEffect(() => { const ta = taRef.current; if (ta && document.activeElement === ta && ta.selectionStart === ta.value.length) ta.scrollTop = ta.scrollHeight }, [typed])
   // learning/untimed: finish automatically after the last word
   useEffect(() => {
     if (!limit && typedWords.length >= words.length && (endsWithSpace || typedWords[words.length - 1] === words[words.length - 1])) finish()
@@ -160,13 +174,17 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
       <div className="progress-line"><div style={{ width: `${Math.min(100, (curIndex / Math.max(1, words.length)) * 100)}%` }} /></div>
 
       {passageHidden ? <div className="passage book-note"><span className="badge-ic tone-orange"><Icon name="book" /></span><span style={{ flex: 1 }}><b>Passage hidden — type from your book.</b><br /><span className="muted">Every word is checked when you submit.</span></span><button className="btn sm" onClick={() => setPassageHidden(false)}><Icon name="eye" size={13} />Show passage</button></div> :
-      <div className={`passage big-pass ${kd}`} style={{ fontSize: fs }}>
-        {learn && highlight ? words.map((w, i) => {
+      <div ref={passRef} className={`passage big-pass ${kd} ${cfg.text.includes('\n') ? 'fmt' : ''}`} style={{ fontSize: fs }}>
+        {tokens.map((t, k) => {
+          if (t.w < 0) return t.s
+          const i = t.w, w = t.s
           let cls = ''
-          if (i < curIndex) cls = typedWords[i] === w || (norm && norm(typedWords[i] ?? '') === norm(w)) ? 'w-ok' : 'w-bad'
-          else if (i === curIndex) cls = 'w-cur' + (partial && !w.startsWith(partial) ? ' w-bad' : '')
-          return <span key={i} ref={i === curIndex ? curRef : undefined} className={cls}>{w} </span>
-        }) : cfg.text}
+          if (learn && highlight) {
+            if (i < curIndex) cls = typedWords[i] === w || (norm && norm(typedWords[i] ?? '') === norm(w)) ? 'w-ok' : 'w-bad'
+            else if (i === curIndex) cls = 'w-cur' + (partial && !w.startsWith(partial) ? ' w-bad' : '')
+          }
+          return <span key={k} ref={i === curIndex ? curRef : undefined} className={cls}>{w}</span>
+        })}
       </div>}
 
       <textarea

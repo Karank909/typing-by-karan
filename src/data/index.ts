@@ -17,7 +17,9 @@ function bookPassages(): Passage[] {
     out.push({ ...base, id: `bk-hi-d${i}`, lang: 'hi', text: kd }, { ...base, id: `bk-rg-d${i}`, lang: 'rg', text: uni })
   })
   for (const p of BOOK_PAGES) {
-    const text = p.format ? p.text : p.text.replace(/\s*\n\s*/g, ' ')
+    // English words can't be typed with a Hindi keyboard layout — leave them out of the Hindi passages
+    const noLatin = p.text.split('\n').map(l => l.split(/[ \t]+/).filter(w => !/[A-Za-z]/.test(w)).join(' ').trim()).filter(l => l && /[ऀ-ॿ0-9]/.test(l)).join('\n')
+    const text = p.format ? noLatin : noLatin.replace(/\s*\n\s*/g, ' ')
     const base = { title: `पृष्ठ ${p.page} · ${section(p.page)}`, group: groupName(p.page), page: p.page, format: p.format }
     out.push({ ...base, id: `bk-hi-p${p.page}`, lang: 'hi', text: unicodeToKrutidev(text) }, { ...base, id: `bk-rg-p${p.page}`, lang: 'rg', text: text.normalize('NFC') })
   }
