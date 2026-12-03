@@ -74,7 +74,7 @@ export default function App() {
     return () => { window.removeEventListener('popstate', onPop); window.removeEventListener('beforeunload', onUnload) }
   }, [])
 
-  useEffect(() => { document.title = `${PAGE_NAMES[tab] ?? 'Home'} · Typing by Karan` }, [tab])
+  useEffect(() => { document.title = `${PAGE_NAMES[tab] ?? 'Home'} · Karan Typing & Computer Institute` }, [tab])
 
   const checkFont = () => setFontOk(krutidevInstalled())
   useEffect(() => { loadExtraFonts(); loadSavedFont().then(() => document.fonts.ready).then(checkFont) }, [])
@@ -100,8 +100,8 @@ export default function App() {
   return (
     <div className="shell">
       <aside className="side">
-        <button className="logo" onClick={() => navTo('home')} aria-label="Typing by Karan home">
-          <LogoMark size={42} /><div><Wordmark /><span className="logo-sub">Typing practice</span></div>
+        <button className="logo" onClick={() => navTo('home')} aria-label="Karan Typing & Computer Institute — home">
+          <LogoMark size={42} /><div><Wordmark /><span className="logo-sub">Typing &amp; Computer Institute</span></div>
         </button>
         <nav aria-label="Main">{tabs.map(([k, n]) => (<span key={k} style={{ display: 'contents' }}>
           {GROUP_START[k] && <div className="nav-label">{GROUP_START[k]}</div>}

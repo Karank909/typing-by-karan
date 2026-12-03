@@ -192,7 +192,7 @@ function AddStudent({ batches, onDone }: { batches: string[]; onDone: () => void
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [made, setMade] = useState<{ name: string; username: string; password: string } | null>(null)
-  const card = made ? `Typing by Karan — login\nWebsite: ${SITE}\nName: ${made.name}\nUsername: ${made.username}\nPassword: ${made.password}` : ''
+  const card = made ? `Karan Typing & Computer Institute — login\nWebsite: ${SITE}\nName: ${made.name}\nUsername: ${made.username}\nPassword: ${made.password}` : ''
   const submit = async () => {
     setBusy(true); setErr('')
     try {

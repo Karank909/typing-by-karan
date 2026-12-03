@@ -85,7 +85,7 @@ export function printPaper(p: Paper) {
 @page { size: A4; margin: 14mm 15mm 12mm; }
 body { font-family: Arial, sans-serif; color: #111; margin: 0; }
 .top { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 6px; }
-.top h1 { font-size: 16pt; margin: 0; } .top small { font-size: 9pt; color: #444; }
+.top h1 { font-size: 15pt; margin: 0; } .brand { display: flex; gap: 10px; align-items: center; } .brand img { width: 42px; height: 42px; border-radius: 9px; } .top small { font-size: 9pt; color: #444; }
 .code { font-size: 20pt; font-weight: 800; border: 2px solid #111; padding: 2px 10px; border-radius: 6px; }
 table { width: 100%; border-collapse: collapse; margin: 8px 0 10px; font-size: 10pt; }
 td { border: 1px solid #999; padding: 4px 6px; } td b { font-size: 10.5pt; }
@@ -93,7 +93,7 @@ td { border: 1px solid #999; padding: 4px 6px; } td b { font-size: 10.5pt; }
 .foot { position: fixed; left: 0; right: 0; bottom: 0; font-size: 9pt; color: #444; border-top: 1px solid #999; padding-top: 4px; display: flex; justify-content: space-between; background: #fff; }
 body { padding-bottom: 10mm; }
 </style></head><body>
-<div class="top"><div><h1>Typing by Karan — CTSP Practice Paper</h1><small>Computer typing skill test practice (paper to screen)</small></div><div class="code">${p.code}</div></div>
+<div class="top"><div class="brand"><img src="${location.origin}/brand/key128.png" alt=""><div><h1>Karan Typing &amp; Computer Institute</h1><small>CTSP Practice Paper · computer typing skill test (paper to screen)</small></div></div><div class="code">${p.code}</div></div>
 <table><tr><td>Language: <b>${LANG_NAME[p.lang]}</b></td><td>Speed: <b>${level.kdph.toLocaleString('en-IN')} key depressions / hour</b></td><td>Time: <b>${MINUTES} minutes</b></td></tr>
 <tr><td>Paper: <b>${p.kd.toLocaleString('en-IN')} key depressions</b></td><td>To pass: <b>${p.need.toLocaleString('en-IN')} correct key depressions</b></td><td>Name: ______________________</td></tr></table>
 <div class="text">${esc(p.text)}</div>
@@ -106,8 +106,9 @@ body { padding-bottom: 10mm; }
   d.open(); d.write(html); d.close()
   const go = () => { f.contentWindow?.focus(); f.contentWindow?.print(); setTimeout(() => f.remove(), 60000) }
   const fonts = (d as Document).fonts
-  if (fonts?.ready) Promise.race([fonts.load(`${size}pt KrutiDevWeb`).then(() => fonts.ready), new Promise(r => setTimeout(r, 2500))]).then(go)
-  else setTimeout(go, 800)
+  const imgs = Promise.all([...d.images].map(i => i.complete ? 1 : new Promise(r => { i.onload = i.onerror = r })))
+  const fontsDone = fonts?.ready ? fonts.load(`${size}pt KrutiDevWeb`).then(() => fonts.ready) : new Promise(r => setTimeout(r, 800))
+  Promise.race([Promise.all([imgs, fontsDone]), new Promise(r => setTimeout(r, 3000))]).then(go)
 }
 
 type Phase = { k: 'pick' } | { k: 'run'; paper: Paper; key: number } | { k: 'result'; paper: Paper; r: Result; ops: Op[]; notReached: string[] }
