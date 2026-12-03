@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useProfile, updateProfile, getState, uid, type Lang, type Passage, type Result } from './lib/store'
-import { isAdmin } from './lib/cloud'
+import { useProfile, updateProfile, getState, useStore, uid, type Lang, type Passage, type Result } from './lib/store'
+import { isAdmin, saveClass } from './lib/cloud'
 import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
 import { settle } from './lib/unlock'
 import { learnFromOps } from './lib/coach'
-import { unicodeToKrutidev, isDevanagari } from './lib/krutidev'
+import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import Runner, { normFor, type TestConfig } from './components/Runner'
 import { CheckedWords } from './components/ResultView'
 import { Icon, PageHead } from './components/ui'
-import { usePassages, groupsOf } from './pages'
+import { usePassages, getPassages, groupsOf, CTSP_GROUP } from './pages'
 
 /**
  * CTSP — Chhattisgarh Shorthand & Typing Computer Skill Exam (ctsp.cg.nic.in).
@@ -32,29 +32,35 @@ const kdWords = (ws: string[], lang: Lang) => ws.reduce((a, w) => a + kdOf(w, la
 /** Stable short paper number from the passage id, so the printout and the screen always match. */
 function paperNo(id: string) { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 1000 + (h % 9000) }
 
-export interface Paper { code: string; title: string; lang: Lang; level: number; text: string; kd: number; short: boolean; startId: string }
+export interface Paper { code: string; title: string; lang: Lang; level: number; text: string; kd: number; short: boolean; startId: string; need: number; own?: boolean }
+/** 75% of the paper, but never more than the level's official pass mark */
+const needFor = (kd: number, levelNeed: number) => Math.min(levelNeed, Math.round(kd * 0.75))
 
 /** A CTSP paper: the chosen passage, continued with the next passages until it is as long as the level's paper. */
 export function makePaper(list: Passage[], startId: string, lang: Lang, levelKdph: number): Paper | null {
   const level = CTSP_LEVELS.find(l => l.kdph === levelKdph)!
   const i0 = list.findIndex(p => p.id === startId)
   if (i0 < 0) return null
+  const code = `${LANG_LETTER[lang]}${level.kdph / 1000}-${paperNo(startId)}`
+  if (list[i0].ctsp) { // Karan's own paper: exactly as pasted
+    let t = list[i0].text
+    if (lang === 'hi' && isDevanagari(t)) t = unicodeToKrutidev(t)
+    const kd = kdWords(splitWords(t), lang)
+    return { code, title: list[i0].title, lang, level: level.kdph, text: t, kd, short: kd < level.paper, startId, need: needFor(kd, level.need), own: true }
+  }
   const words: string[] = []
   let kd = 0
   for (let i = i0; i < list.length && kd < level.paper; i++) {
+    if (list[i].ctsp) continue
     let t = list[i].text
     if (lang === 'hi' && isDevanagari(t)) t = unicodeToKrutidev(t)
     for (const w of splitWords(t)) { if (kd >= level.paper) break; kd += (words.length ? 1 : 0) + kdOf(w, lang); words.push(w) }
   }
-  return {
-    code: `${LANG_LETTER[lang]}${level.kdph / 1000}-${paperNo(startId)}`, title: list[i0].title, lang, level: level.kdph,
-    text: words.join(' '), kd, short: kd < level.paper, startId,
-  }
+  return { code, title: list[i0].title, lang, level: level.kdph, text: words.join(' '), kd, short: kd < level.paper, startId, need: needFor(kd, level.need) }
 }
 
 /** Score a CTSP attempt in key depressions. */
 export function scoreCtsp(paper: Paper, ops: Op[], typed: string) {
-  const level = CTSP_LEVELS.find(l => l.kdph === paper.level)!
   // a correct word earns its keys plus the space after it
   const total = splitWords(paper.text).length
   let correctKd = 0, at = 0
@@ -65,7 +71,7 @@ export function scoreCtsp(paper: Paper, ops: Op[], typed: string) {
   const typedWords = splitWords(typed)
   const typedKd = kdWords(typedWords, paper.lang)
   correctKd = Math.min(correctKd, typedKd)
-  return { level: paper.level, code: paper.code, paperKd: paper.kd, typedKd, correctKd, need: level.need, pass: correctKd >= level.need }
+  return { level: paper.level, code: paper.code, paperKd: paper.kd, typedKd, correctKd, need: paper.need, pass: correctKd >= paper.need }
 }
 
 /** Print the paper (Karan hands it out; students type it on screen). */
@@ -89,7 +95,7 @@ body { padding-bottom: 10mm; }
 </style></head><body>
 <div class="top"><div><h1>Typing by Karan — CTSP Practice Paper</h1><small>Computer typing skill test practice (paper to screen)</small></div><div class="code">${p.code}</div></div>
 <table><tr><td>Language: <b>${LANG_NAME[p.lang]}</b></td><td>Speed: <b>${level.kdph.toLocaleString('en-IN')} key depressions / hour</b></td><td>Time: <b>${MINUTES} minutes</b></td></tr>
-<tr><td>Paper: <b>${p.kd.toLocaleString('en-IN')} key depressions</b></td><td>To pass: <b>${level.need.toLocaleString('en-IN')} correct key depressions</b></td><td>Name: ______________________</td></tr></table>
+<tr><td>Paper: <b>${p.kd.toLocaleString('en-IN')} key depressions</b></td><td>To pass: <b>${p.need.toLocaleString('en-IN')} correct key depressions</b></td><td>Name: ______________________</td></tr></table>
 <div class="text">${esc(p.text)}</div>
 <div class="foot"><span>On the website: CTSP → paper <b>${p.code}</b> → Start. Type exactly what is printed.</span><span>typing-by-karan.vercel.app</span></div>
 </body></html>`
@@ -119,7 +125,8 @@ export function Ctsp({ setBusy }: { setBusy: (b: boolean) => void }) {
   useEffect(() => { setBusy(phase.k === 'run'); window.scrollTo({ top: 0 }) }, [phase.k, setBusy])
   useEffect(() => () => setBusy(false), [setBusy])
 
-  const list = useMemo(() => passages.filter(x => x.lang === lang && !x.format && !x.group?.includes('word drills')), [passages, lang])
+  const list = useMemo(() => { const l = passages.filter(x => x.lang === lang && (x.ctsp || (!x.format && !x.group?.includes('word drills')))); return [...l.filter(x => x.ctsp), ...l.filter(x => !x.ctsp)] }, [passages, lang])
+  const [adding, setAdding] = useState(false)
   const papers = useMemo(() => list.map(x => makePaper(list, x.id, lang, level)!).filter(Boolean), [list, lang, level])
   const qq = q.trim().toUpperCase()
   const shown = papers.filter(x => !qq || x.code.includes(qq) || x.title.toUpperCase().includes(qq))
@@ -169,8 +176,13 @@ export function Ctsp({ setBusy }: { setBusy: (b: boolean) => void }) {
 
       <div className="section-head"><div><h2><Icon name="passage" size={16} className="sec-ic" />Papers</h2>
         <p className="muted small">{admin ? 'Print a paper and give it to the student. They open the same paper number here and press Start.' : 'Find the paper number printed on your sheet (top right), then press Start.'}</p></div>
-        <input className="inp" style={{ maxWidth: 240 }} placeholder="Paper number e.g. H5-1234" value={q} onChange={e => setQ(e.target.value)} />
+        <div className="row gap">{admin && <button className={`btn ${adding ? '' : 'primary'}`} onClick={() => setAdding(!adding)}><Icon name={adding ? 'close' : 'add'} size={13} />{adding ? 'Close' : 'Add my own paper'}</button>}
+        <input className="inp" style={{ maxWidth: 240 }} placeholder="Paper number e.g. H5-1234" value={q} onChange={e => setQ(e.target.value)} /></div>
       </div>
+      {admin && adding && <AddPaper lang={lang} level={level} onSaved={(id, l, print) => {
+        setAdding(false); setQ(''); if (l !== lang) setLang(l)
+        if (print) { const ps = getPassages().filter(x => x.lang === l); const pp = makePaper(ps, id, l, level); if (pp) printPaper(pp) }
+      }} />}
       {shown.length === 0 ? <div className="empty">No paper found{q ? ` for “${q}”` : ''}.</div> :
         <div className="ctsp-list">
           {groupsOf(shown.map(x => ({ ...list.find(y => y.id === x.startId)!, _paper: x }))).map(([g, ps]) => <div key={g} className="ctsp-group">
@@ -178,7 +190,8 @@ export function Ctsp({ setBusy }: { setBusy: (b: boolean) => void }) {
             {ps.map(pp => { const x = (pp as unknown as { _paper: Paper })._paper; return (
               <div key={x.code} className="ctsp-row">
                 <span className="ctsp-code">{x.code}</span>
-                <div className="ctsp-t"><b>{x.title}</b><span className="muted small">{x.kd.toLocaleString('en-IN')} keys{x.short ? ` · shorter than a full ${lv.kdph / 1000}k paper` : ''}</span></div>
+                <div className="ctsp-t"><b>{x.title}</b><span className="muted small">{x.own && <span className="own-tag">your paper</span>}{x.kd.toLocaleString('en-IN')} keys · pass {x.need.toLocaleString('en-IN')}{x.short ? ` · shorter than a full ${lv.kdph / 1000}k paper` : ''}</span></div>
+                {admin && x.own && <button className="btn sm ghost danger" title="Delete this paper" onClick={() => confirm(`Delete paper ${x.code} “${x.title}”?`) && removeOwnPaper(x.startId)}><Icon name="trash" size={12} /></button>}
                 {admin && <button className="btn sm" onClick={() => printPaper(x)}><Icon name="print" size={12} />Print</button>}
                 <button className="btn sm primary" onClick={() => start(x)}><Icon name="play" size={12} />Start</button>
               </div>) })}
@@ -236,6 +249,59 @@ function CtspResult({ paper, r, ops, notReached, admin, onRetry, onBack }: { pap
       </div>
       <p className="muted small">How it is checked: your typing is matched word by word with the paper. Each correct word earns its key depressions (plus the space after it). Wrong, missed or extra words earn nothing — so a careful typist beats a fast, careless one.</p>
       <CheckedWords ops={ops} notReached={notReached} lang={r.lang} />
+    </div>
+  )
+}
+
+const convFor = (l: Lang, t: string) => l === 'hi' ? (isDevanagari(t) ? unicodeToKrutidev(t) : t) : l === 'rg' ? (isDevanagari(t) ? t.normalize('NFC') : krutidevToUnicode(t)) : t
+
+async function removeOwnPaper(id: string) {
+  const list = getState().cls?.passages ?? []
+  try { await saveClass({ passages: list.filter(p => p.id !== id) }) } catch (e) { alert('Could not delete: ' + (e as Error).message) }
+}
+
+/** Karan pastes his own paragraph → saved for the whole class as a CTSP paper → printed. */
+function AddPaper({ lang: lang0, level, onSaved }: { lang: Lang; level: number; onSaved: (id: string, lang: Lang, print: boolean) => void }) {
+  const cls = useStore(s => s.cls)
+  const [lang, setLang] = useState<Lang>(lang0)
+  const [both, setBoth] = useState(true)
+  const [title, setTitle] = useState('')
+  const [text, setText] = useState('')
+  const [msg, setMsg] = useState('')
+  const [busy, setBusy] = useState(false)
+  const lv = CTSP_LEVELS.find(l => l.kdph === level)!
+  const clean = text.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim()
+  const out = convFor(lang, clean)
+  const kd = clean ? kdWords(splitWords(out), lang) : 0
+  const need = needFor(kd, lv.need)
+  const save = async (print: boolean) => {
+    setBusy(true); setMsg('')
+    const langs: Lang[] = lang !== 'en' && both ? [lang, lang === 'hi' ? 'rg' : 'hi'] : [lang]
+    const t = title.trim() || `My CTSP paper ${(cls?.passages ?? []).filter(p => p.ctsp).length + 1}`
+    const ps: Passage[] = langs.map(l => ({ id: 'ctsp-' + uid(), lang: l, title: t, text: convFor(l, clean), ctsp: true }))
+    try { await saveClass({ passages: [...ps, ...(cls?.passages ?? [])] }); onSaved(ps[0].id, lang, print) }
+    catch (e) { setMsg('✖ Could not save: ' + (e as Error).message) }
+    setBusy(false)
+  }
+  const tone = !kd ? '' : kd < lv.paper * 0.9 ? 'bad-txt' : 'ok-txt'
+  return (
+    <div className="panel setup ctsp-add">
+      <h2 className="h-sub"><Icon name="add" size={16} />Add my own paper</h2>
+      <p className="muted small">Paste any paragraph — Unicode Hindi (from Google, news sites, Word) or Kruti Dev text both work; it is converted for you. It is saved for the whole class under “{CTSP_GROUP}”, used exactly as you paste it.</p>
+      <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{LANG_NAME[l]}</button>)}</div>
+      {lang !== 'en' && <label className="chk"><input type="checkbox" checked={both} onChange={e => setBoth(e.target.checked)} /> Also add it for {lang === 'hi' ? 'Remington Gail' : 'Kruti Dev'}</label>}
+      <input className="inp" placeholder="Title, e.g. CTSP 2025 paper — Raipur" value={title} onChange={e => setTitle(e.target.value)} />
+      <textarea className="inp area" rows={9} placeholder="Paste the paragraph here…" value={text} onChange={e => setText(e.target.value)} />
+      {clean && <>
+        <p className={`small ${tone}`}><b>{kd.toLocaleString('en-IN')} key depressions</b> · {splitWords(out).length} words · pass needs {need.toLocaleString('en-IN')} correct
+          {kd < lv.paper * 0.9 ? ` · a full ${lv.kdph.toLocaleString('en-IN')} KDPH paper is about ${lv.paper.toLocaleString('en-IN')} keys — add more text, or choose a lower level` : ''}</p>
+        <div className={`passage small-pass ${lang === 'hi' ? 'kd' : lang === 'rg' ? 'dev' : ''}`} style={{ whiteSpace: 'pre-wrap' }}>{out}</div>
+      </>}
+      <div className="row gap wrap">
+        <button className="btn primary" disabled={busy || splitWords(clean).length < 5} onClick={() => save(true)}><Icon name="print" size={13} />Save &amp; print</button>
+        <button className="btn" disabled={busy || splitWords(clean).length < 5} onClick={() => save(false)}><Icon name="check" size={13} />Save only</button>
+        {msg && <span className="bad-txt">{msg}</span>}
+      </div>
     </div>
   )
 }

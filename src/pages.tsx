@@ -38,9 +38,10 @@ function fixNthWord(text: string, n: number, kind: FixKind, word: string) {
   })
   return done ? out : out.replace(/\s*$/, '') + ' ' + word
 }
+export const CTSP_GROUP = 'CTSP papers (from Karan)'
 const CLASS_GROUP = 'Class passages (from Karan)'
 function mergePassages(custom: Passage[], edits: Record<string, string> | undefined, cls: ClassCfg | undefined): Passage[] {
-  const classPs = (cls?.passages ?? []).map(p => ({ ...p, cls: true, group: CLASS_GROUP }))
+  const classPs = (cls?.passages ?? []).map(p => ({ ...p, cls: true, group: p.ctsp ? CTSP_GROUP : CLASS_GROUP }))
   const all = { ...(cls?.edits ?? {}), ...(edits ?? {}) }
   return [...classPs, ...BUILTIN, ...custom].map(p => all[p.id] !== undefined ? { ...p, text: all[p.id], edited: true } : p)
 }

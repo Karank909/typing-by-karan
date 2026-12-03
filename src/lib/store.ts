@@ -5,7 +5,9 @@ import type { UnlockCfg, WordCfg } from './unlock'
 export type Lang = 'hi' | 'en' | 'rg'
 export type Mode = 'exam' | 'learn'
 
-export interface Passage { id: string; lang: Lang; title: string; text: string; custom?: boolean; group?: string; page?: number; format?: boolean; cls?: boolean }
+export interface Passage { id: string; lang: Lang; title: string; text: string; custom?: boolean; group?: string; page?: number; format?: boolean; cls?: boolean
+  /** a CTSP paper Karan pasted: used exactly as written */
+  ctsp?: boolean }
 
 /** Rules and content Karan sets for the whole class (admin panel). */
 export interface ClassCfg {
