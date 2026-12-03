@@ -10,11 +10,21 @@ const IMG = {"hero": "https://images.unsplash.com/photo-1759662011366-8a743eae96
 const bg = (u: string) => ({ ['--s-img' as string]: `url("${u}")` }) as React.CSSProperties
 
 export const COURSES = [
-  { key: 'kruti', icon: 'keyboard', tone: 'brand', title: 'Hindi Typing — Kruti Dev', hi: 'हिंदी टाइपिंग (कृतिदेव 010)', desc: 'The Hindi font used in Chhattisgarh government typing tests. Remington keyboard, step-by-step from F and J to full speed.', tags: ['CG govt jobs', 'CTSP', 'Vyapam'] },
-  { key: 'remington', icon: 'keyboard', tone: 'teal', title: 'Hindi Typing — Remington Gail', hi: 'हिंदी यूनिकोड टाइपिंग (मंगल)', desc: 'Unicode Hindi with the typewriter keyboard, as used in CPCT, court and office work.', tags: ['CPCT', 'Court', 'Office'] },
-  { key: 'english', icon: 'font', tone: 'violet', title: 'English Typing', hi: 'अंग्रेज़ी टाइपिंग', desc: 'Correct finger placement, then speed — 30 to 40+ words per minute with high accuracy.', tags: ['SSC', 'Bank', 'Data entry'] },
-  { key: 'ctsp', icon: 'ctsp', tone: 'orange', title: 'CTSP Exam Preparation', hi: 'सीटीएसपी परीक्षा तैयारी', desc: '15-minute printed-paper tests at 5,000, 8,000 and 10,000 key depressions per hour, checked exactly like the real exam.', tags: ['Mock tests', 'Printed papers'] },
-  { key: 'computer', icon: 'laptop', tone: 'pink', title: 'Basic Computer Course', hi: 'बेसिक कंप्यूटर कोर्स', desc: 'Windows, MS Word, Excel, internet, email and filling online forms yourself — computer skills for every job.', tags: ['MS Office', 'Internet'] },
+  { key: 'kruti', icon: 'keyboard', tone: 'brand', mark: 'क', level: 'Beginner → Exam speed', popular: true, title: 'Hindi Typing — Kruti Dev', hi: 'हिंदी टाइपिंग (कृतिदेव 010)',
+    desc: 'The Hindi font used in Chhattisgarh government typing tests, on the Remington keyboard.',
+    learn: ['Home row F–J to the full keyboard', 'Matras, half letters and symbols', 'Book passages & timed tests'], tags: ['CG govt jobs', 'CTSP', 'Vyapam'] },
+  { key: 'remington', icon: 'keyboard', tone: 'teal', mark: 'ह', level: 'Beginner → Exam speed', title: 'Hindi Typing — Remington Gail', hi: 'हिंदी यूनिकोड टाइपिंग (मंगल)',
+    desc: 'Unicode Hindi with the typewriter layout — the Hindi used in CPCT, court and office work.',
+    learn: ['Same keyboard as Kruti Dev', 'Unicode (Mangal) text', 'CPCT-style timed tests'], tags: ['CPCT', 'Court', 'Office'] },
+  { key: 'english', icon: 'font', tone: 'violet', mark: 'A', level: 'Beginner → 40 WPM', title: 'English Typing', hi: 'अंग्रेज़ी टाइपिंग',
+    desc: 'Correct finger placement first, then speed with high accuracy.',
+    learn: ['Touch typing without looking', 'Capitals, numbers & punctuation', 'Speed building to 30–40+ WPM'], tags: ['SSC', 'Bank', 'Data entry'] },
+  { key: 'ctsp', icon: 'ctsp', tone: 'orange', mark: '15′', level: 'For exam candidates', title: 'CTSP Exam Preparation', hi: 'सीटीएसपी परीक्षा तैयारी',
+    desc: 'Printed-paper tests at 5,000, 8,000 and 10,000 key depressions per hour, checked like the real exam.',
+    learn: ['15-minute paper-to-screen tests', 'Key depressions & 75% pass rule', 'Mistake review after every test'], tags: ['Mock tests', 'Printed papers'] },
+  { key: 'computer', icon: 'laptop', tone: 'pink', mark: '⌘', level: 'Complete beginners', title: 'Basic Computer Course', hi: 'बेसिक कंप्यूटर कोर्स',
+    desc: 'Everyday computer skills for any job — and to do your own online work.',
+    learn: ['Windows, files & folders', 'MS Word & Excel basics', 'Internet, email & online forms'], tags: ['MS Office', 'Internet'] },
 ] as const
 
 const DEFAULT_SERVICES = `Online forms for government jobs and exams (CG Vyapam, CGPSC and more)
@@ -97,14 +107,46 @@ function Home({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
     <section className="s-sec" id="courses">
       <div className="s-head"><span className="s-kicker">Courses</span><h2>What you can learn</h2><p>Choose one course or combine them. Every course has daily practice and regular tests.</p></div>
       <div className="s-courses">
-        {courses.map(c => { const ci = info.courses?.[c.key]; return (
+        {courses.map(c => { const ci = info.courses?.[c.key]; const ask = waLink(info.whatsapp, `Hello, I want to know about the ${c.title} course (fees and timings).`); return (
           <article key={c.key} className={`s-course s-tone-${c.tone}`}>
-            <span className="s-c-ic"><Icon name={c.icon} size={20} /></span>
-            <h3>{c.title}</h3><p className="s-hi">{c.hi}</p>
-            <p>{c.desc}</p>
-            <div className="s-tags">{c.tags.map(t => <span key={t}>{t}</span>)}</div>
-            {(ci?.fee || ci?.duration) && <div className="s-fee">{ci?.duration && <span><Icon name="clock" size={12} />{ci.duration}</span>}{ci?.fee && <b>{ci.fee}</b>}</div>}
+            {'popular' in c && c.popular && <span className="s-ribbon"><Icon name="star" size={11} />Most popular</span>}
+            <div className="s-c-head">
+              <span className="s-c-mark" aria-hidden="true">{c.mark}</span>
+              <span className="s-c-ic"><Icon name={c.icon} size={22} /></span>
+              <span className="s-c-level">{c.level}</span>
+            </div>
+            <div className="s-c-body">
+              <h3>{c.title}</h3><p className="s-hi">{c.hi}</p>
+              <p className="s-c-desc">{c.desc}</p>
+              <ul className="s-learn">{c.learn.map(l => <li key={l}><Icon name="tick" size={13} />{l}</li>)}</ul>
+              <div className="s-tags">{c.tags.map(t => <span key={t}>{t}</span>)}</div>
+            </div>
+            <div className="s-c-foot">
+              <div className="s-c-meta">
+                <span><Icon name="clock" size={12} />{ci?.duration || 'Flexible batches'}</span>
+                <b>{ci?.fee || <em>Ask for fees</em>}</b>
+              </div>
+              {ask ? <a className="s-c-btn" href={ask} target="_blank" rel="noreferrer"><Icon name="whatsapp" size={14} />Enquire</a>
+                : <a className="s-c-btn" href="#contact" onClick={e => { e.preventDefault(); document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) }}><Icon name="arrow" size={12} />Enquire</a>}
+            </div>
           </article>) })}
+        <article className={`s-course s-course-help span-${3 - (courses.length % 3)}`}>
+          <div className="s-c-body">
+            <span className="s-help-ic"><Icon name="grad" size={24} /></span>
+            <h3>Not sure which course?</h3>
+            <p className="s-c-desc">Tell us the exam or job you are preparing for — we will suggest the right course and batch, and show you the lab.</p>
+            <ul className="s-learn light">
+              <li><Icon name="tick" size={13} />Free counselling</li>
+              <li><Icon name="tick" size={13} />Combine Hindi + English</li>
+              <li><Icon name="tick" size={13} />Morning &amp; evening batches</li>
+            </ul>
+          </div>
+          <div className="s-c-foot">
+            {info.whatsapp ? <a className="s-c-btn white" href={waLink(info.whatsapp, 'Hello, which typing course should I join?')} target="_blank" rel="noreferrer"><Icon name="whatsapp" size={14} />Ask on WhatsApp</a>
+              : info.phone ? <a className="s-c-btn white" href={telLink(info.phone)}><Icon name="phone" size={13} />Call us</a>
+                : <a className="s-c-btn white" href="#contact" onClick={e => { e.preventDefault(); document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) }}><Icon name="pin" size={13} />Visit us</a>}
+          </div>
+        </article>
       </div>
     </section>
 
