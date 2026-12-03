@@ -2,7 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Home, Practice, Lessons, Mistakes, Library, Progress, SettingsPage, AltCodes, PAGE_NAMES, applyTheme, applyLook, initialTheme, useTheme, type Starter } from './pages'
 import { Admin } from './admin'
 import { PublicSite, type SitePage } from './site'
-import { initCloud, useCloud, logout, guestChosen } from './lib/cloud'
+import { initCloud, useCloud, logout, guestChosen, hasAccess, recheckAccess } from './lib/cloud'
+import { LockScreen, FeeReminder } from './fees'
 import type { TestConfig } from './components/Runner'
 import { Icon } from './components/ui'
 import { LogoMark, Wordmark } from './components/Logo'
@@ -46,6 +47,15 @@ export default function App() {
   const cls = useStore(s => s.cls)
   const [theme, setTheme] = useTheme()
   useEffect(() => { initCloud() }, [])
+  // fees: re-check access now and then (a new day, or Karan just recorded a payment)
+  const isStudent = !!me && me.role !== 'admin'
+  useEffect(() => {
+    if (!isStudent) return
+    const t = setInterval(() => recheckAccess(), 10 * 60 * 1000)
+    const f = () => recheckAccess()
+    addEventListener('focus', f)
+    return () => { clearInterval(t); removeEventListener('focus', f) }
+  }, [isStudent])
   const admin = me?.role === 'admin'
   const tabs = TABS.filter(([k]) => k !== 'admin' || admin)
 
@@ -111,6 +121,9 @@ export default function App() {
     return <PublicSite page={page} go={goSite} onLoggedIn={() => { setSitePage('home'); navTo('home') }} theme={theme} toggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
   }
 
+  // fees not paid: the student sees only the "access paused" screen
+  if (me && me.role !== 'admin' && (cloud.locked || !hasAccess(me))) return <LockScreen />
+
   return (
     <div className="shell">
       <aside className="side">
@@ -153,6 +166,7 @@ export default function App() {
           </div>
         )}
         <main>
+          <FeeReminder />
           {tab === 'home' && <Home start={start} go={t => navTo(t as Tab)} />}
           {tab === 'practice' && <Practice initial={pending} clearInitial={() => setPending(null)} origin={origin}
             goBack={() => { const o = origin; setOrigin('practice'); go(o, { force: true }) }} setBusy={setBusy} />}

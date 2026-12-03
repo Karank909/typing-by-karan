@@ -12,9 +12,25 @@ export const sb = createClient(URL, KEY, { auth: { persistSession: true, autoRef
 /** Usernames are turned into a hidden e-mail, so students only ever see a username. */
 export const emailOf = (u: string) => `${u.trim().toLowerCase()}@typing-by-karan.vercel.app`
 
-export interface Me { id: string; username: string; full_name: string; role: 'admin' | 'student'; batch: string; phone: string; active: boolean }
+export interface Me { id: string; username: string; full_name: string; role: 'admin' | 'student'; batch: string; phone: string; active: boolean
+  /** typing-class fees paid till this date (YYYY-MM-DD); null = not activated; undefined = unknown (offline) */
+  fees_until?: string | null }
+
+// ---------- fees: the typing website works only while the student's fees are paid ----------
+/** Today's date in India (YYYY-MM-DD) — the server uses the same day. */
+export const todayIST = () => new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)
+export const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5)
+export interface FeeInfo { ok: boolean; until: string | null; daysLeft: number | null; state: 'none' | 'expired' | 'due' | 'ok' | 'unknown' }
+export function feeInfo(until: string | null | undefined): FeeInfo {
+  if (until === undefined) return { ok: true, until: null, daysLeft: null, state: 'unknown' }
+  if (!until) return { ok: false, until: null, daysLeft: null, state: 'none' }
+  const d = daysBetween(todayIST(), until)
+  return { ok: d >= 0, until, daysLeft: d, state: d < 0 ? 'expired' : d <= 3 ? 'due' : 'ok' }
+}
+export const hasAccess = (me: Me | null) => !!me && (me.role === 'admin' || feeInfo(me.fees_until).ok)
+export const fmtDate = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
 export type Sync = 'idle' | 'saving' | 'saved' | 'offline'
-interface CloudState { status: 'loading' | 'guest' | 'in'; me: Me | null; sync: Sync; error: string }
+interface CloudState { status: 'loading' | 'guest' | 'in'; me: Me | null; sync: Sync; error: string; locked?: boolean }
 
 let cs: CloudState = { status: 'loading', me: null, sync: 'idle', error: '' }
 const ls = new Set<() => void>()
@@ -158,6 +174,8 @@ async function enter(userId: string) {
     await sb.auth.signOut(); setCs({ status: 'guest', me: null, error: friendlyError(error ?? 'Account not found') }); return
   }
   if (!me.active) { await sb.auth.signOut(); setCs({ status: 'guest', me: null, error: 'This account is disabled. Please contact Karan.' }); return }
+  // fees not paid: stay logged in but show the "access paused" screen; nothing is loaded or saved
+  if (!hasAccess(me as Me)) { setCs({ status: 'in', me: me as Me, error: '', sync: 'idle', locked: true }); return }
 
   const { data: row } = await sb.from('student_state').select('state, updated_at').eq('user_id', userId).maybeSingle()
   const local = getState().data[userId]
@@ -177,7 +195,7 @@ async function enter(userId: string) {
     profiles: [...s.profiles.filter(p => p.id !== userId), { id: userId, name: me.full_name, cloud: true }],
     data: { ...s.data, [userId]: mine }, current: userId,
   }))
-  setCs({ status: 'in', me: me as Me, error: '', sync: 'saved' })
+  setCs({ status: 'in', me: me as Me, error: '', sync: 'saved', locked: false })
   await pullClass()
   if (isDirty(userId)) push()
 }
@@ -298,3 +316,27 @@ export function useSiteInfo(): SiteInfo {
   return siteCache ?? {}
 }
 let siteFetched = false
+
+/** Check the fees date again (after paying, or when the day changes). Unlocks without logging out. */
+export async function recheckAccess() {
+  const me = cs.me
+  if (!me) return
+  const { data } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle()
+  if (!data) return
+  if (cs.locked && hasAccess(data as Me)) { await enter(me.id); return }
+  setCs({ me: { ...me, ...(data as Me) }, locked: !hasAccess(data as Me) })
+}
+
+// ---------- admin: fees ----------
+export interface Payment { id: number; user_id: string; amount: number; months: number; paid_on: string; until: string | null; note: string; created_at: string }
+export async function adminPayments(userId?: string): Promise<Payment[]> {
+  let q = sb.from('fee_payments').select('*').order('paid_on', { ascending: false }).order('id', { ascending: false })
+  if (userId) q = q.eq('user_id', userId)
+  const { data, error } = await q
+  if (error) throw new Error(friendlyError(error))
+  return (data ?? []) as Payment[]
+}
+export const adminAddPayment = (userId: string, o: { amount: number; months: number; until?: string | null; note?: string; paidOn?: string }) =>
+  rpc('admin_add_payment', { p_user: userId, p_amount: o.amount, p_months: o.months, p_until: o.until ?? null, p_note: o.note ?? '', p_paid_on: o.paidOn ?? null }) as Promise<string>
+export const adminSetFeesUntil = (userId: string, until: string | null) => rpc('admin_set_fees_until', { p_user: userId, p_until: until })
+export const adminDeletePayment = (id: number) => rpc('admin_delete_payment', { p_id: id })

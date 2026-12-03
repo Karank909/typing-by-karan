@@ -1,7 +1,8 @@
 import { SiteInfoPanel } from './siteAdmin'
+import { FeesPanel, FeeBadge } from './fees'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, uid, type Lang, type ProfileData, type ClassCfg, type Passage } from './lib/store'
-import { adminReset, adminList, adminState, adminCreate, adminSetPassword, adminPassword, adminUpdate, adminDelete, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
+import { feeInfo, adminAddPayment, todayIST, adminReset, adminList, adminState, adminCreate, adminSetPassword, adminPassword, adminUpdate, adminDelete, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import { splitWords } from './lib/diff'
 import { activeWeak } from './lib/coach'
@@ -87,6 +88,8 @@ function StudentList({ rows, onOpen, onAdd }: { rows: StudentRow[]; onOpen: (id:
       <div className="card"><div className="lbl"><Icon name="today" size={13} />Practised today</div><div className="val">{students.filter(s => isToday(sm(s).last)).length}</div></div>
       <div className="card"><div className="lbl"><Icon name="list" size={13} />Tests this week</div><div className="val">{students.reduce((a, s) => a + (sm(s).tests7 ?? 0), 0)}</div></div>
       <div className="card"><div className="lbl"><Icon name="target" size={13} />Class accuracy (7 days)</div><div className="val">{avg(wk.map(s => s.acc7 ?? 0))}%</div></div>
+      {(() => { const st = students.filter(s => s.active && s.role !== 'admin').map(s => feeInfo(s.fees_until ?? null)); const due = st.filter(f => f.state === 'due').length, off = st.filter(f => !f.ok).length
+        return <div className={`card ${off ? 'bad' : ''}`} title="Students whose fees end within 3 days / have ended"><div className="lbl"><Icon name="wallet" size={13} />Fees</div><div className="val">{off}<small> locked</small>{due > 0 && <small> · {due} due soon</small>}</div></div> })()}
     </div>
     <div className="row gap wrap between">
       <div className="row gap wrap">
@@ -102,7 +105,7 @@ function StudentList({ rows, onOpen, onAdd }: { rows: StudentRow[]; onOpen: (id:
       <thead><tr><th>Student</th><th>Last practice</th><th>Words today</th><th>This week</th><th>Best WPM <span className="muted">KD · RG · EN</span></th><th>Accuracy</th><th>Lessons</th><th /></tr></thead>
       <tbody>{list.map(r => { const s = sm(r); return (
         <tr key={r.id} className={r.active ? '' : 'off'} onClick={() => onOpen(r.id)} style={{ cursor: 'pointer' }}>
-          <td><div className="stu-cell"><span className="stu-av">{r.full_name.trim()[0]?.toUpperCase()}</span><div><b>{r.full_name}</b>{r.role === 'admin' && <span className="tag">admin</span>}{!r.active && <span className="tag bad">disabled</span>}<div className="muted small">{r.username}{r.batch && ` · ${r.batch}`}</div></div></div></td>
+          <td><div className="stu-cell"><span className="stu-av">{r.full_name.trim()[0]?.toUpperCase()}</span><div><b>{r.full_name}</b>{r.role === 'admin' && <span className="tag">admin</span>}{!r.active && <span className="tag bad">disabled</span>}{r.role !== 'admin' && r.active && <FeeBadge f={feeInfo(r.fees_until ?? null)} />}<div className="muted small">{r.username}{r.batch && ` · ${r.batch}`}</div></div></div></td>
           <td className={isToday(s.last) ? 'ok-txt' : ''}>{ago(s.last)}</td>
           <td><TodayWords r={r} /></td>
           <td>{s.tests7 ?? 0} tests · {s.minutes7 ?? 0} min</td>
@@ -169,6 +172,8 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
       </div>
     </div>
 
+    {s.role !== 'admin' && <FeesPanel userId={s.id} name={s.full_name} until={s.fees_until ?? null} onChange={onChanged} />}
+
     <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{LN[l]}</button>)}</div>
     {!data ? <p className="muted">Loading results…</p> : <>
       <div className="cards">
@@ -194,11 +199,13 @@ function AddStudent({ batches, onDone }: { batches: string[]; onDone: () => void
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [made, setMade] = useState<{ name: string; username: string; password: string } | null>(null)
+  const [fee, setFee] = useState({ amount: '', months: 1 })
   const card = made ? `Karan Typing & Computer Institute — login\nWebsite: ${SITE}\nName: ${made.name}\nUsername: ${made.username}\nPassword: ${made.password}` : ''
   const submit = async () => {
     setBusy(true); setErr('')
     try {
-      await adminCreate({ ...f, username: f.username.trim().toLowerCase() })
+      const id = await adminCreate({ ...f, username: f.username.trim().toLowerCase() }) as string
+      if (f.role === 'student' && fee.months > 0 && id) await adminAddPayment(id, { amount: +fee.amount || 0, months: fee.months, note: 'At admission', paidOn: todayIST() })
       setMade({ name: f.full_name, username: f.username.trim().toLowerCase(), password: f.password })
       setF({ ...f, full_name: '', username: '', password: genPassword(), phone: '' }); setUserEdited(false)
       onDone()
@@ -213,6 +220,11 @@ function AddStudent({ batches, onDone }: { batches: string[]; onDone: () => void
       <label><span>Password</span><div className="row gap"><input className="inp" value={f.password} onChange={e => setF({ ...f, password: e.target.value })} /><button className="btn ghost sm" onClick={() => setF({ ...f, password: genPassword() })}>New</button></div></label>
       <label><span>Batch</span><input className="inp" list="batches" value={f.batch} onChange={e => setF({ ...f, batch: e.target.value })} placeholder="e.g. Morning 8 AM" /><datalist id="batches">{batches.map(b => <option key={b} value={b} />)}</datalist></label>
       <label><span>Phone (optional)</span><input className="inp" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} /></label>
+      {f.role === 'student' && <>
+        <label><span>Fees paid now (₹)</span><input className="inp" inputMode="numeric" placeholder="e.g. 700" value={fee.amount} onChange={e => setFee({ ...fee, amount: e.target.value.replace(/\D/g, '') })} /></label>
+        <label><span>Access</span><select className="inp" value={fee.months} onChange={e => setFee({ ...fee, months: +e.target.value })}>
+          {[1, 2, 3, 6, 12].map(m => <option key={m} value={m}>Active for {m} month{m > 1 ? 's' : ''}</option>)}<option value={0}>Not paid yet — activate later</option></select></label>
+      </>}
       <label><span>Role</span><select className="inp" value={f.role} onChange={e => setF({ ...f, role: e.target.value as 'student' | 'admin' })}><option value="student">Student</option><option value="admin">Admin (another teacher)</option></select></label>
     </div>
     {err && <p className="bad-txt">✖ {err}</p>}
