@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { compact } from './lib/archive'
 import { useProfile, updateProfile, getState, useStore, uid, type Lang, type Passage, type Result } from './lib/store'
 import { isAdmin, saveClass } from './lib/cloud'
 import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
@@ -144,7 +145,7 @@ export function Ctsp({ setBusy }: { setBusy: (b: boolean) => void }) {
     const { ops, notReached } = compareWords(exp, got, normFor(paper.lang))
     const stats = computeStats(ops, notReached.length, exp.length, seconds, got.length)
     const r: Result = { id: uid(), date: new Date().toISOString(), lang: paper.lang, mode: 'exam', source: `ctsp:${paper.code}`, title: `CTSP ${paper.code} · ${paper.title}`, stats, ctsp: scoreCtsp(paper, ops, typed) }
-    if (got.length > 0) updateProfile(pr => settle({ ...learnFromOps(pr, paper.lang, ops), results: [...pr.results, r] }, getState().cls))
+    if (got.length > 0) updateProfile(pr => compact(settle({ ...learnFromOps(pr, paper.lang, ops), results: [...pr.results, r] }, getState().cls), getState().cls))
     setPhase({ k: 'result', paper, r, ops, notReached })
   }
 

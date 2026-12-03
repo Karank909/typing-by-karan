@@ -1,4 +1,5 @@
 import { useSyncExternalStore, useEffect, useState } from 'react'
+import { bestExam, archivedTests, archivedSeconds } from './archive'
 import { createClient } from '@supabase/supabase-js'
 import { getState, setState, subscribe, normalizeProfile, emptyProfile, type ProfileData, type ClassCfg, type Lang } from './store'
 import { courseFor } from './coach'
@@ -74,14 +75,14 @@ export function summarize(p: ProfileData): Summary {
   const now = Date.now()
   const wk = p.results.filter(r => now - Date.parse(r.date) < 7 * 864e5)
   const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0
-  const best = (l: Lang) => Math.max(0, ...p.results.filter(r => r.lang === l && r.mode === 'exam').map(r => r.stats.netWpm))
+  const best = (l: Lang) => bestExam(p, l)
   const cls = getState().cls
   const lessons = (l: Lang) => courseFor(l).filter(ls => lessonStatus(p, cls, l, ls.id, cs.me?.id).passed).length
   const days: Record<string, number> = {}
   for (let i = 0; i < 7; i++) { const k = dayKey(new Date(now - i * 864e5)); const w = wordsOn(p, k); if (w) days[k] = w }
   return {
-    tests: p.results.length, last: p.results.length ? p.results[p.results.length - 1].date : null,
-    minutes: Math.round(p.results.reduce((a, r) => a + r.stats.seconds, 0) / 60),
+    tests: p.results.length + archivedTests(p), last: p.results.length ? p.results[p.results.length - 1].date : null,
+    minutes: Math.round((p.results.reduce((a, r) => a + r.stats.seconds, 0) + archivedSeconds(p)) / 60),
     minutes7: Math.round(wk.reduce((a, r) => a + r.stats.seconds, 0) / 60), tests7: wk.length,
     acc7: avg(wk.map(r => r.stats.accuracy)), wpm7: avg(wk.filter(r => r.mode === 'exam').map(r => r.stats.netWpm)),
     best: { hi: best('hi'), rg: best('rg'), en: best('en') }, lessons: { hi: lessons('hi'), rg: lessons('rg'), en: lessons('en') },
@@ -259,15 +260,25 @@ export async function initCloud() {
 }
 
 // ---------------------------------------------------------------- admin calls
+/** The server sends at most 1000 rows per request, so long lists are fetched in pages of 1000 until all are in. */
+type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>
+export async function fetchAll<T>(page: (from: number, to: number) => Page<T>, size = 1000): Promise<T[]> {
+  const out: T[] = []
+  for (let from = 0; ; from += size) {
+    const { data, error } = await page(from, from + size - 1)
+    if (error) throw new Error(friendlyError(error as never))
+    out.push(...(data ?? []))
+    if (!data || data.length < size) return out
+  }
+}
 export interface StudentRow extends Me { created_at: string; summary: Partial<Summary>; updated_at: string | null }
 export async function adminList(): Promise<StudentRow[]> {
-  const [{ data: ps, error: e1 }, { data: st, error: e2 }] = await Promise.all([
-    sb.from('profiles').select('*').order('created_at'),
-    sb.from('student_state').select('user_id, summary, updated_at'),
+  const [ps, st] = await Promise.all([
+    fetchAll<Me & { created_at: string }>((a, b) => sb.from('profiles').select('*').order('created_at').order('id').range(a, b)),
+    fetchAll<{ user_id: string; summary: Partial<Summary>; updated_at: string | null }>((a, b) => sb.from('student_state').select('user_id, summary, updated_at').order('user_id').range(a, b)),
   ])
-  if (e1 || e2) throw new Error(friendlyError(e1 ?? e2))
-  const m = new Map((st ?? []).map(r => [r.user_id, r]))
-  return (ps ?? []).map(p => ({ ...p, summary: m.get(p.id)?.summary ?? {}, updated_at: m.get(p.id)?.updated_at ?? null }))
+  const m = new Map(st.map(r => [r.user_id, r]))
+  return ps.map(p => ({ ...p, summary: m.get(p.id)?.summary ?? {}, updated_at: m.get(p.id)?.updated_at ?? null }))
 }
 export async function adminState(id: string): Promise<ProfileData> {
   const { data, error } = await sb.from('student_state').select('state').eq('user_id', id).maybeSingle()
@@ -351,20 +362,30 @@ export async function recheckAccess() {
 // ---------- admin: fees ----------
 export type PayMode = 'Cash' | 'UPI' | 'Card' | 'Bank transfer' | 'Other'
 export interface Payment { id: number; user_id: string; amount: number; months: number; paid_on: string; until: string | null; note: string; created_at: string; mode: PayMode; receipt_no: string | null }
-export async function adminPayments(userId?: string): Promise<Payment[]> {
-  let q = sb.from('fee_payments').select('*').order('paid_on', { ascending: false }).order('id', { ascending: false })
-  if (userId) q = q.eq('user_id', userId)
-  const { data, error } = await q
-  if (error) throw new Error(friendlyError(error))
-  return (data ?? []) as Payment[]
+export async function adminPayments(userId: string): Promise<Payment[]> {
+  return fetchAll<Payment>((a, b) => sb.from('fee_payments').select('*').eq('user_id', userId).order('paid_on', { ascending: false }).order('id', { ascending: false }).range(a, b))
+}
+export interface FeeRow extends Payment { full_name: string | null; username: string | null; batch: string | null; phone: string | null }
+export interface FeePage { count: number; total: number; modes: Record<string, number>; rows: FeeRow[] }
+/** One page of payments (newest first) + the count, total and mode split of ALL matching payments, worked out by the database. */
+export const adminFeeList = (o: { from?: string | null; to?: string | null; q?: string; limit?: number; offset?: number }) =>
+  rpc('admin_fee_list', { p_from: o.from ?? null, p_to: o.to ?? null, p_q: o.q ?? '', p_limit: o.limit ?? 50, p_offset: o.offset ?? 0 }) as Promise<FeePage>
+export const adminFeeMonths = () => rpc('admin_fee_months', {}) as Promise<string[]>
+/** Every matching payment, fetched 1000 at a time (for Excel and the printed report). */
+export async function adminFeeAll(o: { from?: string | null; to?: string | null; q?: string }): Promise<FeeRow[]> {
+  const out: FeeRow[] = []
+  for (let off = 0; ; off += 1000) {
+    const pg = await adminFeeList({ ...o, limit: 1000, offset: off })
+    out.push(...pg.rows)
+    if (pg.rows.length < 1000 || out.length >= pg.count) return out
+  }
 }
 export const adminAddPayment = (userId: string, o: { amount: number; months: number; until?: string | null; note?: string; paidOn?: string; mode?: PayMode }) =>
   rpc('admin_add_payment', { p_user: userId, p_amount: o.amount, p_months: o.months, p_until: o.until ?? null, p_note: o.note ?? '', p_paid_on: o.paidOn ?? null, p_mode: o.mode ?? 'Cash' }) as Promise<{ id: number; until: string; receipt_no: string }>
 /** A student's own payments (receipts) — readable by that student. */
 export async function myPayments(): Promise<Payment[]> {
   const me = cs.me; if (!me) return []
-  const { data } = await sb.from('fee_payments').select('*').eq('user_id', me.id).order('paid_on', { ascending: false }).order('id', { ascending: false })
-  return (data ?? []) as Payment[]
+  return fetchAll<Payment>((a, b) => sb.from('fee_payments').select('*').eq('user_id', me.id).order('paid_on', { ascending: false }).order('id', { ascending: false }).range(a, b)).catch(() => [])
 }
 export const adminSetFeesUntil = (userId: string, until: string | null) => rpc('admin_set_fees_until', { p_user: userId, p_until: until })
 export const adminDeletePayment = (id: number) => rpc('admin_delete_payment', { p_id: id })

@@ -447,3 +447,8 @@ html[data-theme='dark'] .fee-badge.ok { color: #86efac; } html[data-theme='dark'
 .fee-tbl td.nowrap, .nowrap { white-space: nowrap; }
 .small-val { font-size: 1.05rem !important; }
 .my-fees { margin-top: 16px; }
+.pager { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; margin: 12px 0 4px; }
+.pager .btn { min-width: 34px; justify-content: center; }
+.pager-info { padding: 0 8px; font-size: .9rem; }
+.fee-tbl.loading { opacity: .55; transition: opacity .2s; }
+.card .val.val-long { font-size: clamp(1.25rem, 2.2vw, 1.7rem); white-space: nowrap; }

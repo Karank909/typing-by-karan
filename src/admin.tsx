@@ -1,4 +1,5 @@
 import { SiteInfoPanel } from './siteAdmin'
+import { archivedTests } from './lib/archive'
 import { FeesPanel, FeeBadge } from './fees'
 import { FeesOverview } from './bills'
 import { BackupPanel, BatchesPanel, PhotosPanel, PasswordBox, PinGate, useVault } from './adminSafe'
@@ -9,7 +10,7 @@ import { feeInfo, adminAddPayment, todayIST, adminReset, adminList, adminState, 
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import { splitWords } from './lib/diff'
 import { activeWeak } from './lib/coach'
-import { PageHead, Icon } from './components/ui'
+import { PageHead, Icon, Pager, usePaged } from './components/ui'
 import { ResultTable, Chart, download, usePassages, groupsOf } from './pages'
 import { courseFor } from './lib/coach'
 import { DailyLog } from './daily'
@@ -73,15 +74,17 @@ function StudentList({ rows, onOpen, onAdd }: { rows: StudentRow[]; onOpen: (id:
   const [q, setQ] = useState('')
   const [batch, setBatch] = useState('')
   const [sort, setSort] = useState<'name' | 'active' | 'wpm' | 'acc'>('active')
+  const [show, setShow] = useState<'all' | 'on' | 'off'>('all')
   const batches = [...new Set(rows.map(r => r.batch).filter(Boolean))]
   const students = rows.filter(r => r.role === 'student')
   const sm = (r: StudentRow) => r.summary as Partial<Summary>
   const list = useMemo(() => rows
-    .filter(r => (!batch || r.batch === batch) && (!q || (r.full_name + ' ' + r.username + ' ' + r.phone).toLowerCase().includes(q.toLowerCase())))
+    .filter(r => (show === 'all' || (show === 'on') === r.active) && (!batch || r.batch === batch) && (!q || (r.full_name + ' ' + r.username + ' ' + r.phone).toLowerCase().includes(q.toLowerCase())))
     .sort((a, b) => sort === 'name' ? a.full_name.localeCompare(b.full_name)
       : sort === 'wpm' ? Math.max(...Object.values(sm(b).best ?? { x: 0 })) - Math.max(...Object.values(sm(a).best ?? { x: 0 }))
       : sort === 'acc' ? (sm(b).acc7 ?? 0) - (sm(a).acc7 ?? 0)
-      : (Date.parse(sm(b).last ?? '') || 0) - (Date.parse(sm(a).last ?? '') || 0)), [rows, q, batch, sort])
+      : (Date.parse(sm(b).last ?? '') || 0) - (Date.parse(sm(a).last ?? '') || 0)), [rows, q, batch, sort, show])
+  const pg = usePaged(list, 50, q + '|' + batch + '|' + sort + '|' + show)
   const wk = students.map(sm).filter(s => s.tests7)
   const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0
   const exportCsv = () => {
@@ -101,6 +104,7 @@ function StudentList({ rows, onOpen, onAdd }: { rows: StudentRow[]; onOpen: (id:
     <div className="row gap wrap between">
       <div className="row gap wrap">
         <input className="inp search" placeholder="Search name, username, phone" value={q} onChange={e => setQ(e.target.value)} />
+        <select className="inp stu-show" style={{ width: 'auto' }} value={show} onChange={e => setShow(e.target.value as typeof show)}><option value="all">All students</option><option value="on">Current (active)</option><option value="off">Left / disabled</option></select>
         <select className="inp" style={{ width: 'auto' }} value={batch} onChange={e => setBatch(e.target.value)}><option value="">All batches</option>{batches.map(b => <option key={b}>{b}</option>)}</select>
         <select className="inp" style={{ width: 'auto' }} value={sort} onChange={e => setSort(e.target.value as typeof sort)}>
           <option value="active">Last practice first</option><option value="name">Name A–Z</option><option value="wpm">Best speed</option><option value="acc">Best accuracy</option></select>
@@ -110,7 +114,7 @@ function StudentList({ rows, onOpen, onAdd }: { rows: StudentRow[]; onOpen: (id:
     {list.length === 0 ? <div className="empty">{rows.length <= 1 ? 'No students yet. Click “+ Add student” to create the first login.' : 'No student matches.'}</div> :
     <table className="tbl admin-tbl">
       <thead><tr><th>Student</th><th>Last practice</th><th>Words today</th><th>This week</th><th>Best WPM <span className="muted">KD · RG · EN</span></th><th>Accuracy</th><th>Lessons</th><th /></tr></thead>
-      <tbody>{list.map(r => { const s = sm(r); return (
+      <tbody>{pg.items.map(r => { const s = sm(r); return (
         <tr key={r.id} className={r.active ? '' : 'off'} onClick={() => onOpen(r.id)} style={{ cursor: 'pointer' }}>
           <td><div className="stu-cell"><span className="stu-av">{r.full_name.trim()[0]?.toUpperCase()}</span><div><b>{r.full_name}</b>{r.role === 'admin' && <span className="tag">admin</span>}{!r.active && <span className="tag bad">disabled</span>}{r.role !== 'admin' && r.active && <FeeBadge f={feeInfo(r.fees_until ?? null)} />}<div className="muted small">{r.username}{r.batch && ` · ${r.batch}`}</div></div></div></td>
           <td className={isToday(s.last) ? 'ok-txt' : ''}>{ago(s.last)}</td>
@@ -122,6 +126,7 @@ function StudentList({ rows, onOpen, onAdd }: { rows: StudentRow[]; onOpen: (id:
           <td><button className="btn sm">Open <Icon name="next" size={11} /></button></td>
         </tr>) })}</tbody>
     </table>}
+    <Pager page={pg.page} pages={pg.pages} total={pg.total} onPage={pg.setPage} label="students" />
   </>
 }
 
@@ -170,7 +175,7 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
       <div className="cards">
         <div className="card"><div className="lbl"><Icon name="gauge" size={13} />Best exam speed</div><div className="val">{sm.best?.[lang] ?? 0}<small> WPM</small></div></div>
         <div className="card"><div className="lbl"><Icon name="lessons" size={13} />Lessons passed</div><div className="val">{sm.lessons?.[lang] ?? 0}</div></div>
-        <div className="card"><div className="lbl"><Icon name="list" size={13} />Tests in {LN[lang]}</div><div className="val">{rs.length}</div></div>
+        <div className="card"><div className="lbl"><Icon name="list" size={13} />Tests in {LN[lang]}</div><div className="val">{rs.length + archivedTests(data, lang)}</div>{archivedTests(data, lang) > 0 && <div className="muted small">{archivedTests(data, lang)} older ones kept as day totals</div>}</div>
         <div className="card bad"><div className="lbl"><Icon name="spell" size={13} />Weak words</div><div className="val">{weak.length}</div></div>
       </div>
       {exams.length >= 2 ? <Chart data={exams} target={lang === 'en' ? data.settings.targetEn : data.settings.targetHi} /> : <p className="muted small">Not enough {LN[lang]} exam tests for a graph yet.</p>}
@@ -178,7 +183,7 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
       <DailyLog p={data} dailyWords={targetOf(cls, s.id).daily} goalMin={data.settings.dailyGoalMin} />
       {weak.length > 0 && <div className="panel"><h2 className="h-sub"><Icon name="spell" size={16} />Words {s.full_name.split(' ')[0]} gets wrong</h2>
         <div className="chips">{weak.slice(0, 40).map(w => <span key={w.word} className="chip lg"><span className={fontCls(lang)} style={{ fontSize: 20 }}>{w.word}</span> <b>×{w.wrong}</b></span>)}</div></div>}
-      {rs.length > 0 && <ResultTable results={rs.slice().reverse().slice(0, 100)} />}
+      {rs.length > 0 && <ResultTable reset={lang} results={rs.slice().reverse()} />}
     </>}
   </>
 }

@@ -22,7 +22,19 @@ export function learnFromOps(p: ProfileData, lang: Lang, ops: Op[]): ProfileData
       }
     }
   }
-  return { ...p, weak, charStats: { ...p.charStats, [lang]: chars } }
+  return { ...p, weak: trimWeak(weak, lang), charStats: { ...p.charStats, [lang]: chars } }
+}
+
+/** Keep the weak-word list from growing forever: above WEAK_MAX words in one language, drop words already mastered
+ *  (oldest first), then the least-missed, oldest ones, down to WEAK_KEEP. */
+export const WEAK_MAX = 600, WEAK_KEEP = 500
+export function trimWeak(weak: Record<string, WeakWord>, lang: Lang, max = WEAK_MAX, keep = WEAK_KEEP): Record<string, WeakWord> {
+  const mine = Object.entries(weak).filter(([, w]) => w.lang === lang)
+  if (mine.length <= max) return weak
+  const order = mine.sort(([, a], [, b]) => Number(b.streak >= MASTERED_STREAK) - Number(a.streak >= MASTERED_STREAK) || a.wrong - b.wrong || a.updated.localeCompare(b.updated))
+  const out = { ...weak }
+  for (const [k] of order.slice(0, mine.length - keep)) delete out[k]
+  return out
 }
 
 export const MASTERED_STREAK = 3

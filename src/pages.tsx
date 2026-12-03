@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
+import { compact, bestExam, archivedDays, archivedSeconds, archivedTests } from './lib/archive'
 import { MyFees } from './bills'
 import { BUILTIN, buildBank } from './data'
 import {
   useProfile, useLang, useStore, updateProfile, editPassage, resetPassage, setState, getState, replaceState, addProfile, deleteProfile, uid, saveFontFile, saveExtraFont,
   type Lang, type Mode, type Passage, type Result, type Settings, type ClassCfg,
+  type ProfileData,
 } from './lib/store'
 import { isAdmin, saveClass, useCloud, changeMyPassword } from './lib/cloud'
 import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
@@ -13,7 +15,7 @@ import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutid
 import Runner, { normFor, type TestConfig } from './components/Runner'
 import { DailyLog } from './daily'
 import ResultView from './components/ResultView'
-import { Icon, PageHead, Section } from './components/ui'
+import { Icon, PageHead, Section, Pager, usePaged } from './components/ui'
 import { KD_ALT, KD_KEYS, EN_ALT, kdCode } from './data/altcodes'
 
 export type Starter = (c: Partial<TestConfig> & { lang: Lang; text: string; title: string; source: string; mode: Mode }) => void
@@ -74,8 +76,8 @@ function LangToggle({ lang, set }: { lang: Lang; set: (l: Lang) => void }) {
   return <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => set(l)}><Icon name={l === 'en' ? 'font' : 'keyboard'} size={13} />{langName(l)}</button>)}</div>
 }
 
-export function streakDays(results: Result[]): number {
-  const days = new Set(results.map(r => todayKey(r.date)))
+export function streakDays(p: ProfileData): number {
+  const days = new Set([...p.results.map(r => todayKey(r.date)), ...archivedDays(p)])
   let n = 0; const d = new Date()
   if (!days.has(todayKey(d))) d.setDate(d.getDate() - 1)
   while (days.has(todayKey(d))) { n++; d.setDate(d.getDate() - 1) }
@@ -94,7 +96,7 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
   const mins = Math.round(today.reduce((a, r) => a + r.stats.seconds, 0) / 60)
   const goal = p.settings.dailyGoalMin
   const pct = Math.min(100, Math.round((mins / Math.max(1, goal)) * 100))
-  const best = (l: Lang) => Math.max(0, ...p.results.filter(r => r.lang === l && r.mode === 'exam').map(r => r.stats.netWpm))
+  const best = (l: Lang) => bestExam(p, l)
   const quick = (lang: Lang) => {
     const list = passages.filter(x => x.lang === lang)
     const ps = list[Math.floor(Math.random() * list.length)]
@@ -156,7 +158,7 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
         </div>
         <div className="kpi kpi-orange">
           <div className="kpi-top"><span className="kpi-label">Streak</span><span className="kpi-ic"><Icon name="flame" size={15} /></span></div>
-          <div className="kpi-val">{streakDays(p.results)}<small> {streakDays(p.results) === 1 ? 'day' : 'days'}</small></div>
+          <div className="kpi-val">{streakDays(p)}<small> {streakDays(p) === 1 ? 'day' : 'days'}</small></div>
           <div className="kpi-dots">{Array.from({ length: 7 }, (_, k) => { const d = new Date(); d.setDate(d.getDate() - (6 - k)); const on = p.results.some(r => todayKey(r.date) === todayKey(d)); return <i key={k} className={on ? 'on' : ''} title={d.toLocaleDateString('en-IN', { weekday: 'short' })} /> })}</div>
           <div className="kpi-sub">Last 7 days</div>
         </div>
@@ -192,11 +194,12 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
   )
 }
 
-export function ResultTable({ results, onDelete }: { results: Result[]; onDelete?: (id: string) => void }) {
-  return (
+export function ResultTable({ results, onDelete, reset, size = 25 }: { results: Result[]; onDelete?: (id: string) => void; reset?: unknown; size?: number }) {
+  const pg = usePaged(results, size, reset)
+  return (<>
     <table className="tbl">
       <thead><tr><th>Date</th><th>Lang</th><th>Mode</th><th>Passage</th><th>Net WPM</th><th>Accuracy</th><th>Mistakes</th>{onDelete && <th />}</tr></thead>
-      <tbody>{results.map(r => (
+      <tbody>{pg.items.map(r => (
         <tr key={r.id}>
           <td>{new Date(r.date).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
           <td><span className={`tag lang-${r.lang}`}>{r.lang === 'hi' ? 'Kruti Dev' : r.lang === 'rg' ? 'Remington' : 'English'}</span></td><td><span className="muted"><Icon name={r.mode === 'exam' ? 'timer' : 'lessons'} size={12} /> {r.mode === 'exam' ? 'Exam' : 'Learn'}</span></td>
@@ -205,7 +208,8 @@ export function ResultTable({ results, onDelete }: { results: Result[]; onDelete
           {onDelete && <td><button className="btn sm ghost icon-btn" title="Delete this result" onClick={() => onDelete(r.id)}><Icon name="trash" size={13} /><span className="sr">delete</span></button></td>}
         </tr>))}</tbody>
     </table>
-  )
+    <Pager page={pg.page} pages={pg.pages} total={pg.total} onPage={pg.setPage} label="tests" />
+  </>)
 }
 
 // ---------------------------------------------------------------- Practice
@@ -233,7 +237,7 @@ export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
     const { ops, notReached } = compareWords(exp, got, normFor(cfg.lang))
     const stats = computeStats(ops, cfg.duration ? notReached.length : 0, exp.length, seconds, got.length)
     const r: Result = { id: uid(), date: new Date().toISOString(), lang: cfg.lang, mode: cfg.mode, source: cfg.source, title: cfg.title, stats }
-    if (got.length > 0) updateProfile(pr => settle({ ...learnFromOps(pr, cfg.lang, ops), results: [...pr.results, r] }, getState().cls))
+    if (got.length > 0) updateProfile(pr => compact(settle({ ...learnFromOps(pr, cfg.lang, ops), results: [...pr.results, r] }, getState().cls), getState().cls))
     setPhase({ k: 'result', cfg, r, ops, notReached, typed })
   }
 
@@ -482,6 +486,7 @@ export function Mistakes({ start }: { start: Starter }) {
   const bank = useBank(lang)
   const weak = activeWeak(p, lang)
   const mastered = Object.values(p.weak).filter(w => w.lang === lang && w.streak >= MASTERED_STREAK)
+  const weakPg = usePaged(weak, 30, lang)
   const keys = topProblemKeys(p, lang, 8)
   const kd = fontCls(lang)
   return (
@@ -507,14 +512,15 @@ export function Mistakes({ start }: { start: Starter }) {
         <h2 className="h-sub"><Icon name="spell" size={16} />Weak words ({weak.length})</h2>
         <table className="tbl">
           <thead><tr><th>Word</th><th>Times wrong</th><th>Last typed</th><th>Progress</th><th>Similar words to practise</th></tr></thead>
-          <tbody>{weak.slice(0, 60).map(w => (
+          <tbody>{weakPg.items.map(w => (
             <tr key={w.word}>
               <td className={`${kd} strong`}>{w.word}</td><td>{w.wrong}</td><td className={kd}>{w.lastTyped}</td>
               <td>{'●'.repeat(w.streak)}{'○'.repeat(MASTERED_STREAK - w.streak)}</td>
               <td className={kd}>{similarWords(w.word, bank, 5).join('  ')}</td>
             </tr>))}</tbody>
         </table>
-        {mastered.length > 0 && <p className="muted small">Mastered: <span className={kd}>{mastered.map(m => m.word).join('  ')}</span></p>}
+        <Pager page={weakPg.page} pages={weakPg.pages} total={weakPg.total} onPage={weakPg.setPage} label="words" />
+        {mastered.length > 0 && <p className="muted small">Mastered ({mastered.length}): <span className={kd}>{mastered.slice().sort((a, b) => b.updated.localeCompare(a.updated)).slice(0, 60).map(m => m.word).join('  ')}</span>{mastered.length > 60 && ' …'}</p>}
         <button className="btn ghost" onClick={() => { if (confirm('Clear all mistake history for ' + langName(lang) + '?')) updateProfile(pr => ({ ...pr, weak: Object.fromEntries(Object.entries(pr.weak).filter(([, w]) => w.lang !== lang)), charStats: { ...pr.charStats, [lang]: {} } })) }}><Icon name="eraser" size={13} />Reset mistake history</button>
       </>}
     </div>
@@ -622,10 +628,12 @@ export function Progress() {
   const last = rs.slice(-40)
   const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : 0
   const week = rs.filter(r => Date.now() - new Date(r.date).getTime() < 7 * 864e5)
-  const totalMin = Math.round(p.results.reduce((a, r) => a + r.stats.seconds, 0) / 60)
+  const totalMin = Math.round((p.results.reduce((a, r) => a + r.stats.seconds, 0) + archivedSeconds(p)) / 60)
+  const olderTests = archivedTests(p, lang)
 
   const exportCsv = () => {
     const rows = [['date', 'language', 'mode', 'passage', 'net_wpm', 'gross_wpm', 'accuracy', 'mistakes', 'seconds']]
+    for (const a of p.archive ?? []) rows.push([a.d, a.l, `day total (${a.t} tests)`, 'older tests summarised', String(Math.round(a.sn / Math.max(1, a.t))), '', String(Math.round(a.sa / Math.max(1, a.t))), '', String(Math.round(a.s))])
     for (const r of p.results) rows.push([r.date, r.lang, r.mode, r.title.replace(/,/g, ' '), String(r.stats.netWpm), String(r.stats.grossWpm), String(r.stats.accuracy), String(r.stats.mistakes), String(Math.round(r.stats.seconds))])
     download('typing-results.csv', rows.map(r => r.join(',')).join('\n'), 'text/csv')
   }
@@ -637,14 +645,14 @@ export function Progress() {
       <div className="row gap wrap"><LangToggle lang={lang} set={setLang} />
         <div className="seg">{(['exam', 'learn', 'all'] as const).map(m => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{m === 'exam' ? 'Exam tests' : m === 'learn' ? 'Learning' : 'All'}</button>)}</div></div>
       <div className="cards">
-        <div className="card"><div className="lbl"><Icon name="list" size={13} />Tests</div><div className="val">{rs.length}</div></div>
+        <div className="card"><div className="lbl"><Icon name="list" size={13} />Tests</div><div className="val">{rs.length}</div>{olderTests > 0 && <div className="muted small" title="Older tests are kept as day-by-day totals in the Daily log">+ {olderTests.toLocaleString('en-IN')} older ({langName(lang)}, all modes) in Daily log</div>}</div>
         <div className="card"><div className="lbl"><Icon name="gauge" size={13} />This week avg</div><div className="val">{avg(week.map(r => r.stats.netWpm))}<small> WPM</small></div></div>
         <div className="card"><div className="lbl"><Icon name="target" size={13} />This week accuracy</div><div className="val">{avg(week.map(r => r.stats.accuracy))}%</div></div>
         <div className="card"><div className="lbl"><Icon name="clock" size={13} />Total practice (all)</div><div className="val">{totalMin}<small> min</small></div></div>
       </div>
       {last.length >= 2 ? <Chart data={last} target={lang === 'en' ? p.settings.targetEn : p.settings.targetHi} /> : <p className="muted">Take at least 2 tests to see your graph.</p>}
       <div className="row between"><h2 className="h-sub"><Icon name="list" size={16} />History</h2><button className="btn sm" onClick={exportCsv}><Icon name="export" size={12} />Export CSV</button></div>
-      <ResultTable results={rs.slice().reverse()} onDelete={id => updateProfile(pr => ({ ...pr, results: pr.results.filter(r => r.id !== id) }))} />
+      <ResultTable reset={lang + mode} results={rs.slice().reverse()} onDelete={id => updateProfile(pr => ({ ...pr, results: pr.results.filter(r => r.id !== id) }))} />
       </>}
     </div>
   )

@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
@@ -58,4 +58,28 @@ export function Section({ title, sub, icon, children, right }: { title?: string;
 /** Small coloured icon badge. */
 export function Badge({ icon, tone = 'blue', size = 18 }: { icon: string; tone?: string; size?: number }) {
   return <span className={`badge-ic tone-${tone}`}><Icon name={icon} size={size} /></span>
+}
+
+/** Page numbers under a long list: « Prev · Page 2 of 7 (141) · Next ». Hidden when everything fits on one page. */
+export function Pager({ page, pages, total, onPage, label = 'items' }: { page: number; pages: number; total?: number; onPage: (p: number) => void; label?: string }) {
+  if (pages <= 1) return null
+  const go = (p: number) => onPage(Math.min(pages, Math.max(1, p)))
+  return (
+    <div className="pager" role="navigation" aria-label="Pages">
+      <button className="btn sm" disabled={page <= 1} onClick={() => go(1)} title="First page">«</button>
+      <button className="btn sm" disabled={page <= 1} onClick={() => go(page - 1)}><Icon name="back" size={11} />Prev</button>
+      <span className="pager-info">Page <b>{page}</b> of {pages}{total != null && <span className="muted"> · {total.toLocaleString('en-IN')} {label}</span>}</span>
+      <button className="btn sm" disabled={page >= pages} onClick={() => go(page + 1)}>Next<Icon name="next" size={11} /></button>
+      <button className="btn sm" disabled={page >= pages} onClick={() => go(pages)} title="Last page">»</button>
+    </div>
+  )
+}
+
+/** Split a list that is already in memory into pages. Goes back to page 1 when `reset` changes (a new filter or search). */
+export function usePaged<T>(list: T[], size = 25, reset?: unknown) {
+  const [page, setPage] = useState(1)
+  useEffect(() => { setPage(1) }, [reset])
+  const pages = Math.max(1, Math.ceil(list.length / size))
+  const cur = Math.min(page, pages)
+  return { items: list.slice((cur - 1) * size, cur * size), page: cur, pages, total: list.length, setPage }
 }

@@ -1,12 +1,26 @@
 import { useMemo, useState } from 'react'
 import type { ProfileData, Result, Lang } from './lib/store'
+import { usePaged, Pager } from './components/ui'
 import { dayKey, goalOn } from './lib/unlock'
 import { Icon } from './components/ui'
 
-export interface DayRow { key: string; date: Date; words: number; minutes: number; tests: number; exams: number; avgWpm: number; bestWpm: number; acc: number; langs: Lang[]; results: Result[] }
+export interface DayRow { key: string; date: Date; words: number; minutes: number; tests: number; exams: number; avgWpm: number; bestWpm: number; acc: number; langs: Lang[]; results: Result[]; summarised?: boolean }
 
-/** Group practice by local calendar day. */
-export function dailyRows(results: Result[]): DayRow[] {
+/** Group practice by local calendar day, including older days that were summarised (lib/archive.ts). */
+export function dailyRows(results: Result[], archive: ProfileData['archive'] = []): DayRow[] {
+  const full = fullRows(results), have = new Set(full.map(r => r.key))
+  const days = new Map<string, NonNullable<ProfileData['archive']>>()
+  for (const a of archive ?? []) if (!have.has(a.d)) { if (!days.has(a.d)) days.set(a.d, []); days.get(a.d)!.push(a) }
+  const old: DayRow[] = [...days.entries()].map(([key, as]) => {
+    const t = as.reduce((n, a) => n + a.t, 0), e = as.reduce((n, a) => n + a.e, 0)
+    return { key, date: new Date(key + 'T00:00:00'), results: [], summarised: true, tests: t, exams: e,
+      words: as.reduce((n, a) => n + a.w, 0), minutes: Math.round(as.reduce((n, a) => n + a.s, 0) / 60),
+      avgWpm: Math.round(e ? as.reduce((n, a) => n + a.sne, 0) / e : as.reduce((n, a) => n + a.sn, 0) / Math.max(1, t)),
+      bestWpm: Math.max(0, ...as.map(a => a.b)), acc: Math.round(as.reduce((n, a) => n + a.sa, 0) / Math.max(1, t)), langs: [...new Set(as.map(a => a.l))] }
+  })
+  return [...full, ...old].sort((a, b) => b.key.localeCompare(a.key))
+}
+function fullRows(results: Result[]): DayRow[] {
   const m = new Map<string, Result[]>()
   for (const r of results) { const k = dayKey(r.date); if (!m.has(k)) m.set(k, []); m.get(k)!.push(r) }
   const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0
@@ -29,7 +43,8 @@ const fmtDay = (d: Date) => d.toLocaleDateString('en-IN', { weekday: 'short', da
 
 /** Day-by-day practice log: month calendar, monthly summary and a table. Used on Progress and in the admin panel. */
 export function DailyLog({ p, dailyWords, goalMin }: { p: ProfileData; dailyWords: number; goalMin: number }) {
-  const rows = useMemo(() => dailyRows(p.results), [p.results])
+  const rows = useMemo(() => dailyRows(p.results, p.archive), [p.results, p.archive])
+  const dayPg = usePaged(rows, 31)
   const byKey = useMemo(() => new Map(rows.map(r => [r.key, r])), [rows])
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1) })
   const [sel, setSel] = useState<string | null>(null)
@@ -85,6 +100,7 @@ export function DailyLog({ p, dailyWords, goalMin }: { p: ProfileData; dailyWord
         <div className="cal-legend"><span>Less</span><i className="lv1" /><i className="lv2" /><i className="lv3" /><i className="lv4" /><span>Target met</span></div></div>
         {picked ? <div className="day-detail">
           <b>{fmtDay(picked.date)}</b> · {picked.words} words · {picked.minutes} min · avg {picked.avgWpm} WPM · {picked.acc}% accuracy
+          {picked.summarised && <p className="muted small"><Icon name="info" size={12} /> {picked.tests} tests this day. Older days are kept as day totals to keep your saved data small, so each test is not listed.</p>}
           <ul>{picked.results.map(r => <li key={r.id}><span className={`tag lang-${r.lang}`}>{LN[r.lang]}</span> {new Date(r.date).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })} · {r.title} — <b>{r.stats.netWpm} WPM</b>, {r.stats.accuracy}%</li>)}</ul>
         </div> : <div className="day-detail muted"><Icon name="info" size={13} /> Click a coloured day to see every test typed that day.</div>}
         </div>
@@ -95,7 +111,7 @@ export function DailyLog({ p, dailyWords, goalMin }: { p: ProfileData; dailyWord
         {rows.length === 0 ? <div className="empty"><Icon name="info" size={16} />No practice yet. Every day you practise will appear here.</div> :
         <div className="tbl-wrap"><table className="tbl">
           <thead><tr><th>Date</th><th>Words</th><th>Time</th><th>Tests</th><th>Avg speed</th><th>Best</th><th>Accuracy</th><th>Typed</th><th>Target</th></tr></thead>
-          <tbody>{rows.slice(0, all ? 400 : 14).map(r => <tr key={r.key} className={r.key === todayK ? 'row-today' : ''}>
+          <tbody>{(all ? dayPg.items : rows.slice(0, 14)).map(r => <tr key={r.key} className={r.key === todayK ? 'row-today' : ''}>
             <td><b>{r.key === todayK ? 'Today' : fmtDay(r.date)}</b></td>
             <td>{r.words.toLocaleString('en-IN')}</td><td>{r.minutes} min</td><td>{r.tests}</td>
             <td><b>{r.avgWpm}</b> WPM</td><td>{r.bestWpm}</td>
@@ -104,6 +120,7 @@ export function DailyLog({ p, dailyWords, goalMin }: { p: ProfileData; dailyWord
             <td>{met(r) ? <span className="ok-txt"><Icon name="ok" size={13} /> Done</span> : <span className="muted">{goal(r) ? `${r.words}/${goal(r)}` : `${r.minutes}/${goalMin} min`}</span>}</td>
           </tr>)}</tbody>
         </table></div>}
+        {all && <Pager page={dayPg.page} pages={dayPg.pages} total={dayPg.total} onPage={dayPg.setPage} label="days" />}
         {rows.length > 14 && <button className="btn sm" style={{ alignSelf: 'flex-start' }} onClick={() => setAll(a => !a)}>{all ? 'Show last 14 days' : `Show all ${rows.length} days`}</button>}
       </div>
     </div>

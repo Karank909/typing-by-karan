@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
-import { adminPayments, adminList, feeInfo, fmtDate, todayIST, useSiteInfo, myPayments, useCloud, type Payment, type StudentRow, type SiteInfo } from './lib/cloud'
+import { adminList, adminFeeList, adminFeeMonths, adminFeeAll, feeInfo, fmtDate, todayIST, useSiteInfo, myPayments, useCloud, type Payment, type StudentRow, type SiteInfo, type FeePage } from './lib/cloud'
 import { FeeBadge } from './fees'
-import { Icon } from './components/ui'
+import { Icon, Pager, usePaged } from './components/ui'
 import { downloadJson } from './lib/safe'
 
 const BRAND = 'Karan Typing & Computer Institute'
@@ -74,33 +74,52 @@ const monthKey = (d: string) => d.slice(0, 7)
 const monthName = (k: string) => new Date(k + '-15T12:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })
 const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, "'")}"`
 
-/** Admin → Fees: every payment, month by month, totals, export, dues with WhatsApp reminders. */
+const monthRange = (k: string) => k === 'all' ? { from: null, to: null } : { from: k + '-01', to: new Date(Date.UTC(+k.slice(0, 4), +k.slice(5, 7), 0)).toISOString().slice(0, 10) }
+const PER_PAGE = 50
+
+/** Admin → Fees: payments month by month (50 per page, loaded from the database page by page), totals worked out by the
+ *  database over ALL matching payments, export, and the dues list with WhatsApp reminders. */
 export function FeesOverview({ onOpen }: { onOpen: (id: string) => void }) {
   const info = useSiteInfo()
-  const [pays, setPays] = useState<Payment[] | null>(null)
   const [rows, setRows] = useState<StudentRow[]>([])
+  const [months, setMonths] = useState<string[]>([])
   const [month, setMonth] = useState(monthKey(todayIST()))
   const [q, setQ] = useState('')
+  const [qq, setQq] = useState('')          // search text after the user stops typing
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState<FeePage | null>(null)
+  const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  useEffect(() => { Promise.all([adminPayments(), adminList()]).then(([p, r]) => { setPays(p); setRows(r) }).catch(e => setErr((e as Error).message)) }, [])
-  const byId = useMemo(() => new Map(rows.map(r => [r.id, r])), [rows])
-  const months = useMemo(() => { const s = new Set((pays ?? []).map(p => monthKey(p.paid_on))); s.add(monthKey(todayIST())); return [...s].sort().reverse() }, [pays])
-  const list = (pays ?? []).filter(p => (month === 'all' || monthKey(p.paid_on) === month) && (!q || (byId.get(p.user_id)?.full_name ?? '').toLowerCase().includes(q.toLowerCase()) || (p.receipt_no ?? '').toLowerCase().includes(q.toLowerCase())))
-  const total = list.reduce((a, p) => a + p.amount, 0)
-  const modes = list.reduce<Record<string, number>>((m, p) => { m[p.mode || 'Cash'] = (m[p.mode || 'Cash'] ?? 0) + p.amount; return m }, {})
-  const students = rows.filter(r => r.role === 'student' && r.active)
-  const dues = students.map(r => ({ r, f: feeInfo(r.fees_until ?? null) })).filter(x => x.f.state !== 'ok').sort((a, b) => (a.f.daysLeft ?? -999) - (b.f.daysLeft ?? -999))
-  const exportCsv = () => {
+  useEffect(() => { adminList().then(setRows).catch(e => setErr((e as Error).message)); adminFeeMonths().then(setMonths).catch(() => {}) }, [])
+  useEffect(() => { const t = setTimeout(() => setQq(q.trim()), 300); return () => clearTimeout(t) }, [q])
+  useEffect(() => { setPage(1) }, [month, qq])
+  useEffect(() => {
+    let live = true; setBusy(true)
+    adminFeeList({ ...monthRange(month), q: qq, limit: PER_PAGE, offset: (page - 1) * PER_PAGE })
+      .then(d => { if (live) { setData(d); setErr('') } }).catch(e => live && setErr((e as Error).message)).finally(() => live && setBusy(false))
+    return () => { live = false }
+  }, [month, qq, page])
+  const monthList = useMemo(() => [...new Set([monthKey(todayIST()), ...months])].sort().reverse(), [months])
+  const pages = Math.max(1, Math.ceil((data?.count ?? 0) / PER_PAGE))
+  const dues = useMemo(() => rows.filter(r => r.role === 'student' && r.active).map(r => ({ r, f: feeInfo(r.fees_until ?? null) }))
+    .filter(x => x.f.state !== 'ok').sort((a, b) => (a.f.daysLeft ?? -999) - (b.f.daysLeft ?? -999)), [rows])
+  const duePg = usePaged(dues, 20)
+  const label = month === 'all' ? 'All months' : monthName(month)
+  const everything = async () => { setBusy(true); try { return await adminFeeAll({ ...monthRange(month), q: qq }) } finally { setBusy(false) } }
+  const exportCsv = async () => {
+    const list = await everything()
     const head = ['receipt_no', 'paid_on', 'student', 'username', 'batch', 'amount', 'mode', 'months', 'valid_till', 'note']
-    const body = list.map(p => { const s = byId.get(p.user_id); return [p.receipt_no, p.paid_on, s?.full_name, s?.username, s?.batch, p.amount, p.mode, p.months, p.until, p.note].map(csvCell).join(',') })
-    const blob = new Blob(['﻿' + [head.join(','), ...body].join('\n')], { type: 'text/csv' })
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `fees_${month}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000)
+    const body = list.map(p => [p.receipt_no, p.paid_on, p.full_name ?? 'deleted student', p.username, p.batch, p.amount, p.mode, p.months, p.until, p.note].map(csvCell).join(','))
+    const blob = new Blob(['\ufeff' + [head.join(','), ...body].join('\n')], { type: 'text/csv' })
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `fees_${month}${qq ? '_' + qq.replace(/\W+/g, '-') : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000)
   }
-  const printReport = () => {
-    const rowsHtml = list.slice().reverse().map(p => { const s = byId.get(p.user_id); return `<tr><td>${esc(p.receipt_no ?? '')}</td><td>${fmtDate(p.paid_on)}</td><td>${esc(s?.full_name ?? '?')}</td><td>${esc(s?.batch ?? '')}</td><td>${esc(p.mode)}</td><td style="text-align:right">${inr(p.amount)}</td></tr>` }).join('')
-    printHtml(`<!doctype html><html><head><meta charset="utf-8"><title>Fees ${month}</title><style>@page{size:A4;margin:14mm}body{font-family:Arial,sans-serif;color:#111}h1{font-size:15pt;margin:0}small{color:#555}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:10pt}th,td{border:1px solid #bbb;padding:5px 7px;text-align:left}th{background:#eef2ff}.t{margin-top:10px;font-size:11pt}</style></head><body>
-<h1>${BRAND} — Fee collection</h1><small>${month === 'all' ? 'All months' : monthName(month)} · printed ${fmtDate(todayIST())}</small>
-<table><tr><th>Receipt</th><th>Date</th><th>Student</th><th>Batch</th><th>Mode</th><th style="text-align:right">Amount</th></tr>${rowsHtml}</table>
+  const printReport = async () => {
+    const list = await everything(), total = list.reduce((a, p) => a + p.amount, 0)
+    const modes = list.reduce<Record<string, number>>((m, p) => { m[p.mode] = (m[p.mode] ?? 0) + p.amount; return m }, {})
+    const rowsHtml = list.slice().reverse().map(p => `<tr><td>${esc(p.receipt_no ?? '')}</td><td>${fmtDate(p.paid_on)}</td><td>${esc(p.full_name ?? 'deleted student')}</td><td>${esc(p.batch ?? '')}</td><td>${esc(p.mode)}</td><td style="text-align:right">${inr(p.amount)}</td></tr>`).join('')
+    printHtml(`<!doctype html><html><head><meta charset="utf-8"><title>Fees ${month}</title><style>@page{size:A4;margin:14mm}body{font-family:Arial,sans-serif;color:#111}h1{font-size:15pt;margin:0}small{color:#555}table{width:100%;border-collapse:collapse;margin-top:12px;font-size:10pt}th,td{border:1px solid #bbb;padding:5px 7px;text-align:left}th{background:#eef2ff}thead{display:table-header-group}tr{page-break-inside:avoid}.t{margin-top:10px;font-size:11pt}</style></head><body>
+<h1>${BRAND} — Fee collection</h1><small>${label}${qq ? ` · search "${esc(qq)}"` : ''} · printed ${fmtDate(todayIST())}</small>
+<table><thead><tr><th>Receipt</th><th>Date</th><th>Student</th><th>Batch</th><th>Mode</th><th style="text-align:right">Amount</th></tr></thead><tbody>${rowsHtml}</tbody></table>
 <p class="t"><b>Total: ${inr(total)}</b> · ${list.length} receipts · ${Object.entries(modes).map(([m, v]) => `${m} ${inr(v)}`).join(' · ')}</p></body></html>`)
   }
   const remind = (r: StudentRow, f: ReturnType<typeof feeInfo>) => {
@@ -110,45 +129,49 @@ export function FeesOverview({ onOpen }: { onOpen: (id: string) => void }) {
     const ph = (r.phone ?? '').replace(/\D/g, '')
     return `https://wa.me/${ph.length === 10 ? '91' + ph : ph}?text=${encodeURIComponent(msg)}`
   }
-  if (err) return <div className="panel"><p className="bad-txt">✖ {err}</p></div>
-  if (!pays) return <div className="panel"><p className="muted">Loading…</p></div>
+  if (err && !data) return <div className="panel"><p className="bad-txt">✖ {err}</p></div>
+  if (!data) return <div className="panel"><p className="muted">Loading…</p></div>
+  const m = data.modes
   return <>
     <div className="cards">
-      <div className="card big"><div className="lbl"><Icon name="wallet" size={13} />{month === 'all' ? 'All time' : monthName(month)}</div><div className="val">{inr(total)}</div></div>
-      <div className="card"><div className="lbl"><Icon name="list" size={13} />Receipts</div><div className="val">{list.length}</div></div>
-      <div className="card"><div className="lbl"><Icon name="ok" size={13} />Cash · UPI</div><div className="val small-val">{inr(modes.Cash ?? 0)} · {inr(modes.UPI ?? 0)}</div></div>
+      <div className="card big"><div className="lbl"><Icon name="wallet" size={13} />{label}{qq && ' · search'}</div><div className={`val ${inr(data.total).length > 9 ? 'val-long' : ''}`}>{inr(data.total)}</div></div>
+      <div className="card"><div className="lbl"><Icon name="list" size={13} />Receipts</div><div className="val">{data.count.toLocaleString('en-IN')}</div></div>
+      <div className="card"><div className="lbl"><Icon name="ok" size={13} />Cash · UPI</div><div className="val small-val">{inr(m.Cash ?? 0)} · {inr(m.UPI ?? 0)}</div></div>
       <div className={`card ${dues.length ? 'bad' : ''}`}><div className="lbl"><Icon name="clock" size={13} />Due / expired</div><div className="val">{dues.length}</div></div>
     </div>
 
     {dues.length > 0 && <div className="panel">
       <h2 className="h-sub"><Icon name="clock" size={16} />Fees due</h2>
       <table className="tbl"><thead><tr><th>Student</th><th>Batch</th><th>Status</th><th /></tr></thead>
-        <tbody>{dues.map(({ r, f }) => <tr key={r.id}>
+        <tbody>{duePg.items.map(({ r, f }) => <tr key={r.id}>
           <td><button className="link" onClick={() => onOpen(r.id)}><b>{r.full_name}</b></button><div className="muted small">{r.username}{r.phone ? ` · ${r.phone}` : ''}</div></td>
           <td>{r.batch || <span className="muted">—</span>}</td><td><FeeBadge f={f} /></td>
           <td className="row gap" style={{ justifyContent: 'flex-end' }}>
             {r.phone ? <a className="btn sm" href={remind(r, f)} target="_blank" rel="noreferrer"><Icon name="whatsapp" size={13} />Remind</a> : <span className="muted small">No phone saved</span>}
             <button className="btn sm primary" onClick={() => onOpen(r.id)}><Icon name="wallet" size={12} />Record fee</button></td></tr>)}</tbody></table>
+      <Pager page={duePg.page} pages={duePg.pages} total={duePg.total} onPage={duePg.setPage} label="students" />
     </div>}
 
-    <div className="panel">
+    <div className="panel fee-list">
       <div className="row between wrap gap">
         <h2 className="h-sub"><Icon name="list" size={16} />Payments</h2>
         <div className="row gap wrap">
-          <select className="inp" value={month} onChange={e => setMonth(e.target.value)} style={{ width: 'auto' }}>{months.map(m => <option key={m} value={m}>{monthName(m)}</option>)}<option value="all">All months</option></select>
+          <select className="inp fee-month" value={month} onChange={e => setMonth(e.target.value)} style={{ width: 'auto' }}>{monthList.map(k => <option key={k} value={k}>{monthName(k)}</option>)}<option value="all">All months</option></select>
           <input className="inp" placeholder="Search name or receipt no." value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 230 }} />
-          <button className="btn sm" disabled={!list.length} onClick={exportCsv}><Icon name="export" size={12} />Excel (CSV)</button>
-          <button className="btn sm" disabled={!list.length} onClick={printReport}><Icon name="print" size={12} />Print report</button>
+          <button className="btn sm" disabled={!data.count || busy} onClick={exportCsv}><Icon name="export" size={12} />Excel (CSV)</button>
+          <button className="btn sm" disabled={!data.count || busy} onClick={printReport}><Icon name="print" size={12} />Print report</button>
         </div>
       </div>
-      {!list.length ? <p className="muted">No payments {month === 'all' ? 'yet' : `in ${monthName(month)}`}. Record a payment from a student's page (Students → open the student → Fees &amp; access).</p> :
-        <table className="tbl fee-tbl"><thead><tr><th>Receipt</th><th>Date</th><th>Student</th><th>Amount</th><th>Mode</th><th>Valid till</th><th /></tr></thead>
-          <tbody>{list.map(p => { const s = byId.get(p.user_id); return <tr key={p.id}>
+      {err && <p className="bad-txt">✖ {err}</p>}
+      {!data.rows.length ? <p className="muted">No payments {qq ? `matching "${qq}"` : month === 'all' ? 'yet' : `in ${monthName(month)}`}. Record a payment from a student's page (Students → open the student → Fees &amp; access).</p> : <>
+        <table className={`tbl fee-tbl ${busy ? 'loading' : ''}`}><thead><tr><th>Receipt</th><th>Date</th><th>Student</th><th>Amount</th><th>Mode</th><th>Valid till</th><th /></tr></thead>
+          <tbody>{data.rows.map(p => <tr key={p.id}>
             <td><code>{p.receipt_no ?? '—'}</code></td><td>{fmtDate(p.paid_on)}</td>
-            <td>{s ? <button className="link" onClick={() => onOpen(s.id)}>{s.full_name}</button> : <span className="muted">deleted student</span>}</td>
+            <td>{p.full_name ? <button className="link" onClick={() => onOpen(p.user_id)}>{p.full_name}</button> : <span className="muted">deleted student</span>}</td>
             <td><b>{inr(p.amount)}</b></td><td>{p.mode}</td><td>{p.until ? fmtDate(p.until) : '—'}</td>
-            <td>{s && <button className="btn ghost sm" onClick={() => printReceipt(p, s, info)}><Icon name="print" size={12} />Receipt</button>}</td></tr> })}</tbody></table>}
-      <button className="link small" onClick={() => downloadJson({ app: 'karan-typing-fees', exported: new Date().toISOString(), payments: pays }, `fees_all_${todayIST()}.json`)}>Download all fee records (backup)</button>
+            <td>{p.full_name && <button className="btn ghost sm" onClick={() => printReceipt(p, { full_name: p.full_name!, username: p.username ?? '', batch: p.batch ?? '', phone: p.phone ?? '' }, info)}><Icon name="print" size={12} />Receipt</button>}</td></tr>)}</tbody></table>
+        <Pager page={page} pages={pages} total={data.count} onPage={setPage} label="receipts" /></>}
+      <button className="link small" disabled={busy} onClick={async () => downloadJson({ app: 'karan-typing-fees', exported: new Date().toISOString(), payments: await adminFeeAll({}) }, `fees_all_${todayIST()}.json`)}>Download all fee records (backup)</button>
     </div>
   </>
 }

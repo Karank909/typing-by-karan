@@ -38,7 +38,12 @@ export interface ProfileData {
   passed?: string[]
   /** The daily word target that applied on each day practised ("2026-12-02" → 300). Old days keep their target. */
   dayGoal?: Record<string, number>
+  /** Older tests summarised day by day (one row per day + language) so the saved data stays small. See lib/archive.ts. */
+  archive?: DayArc[]
 }
+/** d day · l language · t tests · e exam tests · w correct words · s seconds · b best net WPM · be best exam net WPM ·
+ *  sn / sne sum of net WPM (all / exams) · sa sum of accuracy — sums so averages stay exact when days are merged. */
+export interface DayArc { d: string; l: Lang; t: number; e: number; w: number; s: number; b: number; be: number; sn: number; sne: number; sa: number }
 
 export interface AppState {
   profiles: { id: string; name: string; cloud?: boolean }[]
