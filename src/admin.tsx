@@ -1,8 +1,10 @@
 import { SiteInfoPanel } from './siteAdmin'
 import { FeesPanel, FeeBadge } from './fees'
+import { BackupPanel, BatchesPanel, PhotosPanel, PasswordBox, PinGate, useVault } from './adminSafe'
+import { batchesOf, storeSecret } from './lib/safe'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, uid, type Lang, type ProfileData, type ClassCfg, type Passage } from './lib/store'
-import { feeInfo, adminAddPayment, todayIST, adminReset, adminList, adminState, adminCreate, adminSetPassword, adminPassword, adminUpdate, adminDelete, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
+import { feeInfo, adminAddPayment, todayIST, adminReset, adminList, adminState, adminCreate, adminUpdate, adminDelete, useSiteInfo, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import { splitWords } from './lib/diff'
 import { activeWeak } from './lib/coach'
@@ -27,7 +29,7 @@ const isToday = (iso?: string | null) => !!iso && new Date(iso).toDateString() =
 const genPassword = () => { const w = ['type', 'key', 'fast', 'star', 'desk', 'ink', 'book', 'page']; return w[Math.floor(Math.random() * w.length)] + (1000 + Math.floor(Math.random() * 9000)) }
 const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 14)
 
-type View = 'students' | 'add' | 'class' | 'unlock' | 'words' | 'passages' | 'site' | 'reset'
+type View = 'students' | 'add' | 'batches' | 'class' | 'unlock' | 'words' | 'passages' | 'site' | 'photos' | 'backup' | 'reset'
 
 export function Admin() {
   const me = useCloud().me
@@ -44,7 +46,7 @@ export function Admin() {
     <div className="page">
       <PageHead title="Admin panel" icon="admin" tone="grad" sub="Your class — students, their progress, and the rules everyone follows." />
       <div className="admin-tabs">
-        {([['students', 'Students', 'users'], ['add', 'Add student', 'adduser'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage'], ['site', 'Institute info', 'building'], ['reset', 'Reset', 'eraser']] as [View, string, string][]).map(([k, n, ic]) =>
+        {([['students', 'Students', 'users'], ['add', 'Add student', 'adduser'], ['batches', 'Batches', 'clock'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage'], ['site', 'Institute info', 'building'], ['photos', 'Photos', 'image'], ['backup', 'Backup', 'export'], ['reset', 'Reset', 'eraser']] as [View, string, string][]).map(([k, n, ic]) =>
           <button key={k} className={view === k ? 'on' : ''} onClick={() => { setView(k); setOpen(null) }}><Icon name={ic} size={14} />{n}</button>)}
       </div>
       {err && <div className="banner"><span>✖ {err}</span><button className="btn sm" onClick={reload}>Try again</button></div>}
@@ -56,6 +58,9 @@ export function Admin() {
       {view === 'words' && (rows ? <WordTargets rows={rows} /> : <p className="muted">Loading students…</p>)}
       {view === 'passages' && <ClassPassages />}
       {view === 'site' && <SiteInfoPanel />}
+      {view === 'batches' && <BatchesPanel />}
+      {view === 'photos' && <PhotosPanel />}
+      {view === 'backup' && <BackupPanel />}
       {view === 'reset' && <ResetPanel rows={rows ?? []} onDone={reload} />}
     </div>
   )
@@ -123,13 +128,10 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
   const [data, setData] = useState<ProfileData | null>(null)
   const [lang, setLang] = useState<Lang>('hi')
   const [form, setForm] = useState({ full_name: s.full_name, batch: s.batch, phone: s.phone, active: s.active })
-  const [pw, setPw] = useState('')
   const [msg, setMsg] = useState('')
-  const [cur, setCur] = useState<{ password: string; set_at: string } | null | undefined>(undefined)
-  const [showPw, setShowPw] = useState(false)
   const self = s.id === meId
+  const batchNames = batchesOf(useSiteInfo()).map(b => b.name)
   useEffect(() => { adminState(s.id).then(setData).catch(e => setMsg('✖ ' + (e as Error).message)) }, [s.id])
-  useEffect(() => { adminPassword(s.id).then(setCur) }, [s.id])
   const act = async (f: () => Promise<unknown>, ok: string) => { try { await f(); setMsg('✔ ' + ok); onChanged() } catch (e) { setMsg('✖ ' + (e as Error).message) } }
   const rs = data?.results.filter(r => r.lang === lang) ?? []
   const exams = rs.filter(r => r.mode === 'exam').slice(-40)
@@ -147,28 +149,15 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
         <div className="row gap"><span className="chip">{sm.tests ?? 0} tests</span><span className="chip">{sm.minutes ?? 0} min total</span></div></div>
       <div className="form-grid">
         <label><span>Name</span><input className="inp" value={form.full_name} onChange={e => setForm({ ...form, full_name: e.target.value })} /></label>
-        <label><span>Batch</span><input className="inp" value={form.batch} onChange={e => setForm({ ...form, batch: e.target.value })} placeholder="e.g. Morning 8 AM" /></label>
+        <label><span>Batch</span><input className="inp" list="batch-names" value={form.batch} onChange={e => setForm({ ...form, batch: e.target.value })} placeholder={batchNames[0] ?? 'e.g. 9 AM batch'} /><datalist id="batch-names">{batchNames.map(b => <option key={b} value={b} />)}</datalist></label>
         <label><span>Phone</span><input className="inp" value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></label>
         <label className="chk" style={{ alignSelf: 'end' }}><input type="checkbox" checked={form.active} disabled={self} onChange={e => setForm({ ...form, active: e.target.checked })} /> Account active (can log in)</label>
       </div>
       <div className="row gap wrap"><button className="btn primary" onClick={() => act(() => adminUpdate(s.id, form), 'Saved.')}><Icon name="check" size={13} />Save details</button></div>
-      <div className="pw-now row gap wrap">
-        <Icon name="key" size={14} /><span>Current password:</span>
-        {cur === undefined ? <span className="muted">loading…</span>
-          : cur ? <><code className="pw-code">{showPw ? cur.password : '••••••••'}</code>
-            <button className="btn ghost sm" onClick={() => setShowPw(!showPw)}><Icon name={showPw ? 'eyeoff' : 'eye'} size={13} />{showPw ? 'Hide' : 'Show'}</button>
-            <button className="btn ghost sm" onClick={() => { navigator.clipboard?.writeText(cur.password); setMsg('✔ Password copied.') }}><Icon name="copy" size={13} />Copy</button>
-            <span className="muted small">set {new Date(cur.set_at).toLocaleDateString('en-IN')}</span></>
-          : <span className="muted small">Not saved — this password was made before the website started keeping them. Reset it once below and it will show here.</span>}
-      </div>
-      <div className="row gap wrap">
-        <input className="inp" style={{ maxWidth: 220 }} placeholder="New password" value={pw} onChange={e => setPw(e.target.value)} />
-        <button className="btn ghost sm" onClick={() => setPw(genPassword())}>Suggest</button>
-        <button className="btn" disabled={pw.length < 6} onClick={() => act(async () => { await adminSetPassword(s.id, pw); setCur(await adminPassword(s.id)); setShowPw(true); setPw('') }, `Password changed. New password: ${pw}`)}><Icon name="key" size={13} />Reset password</button>
-      </div>
+      <PasswordBox userId={s.id} gen={genPassword} />
       <div className="row gap wrap danger-row">
         <button className="btn ghost" onClick={() => confirm(`Delete all practice results and mistakes of ${s.full_name}? The login stays.`) && act(async () => { await adminResetProgress(s.id); setData(await adminState(s.id)) }, 'Progress cleared.')}><Icon name="eraser" size={13} />Clear progress</button>
-        {!self && <button className="btn ghost danger" onClick={() => confirm(`Delete ${s.full_name}'s account and ALL their results? This cannot be undone.`) && act(async () => { await adminDelete(s.id); onBack() }, 'Deleted.')}><Icon name="trash" size={13} />Delete account</button>}
+        {!self && <button className="btn ghost danger" onClick={() => confirm(`Delete ${s.full_name}'s account and ALL their results? This cannot be undone.`) && act(async () => { const r = await adminDelete(s.id); if (r === 'typing_only') { alert(`${s.full_name} also uses the Test Series website, so the login was kept. Only the typing-class data (progress, fees, saved password) was removed.`) } onBack() }, 'Deleted.')}><Icon name="trash" size={13} />Delete account</button>}
       </div>
     </div>
 
@@ -200,12 +189,16 @@ function AddStudent({ batches, onDone }: { batches: string[]; onDone: () => void
   const [err, setErr] = useState('')
   const [made, setMade] = useState<{ name: string; username: string; password: string } | null>(null)
   const [fee, setFee] = useState({ amount: '', months: 1 })
+  const vaultOpen = useVault()
+  const defined = batchesOf(useSiteInfo())
+  const [savedCopy, setSavedCopy] = useState(true)
   const card = made ? `Karan Typing & Computer Institute — login\nWebsite: ${SITE}\nName: ${made.name}\nUsername: ${made.username}\nPassword: ${made.password}` : ''
   const submit = async () => {
     setBusy(true); setErr('')
     try {
       const id = await adminCreate({ ...f, username: f.username.trim().toLowerCase() }) as string
       if (f.role === 'student' && fee.months > 0 && id) await adminAddPayment(id, { amount: +fee.amount || 0, months: fee.months, note: 'At admission', paidOn: todayIST() })
+      setSavedCopy(id ? await storeSecret(id, f.password) : false)
       setMade({ name: f.full_name, username: f.username.trim().toLowerCase(), password: f.password })
       setF({ ...f, full_name: '', username: '', password: genPassword(), phone: '' }); setUserEdited(false)
       onDone()
@@ -218,7 +211,9 @@ function AddStudent({ batches, onDone }: { batches: string[]; onDone: () => void
       <label><span>Full name</span><input className="inp" value={f.full_name} autoFocus onChange={e => setF({ ...f, full_name: e.target.value, username: userEdited ? f.username : slug(e.target.value) })} placeholder="e.g. Priya Sahu" /></label>
       <label><span>Username</span><input className="inp" value={f.username} onChange={e => { setUserEdited(true); setF({ ...f, username: e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '') }) }} placeholder="e.g. priya" /></label>
       <label><span>Password</span><div className="row gap"><input className="inp" value={f.password} onChange={e => setF({ ...f, password: e.target.value })} /><button className="btn ghost sm" onClick={() => setF({ ...f, password: genPassword() })}>New</button></div></label>
-      <label><span>Batch</span><input className="inp" list="batches" value={f.batch} onChange={e => setF({ ...f, batch: e.target.value })} placeholder="e.g. Morning 8 AM" /><datalist id="batches">{batches.map(b => <option key={b} value={b} />)}</datalist></label>
+      <label><span>Batch</span>{defined.length
+        ? <select className="inp" value={f.batch} onChange={e => setF({ ...f, batch: e.target.value })}><option value="">— No batch yet —</option>{defined.map(b => <option key={b.id} value={b.name}>{b.name} · {b.days}</option>)}</select>
+        : <input className="inp" list="batches" value={f.batch} onChange={e => setF({ ...f, batch: e.target.value })} placeholder="Add batches in the Batches tab" />}<datalist id="batches">{batches.map(b => <option key={b} value={b} />)}</datalist></label>
       <label><span>Phone (optional)</span><input className="inp" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} /></label>
       {f.role === 'student' && <>
         <label><span>Fees paid now (₹)</span><input className="inp" inputMode="numeric" placeholder="e.g. 700" value={fee.amount} onChange={e => setFee({ ...fee, amount: e.target.value.replace(/\D/g, '') })} /></label>
@@ -227,10 +222,12 @@ function AddStudent({ batches, onDone }: { batches: string[]; onDone: () => void
       </>}
       <label><span>Role</span><select className="inp" value={f.role} onChange={e => setF({ ...f, role: e.target.value as 'student' | 'admin' })}><option value="student">Student</option><option value="admin">Admin (another teacher)</option></select></label>
     </div>
+    {!vaultOpen && <PinGate compact />}
     {err && <p className="bad-txt">✖ {err}</p>}
     <button className="btn primary lg" style={{ alignSelf: 'flex-start' }} disabled={busy || !f.full_name.trim() || f.username.length < 3 || f.password.length < 6} onClick={submit}><Icon name="adduser" size={14} />{busy ? 'Creating…' : 'Create login'}</button>
     {made && <div className="cred">
       <b>✔ Login created — give this to {made.name}:</b>
+      {!savedCopy && <p className="bad-txt small">The password was not saved (passwords are locked). Copy or send it now — later you can only reset it.</p>}
       <pre>{card}</pre>
       <div className="row gap"><button className="btn sm" onClick={() => navigator.clipboard?.writeText(card)}><Icon name="copy" size={12} />Copy</button>
         <a className="btn sm ghost" href={`https://wa.me/?text=${encodeURIComponent(card)}`} target="_blank" rel="noreferrer"><Icon name="whatsapp" size={14} />Send on WhatsApp</a></div>
@@ -451,7 +448,7 @@ function ResetPanel({ rows, onDone }: { rows: StudentRow[]; onDone: () => void }
     setBusy(true); setMsg('')
     try {
       const r = await adminReset(o)
-      setMsg(`✔ Done. ${o.students ? `${r.students_deleted} student account(s) deleted. ` : ''}${o.results ? `${r.accounts_cleared} student account(s) cleared. ` : ''}${o.admin ? 'Your admin results cleared. ' : ''}${o.classCfg ? 'Class settings cleared.' : ''}`)
+      setMsg(`✔ Done. ${o.students ? `${r.students_deleted} student account(s) deleted${r.testseries_kept ? `, ${r.testseries_kept} kept because they use Test Series (only their typing data was cleared)` : ''}. ` : ''}${o.results ? `${r.accounts_cleared} student account(s) cleared. ` : ''}${o.admin ? 'Your admin results cleared. ' : ''}${o.classCfg ? 'Class settings cleared.' : ''}`)
       setAsk(false); setWord(''); setO({ results: true, students: false, classCfg: false, admin: false }); onDone()
     } catch (e) { setMsg('✖ ' + (e as Error).message) } finally { setBusy(false) }
   }

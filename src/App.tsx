@@ -26,7 +26,7 @@ const TABS = [
 type Tab = typeof TABS[number][0] | 'login'
 const isTab = (s: string): s is Tab => s === 'login' || TABS.some(([k]) => k === s)
 const ALLOW_GUEST = import.meta.env.VITE_ALLOW_GUEST === '1'
-const siteHash = (): SitePage => { const h = location.hash.replace('#', ''); return h === 'about' ? 'about' : h === 'login' ? 'login' : 'home' }
+const siteHash = (): SitePage => { const h = location.hash.replace('#', ''); return h === 'about' ? 'about' : h === 'login' ? 'login' : h === 'admin-login' ? 'admin' : 'home' }
 const hashTab = (): Tab => { const h = location.hash.replace('#', ''); return isTab(h) ? h : 'home' }
 const LEAVE_MSG = 'Leave this test? Your typing so far will not be saved.'
 const BANNER_KEY = 'karan_typing_hide_font_banner'
@@ -47,6 +47,22 @@ export default function App() {
   const cls = useStore(s => s.cls)
   const [theme, setTheme] = useTheme()
   useEffect(() => { initCloud() }, [])
+  // admin: log out after 30 minutes without any activity (shared / class computers)
+  const isAdminUser = me?.role === 'admin'
+  useEffect(() => {
+    if (!isAdminUser) return
+    let last = Date.now()
+    const bump = () => { last = Date.now() }
+    const evs = ['mousemove', 'keydown', 'mousedown', 'touchstart', 'scroll']
+    evs.forEach(e => addEventListener(e, bump, { passive: true }))
+    const t = setInterval(async () => {
+      if (Date.now() - last > 30 * 60 * 1000) {
+        try { sessionStorage.setItem('tbk-admin-msg', 'You were logged out after 30 minutes without activity.') } catch { /* ignore */ }
+        await logout(); location.hash = 'admin-login'
+      }
+    }, 30 * 1000)
+    return () => { evs.forEach(e => removeEventListener(e, bump)); clearInterval(t) }
+  }, [isAdminUser])
   // fees: re-check access now and then (a new day, or Karan just recorded a payment)
   const isStudent = !!me && me.role !== 'admin'
   useEffect(() => {
@@ -115,7 +131,7 @@ export default function App() {
     const goSite = (pg: SitePage) => {
       if (pg !== 'login' && tab === 'login') setTabState('home')
       setSitePage(pg)
-      const h = '#' + (pg === 'home' ? 'welcome' : pg)
+      const h = '#' + (pg === 'home' ? 'welcome' : pg === 'admin' ? 'admin-login' : pg)
       if (location.hash !== h) history.pushState(null, '', h)
     }
     return <PublicSite page={page} go={goSite} onLoggedIn={() => { setSitePage('home'); navTo('home') }} theme={theme} toggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />

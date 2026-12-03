@@ -7,7 +7,16 @@ import { lessonStatus, dayKey, wordsOn, settle } from './unlock'
 // Public project keys (safe in the browser — every table is protected by row-level security).
 const URL = 'https://sqvkswfvcqbjggchiixw.supabase.co'
 const KEY = 'sb_publishable_CuJZy5lU3fsIS62wdviQsA_stKN_CFb'
-export const sb = createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'tbk-auth' } })
+// Sessions: students stay logged in on their own computer; an admin login on a shared computer lasts only
+// until the browser is closed ("Keep me signed in" off) — the session then lives in sessionStorage.
+const EPHEMERAL = 'tbk-ephemeral'
+const useSession = () => { try { return sessionStorage.getItem(EPHEMERAL) === '1' } catch { return false } }
+const authStore = {
+  getItem: (k: string) => { try { return sessionStorage.getItem(k) ?? localStorage.getItem(k) } catch { return null } },
+  setItem: (k: string, v: string) => { try { if (useSession()) { sessionStorage.setItem(k, v); localStorage.removeItem(k) } else localStorage.setItem(k, v) } catch { /* ignore */ } },
+  removeItem: (k: string) => { try { sessionStorage.removeItem(k); localStorage.removeItem(k) } catch { /* ignore */ } },
+}
+export const sb = createClient(URL, KEY, { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'tbk-auth', storage: authStore } })
 
 /** Usernames are turned into a hidden e-mail, so students only ever see a username. */
 export const emailOf = (u: string) => `${u.trim().toLowerCase()}@typing-by-karan.vercel.app`
@@ -153,7 +162,7 @@ export async function pullClass() {
   }
 }
 export async function adminReset(o: { results: boolean; students: boolean; classCfg: boolean; admin: boolean }) {
-  const r = await rpc('admin_reset', { p_results: o.results, p_students: o.students, p_class: o.classCfg, p_admin_results: o.admin }) as { students_deleted: number; accounts_cleared: number; admins_cleared: number }
+  const r = await rpc('admin_reset', { p_results: o.results, p_students: o.students, p_class: o.classCfg, p_admin_results: o.admin }) as { students_deleted: number; testseries_kept?: number; accounts_cleared: number; admins_cleared: number }
   await pullClass()
   return r
 }
@@ -200,9 +209,16 @@ async function enter(userId: string) {
   if (isDirty(userId)) push()
 }
 
-export async function login(username: string, password: string) {
+/** mode 'student': the student portal (admins are sent to the admin login).
+ *  mode 'admin': the separate admin login; only admin accounts get in. */
+export async function login(username: string, password: string, mode: 'student' | 'admin' = 'student', keep = false) {
+  try { if (mode === 'admin' && !keep) sessionStorage.setItem(EPHEMERAL, '1'); else sessionStorage.removeItem(EPHEMERAL) } catch { /* ignore */ }
   const { data, error } = await sb.auth.signInWithPassword({ email: emailOf(username), password })
   if (error) throw new Error(friendlyError(error))
+  const { data: p } = await sb.from('profiles').select('role').eq('id', data.user.id).maybeSingle()
+  const role = (p as { role?: string } | null)?.role
+  if (mode === 'student' && role === 'admin') { await sb.auth.signOut(); throw new Error('This is an admin account. Please use the Admin login page.') }
+  if (mode === 'admin' && role !== 'admin') { await sb.auth.signOut(); throw new Error('This page is only for the admin. Students log in on the Student login page.') }
   await enter(data.user.id)
 }
 
@@ -211,6 +227,8 @@ export async function logout() {
   if (me) { await flush(); if (isDirty(me.id)) await push() }
   if (me && isDirty(me.id) && !confirm('Your last results could not be saved online (no internet). Log out anyway and lose them?')) return
   await sb.auth.signOut().catch(() => {})
+  try { sessionStorage.removeItem(EPHEMERAL) } catch { /* ignore */ }
+  dispatchEvent(new Event('tbk-logout'))
   if (me) {
     setDirty(me.id, false)
     // shared class computers: remove this student's data from the browser
@@ -267,7 +285,7 @@ export async function adminResetProgress(id: string) {
   const { error } = await sb.from('student_state').update({ state: fresh, summary: summarize(fresh), updated_at: new Date().toISOString() }).eq('user_id', id)
   if (error) throw new Error(friendlyError(error))
 }
-const rpc = async (fn: string, args: Record<string, unknown>) => {
+export const rpc = async (fn: string, args: Record<string, unknown>) => {
   const { data, error } = await sb.rpc(fn, args)
   if (error) throw new Error(friendlyError(error))
   return data
@@ -277,7 +295,7 @@ export const adminCreate = (a: { username: string; full_name: string; password: 
 export const adminSetPassword = (id: string, pw: string) => rpc('admin_set_password', { p_user: id, p_password: pw })
 export const adminUpdate = (id: string, a: { full_name: string; batch: string; phone: string; active: boolean }) =>
   rpc('admin_update_user', { p_user: id, p_full_name: a.full_name, p_batch: a.batch, p_phone: a.phone, p_active: a.active })
-export const adminDelete = (id: string) => rpc('admin_delete_user', { p_user: id })
+export const adminDelete = (id: string) => rpc('admin_delete_user', { p_user: id }) as Promise<'deleted' | 'typing_only'>
 
 // ---------- public institute info (shown on the public website, edited by the admin) ----------
 export interface CourseInfo { show?: boolean; fee?: string; duration?: string }
@@ -285,6 +303,9 @@ export interface SiteInfo {
   notice?: string; phone?: string; whatsapp?: string; email?: string; address?: string; mapUrl?: string
   timings?: string; about?: string; aboutKaran?: string; instagram?: string; youtube?: string
   services?: string; courses?: Record<string, CourseInfo>
+  /** uploaded photos (URLs) replacing the default ones */
+  photos?: Partial<Record<'hero' | 'lab' | 'students' | 'login' | 'about', string>>; gallery?: string[]
+  batches?: { id: string; name: string; start: string; minutes: number; days: string; course: string; seats: number }[]
 }
 const SITE_KEY = 'tbk-site-info'
 let siteCache: SiteInfo | null = (() => { try { return JSON.parse(localStorage.getItem(SITE_KEY) || 'null') } catch { return null } })()

@@ -33,7 +33,7 @@ export function SiteInfoPanel() {
         {F({ k: 'address', label: 'Address', ph: 'Shop no., street, Sector 6, Bhilai' })}
         {F({ k: 'mapUrl', label: 'Google Maps link', ph: 'https://maps.app.goo.gl/…' })}
         {F({ k: 'email', label: 'Email (optional)', ph: 'name@gmail.com' })}
-        {F({ k: 'timings', label: 'Timings', ph: 'Mon–Sat: 8 AM – 8 PM', area: 2 })}
+        {F({ k: 'timings', label: 'Timings', ph: '9 AM – 8 PM (shown if left empty)', area: 2 })}
         {F({ k: 'instagram', label: 'Instagram link (optional)', ph: 'https://instagram.com/…' })}
         {F({ k: 'youtube', label: 'YouTube link (optional)', ph: 'https://youtube.com/@…' })}
       </div>

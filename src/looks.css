@@ -392,3 +392,49 @@ html[data-theme='dark'] .fee-badge.ok { color: #86efac; } html[data-theme='dark'
 .fee-tbl td, .fee-tbl th { padding: 8px 10px; }
 @media (max-width: 900px) { .fee-form { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 520px) { .fee-form { grid-template-columns: 1fr; } }
+
+/* ---------- PIN vault ---------- */
+.pin-gate { display: grid; grid-template-columns: auto 1fr auto auto auto; gap: 10px 12px; align-items: center; padding: 14px 16px; border-radius: 14px; border: 1px dashed rgba(99,102,241,.4); background: var(--brand-soft); margin: 6px 0; }
+.pin-gate .pin-ic { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; background: var(--brand); color: #fff; }
+.pin-gate .pin-txt { display: flex; flex-direction: column; gap: 2px; min-width: 200px; }
+.pin-gate .pin-inp { width: 130px; letter-spacing: .3em; text-align: center; }
+.pin-gate > p { grid-column: 1 / -1; margin: 0; }
+.pin-gate.compact { grid-template-columns: auto 1fr auto auto auto; }
+@media (max-width: 760px) { .pin-gate { grid-template-columns: auto 1fr; } .pin-gate .pin-inp, .pin-gate .btn { grid-column: span 1; } }
+
+/* ---------- backup ---------- */
+.bk-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 6px 0 14px; }
+.bk-card { display: flex; gap: 12px; padding: 14px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); }
+.bk-card svg { color: var(--brand); margin-top: 2px; flex: none; } .bk-card b { display: block; font-size: 14px; margin-bottom: 3px; }
+.bk-card.warn { border-color: rgba(249,115,22,.45); background: var(--orange-soft, #fff1e6); } .bk-card.warn svg { color: #ea580c; }
+.restore-box { margin: 14px 0; } .sec-box { margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); }
+@media (max-width: 900px) { .bk-cards { grid-template-columns: 1fr; } }
+
+/* ---------- photos ---------- */
+.photo-tips { padding: 14px 16px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); font-size: 14px; }
+.photo-tips ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; color: var(--ink-2); }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; margin: 14px 0 6px; }
+.photo-slot { display: flex; flex-direction: column; gap: 6px; padding: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); }
+.photo-prev { position: relative; width: 100%; max-height: 190px; border-radius: 10px; background: linear-gradient(135deg, #312e81, #6366f1) center / cover; display: grid; place-items: center; overflow: hidden; }
+.photo-prev .muted { color: #e0e7ff !important; } .photo-size { position: absolute; right: 8px; bottom: 8px; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px; background: rgba(0,0,0,.55); color: #fff; }
+.photo-tip { color: var(--ink-2); line-height: 1.5; }
+.btn.disabled { opacity: .6; pointer-events: none; }
+.gal-admin { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.gal-item { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; background: center / cover; border: 1px solid var(--line); }
+.gal-btns { position: absolute; left: 6px; right: 6px; bottom: 6px; display: flex; gap: 4px; justify-content: flex-end; }
+.gal-btns .btn { background: rgba(255,255,255,.92); padding: 5px 8px; }
+.gal-add { aspect-ratio: 4 / 3; border-radius: 12px; border: 2px dashed var(--line); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--muted); cursor: pointer; font-weight: 600; font-size: 13px; }
+.gal-add:hover { border-color: var(--brand); color: var(--brand); }
+
+/* ---------- batches (admin) ---------- */
+.bt-timeline { position: relative; margin: 14px 0 16px; padding: 26px 0 8px; border-radius: 14px; background: var(--bg); border: 1px solid var(--line); overflow: hidden; }
+.bt-hours { position: absolute; inset: 0 12px auto 12px; height: 100%; pointer-events: none; }
+.bt-hours span { position: absolute; top: 6px; font-size: 10.5px; color: var(--muted); transform: translateX(-2px); border-left: 1px dashed var(--line); height: 100%; padding-left: 3px; }
+.bt-lanes { position: relative; height: 140px; margin: 0 12px; }
+.bt-bar { position: absolute; height: 30px; padding: 0 8px; border-radius: 8px; border: 0; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 6px; overflow: hidden; white-space: nowrap;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6); color: #fff; font-size: 12px; box-shadow: 0 4px 10px -4px rgba(79,70,229,.6); }
+.bt-bar b { overflow: hidden; text-overflow: ellipsis; } .bt-bar span { opacity: .9; font-weight: 700; } .bt-bar.full { background: linear-gradient(135deg, #dc2626, #f97316); }
+.bt-empty { position: absolute; top: 50px; left: 0; right: 0; text-align: center; }
+.bt-form { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; align-items: end; }
+@media (max-width: 1000px) { .bt-form { grid-template-columns: repeat(3, 1fr); } } @media (max-width: 560px) { .bt-form { grid-template-columns: 1fr 1fr; } }
+.bt-hours span:last-child { transform: translateX(-100%); border-left: 0; border-right: 1px dashed var(--line); padding: 0 3px 0 0; }

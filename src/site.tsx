@@ -1,12 +1,17 @@
 import { useEffect, useState } from 'react'
 import { useSiteInfo, login, useCloud, type SiteInfo } from './lib/cloud'
 import { Icon } from './components/ui'
+import { batchesOf, batchLabel, batchCounts } from './lib/safe'
 import './site.css'
 
-export type SitePage = 'home' | 'about' | 'login'
+export type SitePage = 'home' | 'about' | 'login' | 'admin'
 export const BRAND = 'Karan Typing & Computer Institute'
 /** Free photos from Unsplash (Unsplash License — free for commercial use) */
 const IMG = {"hero": "https://images.unsplash.com/photo-1759662011366-8a743eae9649?auto=format&fit=crop&w=1920&q=70", "lab": "https://images.unsplash.com/photo-1569653402334-2e98fbaa80ee?auto=format&fit=crop&w=1920&q=70", "hand": "https://images.unsplash.com/photo-1772115428479-9045bc0c2a3d?auto=format&fit=crop&w=1600&q=70"}
+const DEF: Record<string, string> = { hero: IMG.hero, lab: IMG.lab, students: IMG.hand, login: IMG.hero, about: IMG.lab }
+/** Karan's own photo for a slot (Admin → Photos), else the default one. */
+const ph = (info: SiteInfo, slot: 'hero' | 'lab' | 'students' | 'login' | 'about') => info.photos?.[slot] || DEF[slot]
+export const DEFAULT_TIMINGS = '9 AM – 8 PM'
 const bg = (u: string) => ({ ['--s-img' as string]: `url("${u}")` }) as React.CSSProperties
 
 export const COURSES = [
@@ -37,12 +42,13 @@ const waLink = (n?: string, msg = 'Hello, I want to know about typing classes at
 const telLink = (n?: string) => n ? `tel:${n.replace(/[^\d+]/g, '')}` : ''
 
 function Contact({ info, compact }: { info: SiteInfo; compact?: boolean }) {
-  const has = info.phone || info.whatsapp || info.address || info.timings || info.email
-  if (!has) return <p className="s-muted">Address and phone number will be here soon. Classes start in January — follow us for the opening date.</p>
+  const has = info.phone || info.whatsapp || info.address || info.email
+  if (!has) return <div className="s-contact"><div className="s-ci"><span className="s-ci-ic"><Icon name="clock" size={16} /></span><div><b>Timings</b><p style={{ whiteSpace: 'pre-line' }}>{info.timings || DEFAULT_TIMINGS}</p></div></div>
+    <p className="s-muted" style={{ alignSelf: 'center' }}>Address and phone number will be here soon. Classes start in January.</p></div>
   return (
     <div className={`s-contact ${compact ? 'compact' : ''}`}>
       {info.address && <div className="s-ci"><span className="s-ci-ic"><Icon name="pin" size={16} /></span><div><b>Address</b><p>{info.address}</p>{info.mapUrl && <a href={info.mapUrl} target="_blank" rel="noreferrer">Open in Google Maps <Icon name="arrow" size={11} /></a>}</div></div>}
-      {info.timings && <div className="s-ci"><span className="s-ci-ic"><Icon name="clock" size={16} /></span><div><b>Timings</b><p style={{ whiteSpace: 'pre-line' }}>{info.timings}</p></div></div>}
+      <div className="s-ci"><span className="s-ci-ic"><Icon name="clock" size={16} /></span><div><b>Timings</b><p style={{ whiteSpace: 'pre-line' }}>{info.timings || DEFAULT_TIMINGS}</p></div></div>
       {info.phone && <div className="s-ci"><span className="s-ci-ic"><Icon name="phone" size={16} /></span><div><b>Phone</b><p><a href={telLink(info.phone)}>{info.phone}</a></p></div></div>}
       {info.whatsapp && <div className="s-ci"><span className="s-ci-ic wa"><Icon name="whatsapp" size={17} /></span><div><b>WhatsApp</b><p><a href={waLink(info.whatsapp)} target="_blank" rel="noreferrer">{info.whatsapp}</a></p></div></div>}
       {info.email && <div className="s-ci"><span className="s-ci-ic"><Icon name="mail" size={16} /></span><div><b>Email</b><p><a href={`mailto:${info.email}`}>{info.email}</a></p></div></div>}
@@ -62,11 +68,57 @@ function CtaButtons({ info, go }: { info: SiteInfo; go: (p: SitePage) => void })
   )
 }
 
+function Batches({ info }: { info: SiteInfo }) {
+  const list = batchesOf(info)
+  const [counts, setCounts] = useState<Record<string, number> | null>(null)
+  useEffect(() => { if (list.length) batchCounts().then(setCounts).catch(() => setCounts({})) }, [list.length])
+  if (!list.length) return null
+  return (
+    <section className="s-sec" id="batches">
+      <div className="s-head"><span className="s-kicker">Batch timings</span><h2>Pick a time that suits you</h2><p>Classes run {info.timings || DEFAULT_TIMINGS}. Each batch is 1 to 2 hours, with a computer for every student.</p></div>
+      <div className="s-batches">
+        {list.map(b => { const n = counts?.[b.name] ?? 0; const left = Math.max(0, b.seats - n); const full = counts && left === 0; return (
+          <div key={b.id} className={`s-batch ${full ? 'full' : ''}`}>
+            <div className="s-b-time"><Icon name="clock" size={15} /><b>{batchLabel(b)}</b></div>
+            <span className="s-b-len">{b.minutes === 60 ? '1 hour' : b.minutes === 90 ? '1½ hours' : '2 hours'} · {b.days}</span>
+            <span className="s-b-course">{b.course}</span>
+            <span className={`s-b-seats ${full ? 'full' : left <= 3 ? 'few' : ''}`}>{counts === null ? '…' : full ? 'Full — ask for waiting list' : left <= 3 ? `Only ${left} seat${left > 1 ? 's' : ''} left` : `${left} seats available`}</span>
+          </div>) })}
+      </div>
+    </section>
+  )
+}
+
+function Gallery({ info }: { info: SiteInfo }) {
+  const g = info.gallery ?? []
+  const [open, setOpen] = useState<number | null>(null)
+  useEffect(() => {
+    if (open === null) return
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(null); if (e.key === 'ArrowRight') setOpen(i => i === null ? i : (i + 1) % g.length); if (e.key === 'ArrowLeft') setOpen(i => i === null ? i : (i - 1 + g.length) % g.length) }
+    addEventListener('keydown', k); return () => removeEventListener('keydown', k)
+  }, [open, g.length])
+  if (!g.length) return null
+  return (
+    <section className="s-sec" id="gallery">
+      <div className="s-head"><span className="s-kicker">Gallery</span><h2>Our institute</h2></div>
+      <div className={`s-gallery n${Math.min(g.length, 4)}`}>
+        {g.map((u, i) => <button key={u} className="s-g-item" style={{ backgroundImage: `url("${u}")` }} onClick={() => setOpen(i)} aria-label={`Open photo ${i + 1}`} />)}
+      </div>
+      {open !== null && <div className="s-lightbox" onClick={() => setOpen(null)} role="dialog" aria-label="Photo">
+        <img src={g[open]} alt="" onClick={e => e.stopPropagation()} />
+        <button className="s-lb-close" aria-label="Close"><Icon name="close" size={18} /></button>
+        {g.length > 1 && <><button className="s-lb-nav l" aria-label="Previous" onClick={e => { e.stopPropagation(); setOpen((open - 1 + g.length) % g.length) }}><Icon name="back" size={16} /></button>
+          <button className="s-lb-nav r" aria-label="Next" onClick={e => { e.stopPropagation(); setOpen((open + 1) % g.length) }}><Icon name="next" size={16} /></button></>}
+      </div>}
+    </section>
+  )
+}
+
 function Home({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
   const courses = COURSES.filter(c => info.courses?.[c.key]?.show !== false)
   const services = (info.services ?? DEFAULT_SERVICES).split('\n').map(s => s.trim()).filter(Boolean)
   return <>
-    <div className="s-hero-band" style={bg(IMG.hero)}>
+    <div className="s-hero-band" style={bg(ph(info, 'hero'))}>
     <section className="s-hero">
       <div className="s-hero-text">
         <span className="s-pill"><span className="dot" />{info.notice || 'Admissions open · New batch from January 2027'}</span>
@@ -138,7 +190,7 @@ function Home({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
             <ul className="s-learn light">
               <li><Icon name="tick" size={13} />Free counselling</li>
               <li><Icon name="tick" size={13} />Combine Hindi + English</li>
-              <li><Icon name="tick" size={13} />Morning &amp; evening batches</li>
+              <li><Icon name="tick" size={13} />Batches from 9 AM to 8 PM</li>
             </ul>
           </div>
           <div className="s-c-foot">
@@ -150,8 +202,10 @@ function Home({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
       </div>
     </section>
 
+    <Batches info={info} />
+
     <section className="s-sec s-how">
-      <div className="s-photo-banner" style={bg(IMG.lab)}><div><span className="s-kicker light">Our lab</span><h3>A computer for every student, guided practice every day</h3></div></div>
+      <div className="s-photo-banner" style={bg(ph(info, 'lab'))}><div><span className="s-kicker light">Our lab</span><h3>A computer for every student, guided practice every day</h3></div></div>
       <div className="s-head"><span className="s-kicker">How we teach</span><h2>Accuracy first, speed follows</h2></div>
       <div className="s-steps">
         <div><span>1</span><h3>Right fingers from day one</h3><p>Lessons start with F and J and add a few keys at a time, so you never learn bad habits.</p></div>
@@ -167,12 +221,14 @@ function Home({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
     </section>
 
     <section className="s-sec s-practice">
-      <div className="s-practice-in" style={bg(IMG.hand)}>
+      <div className="s-practice-in" style={bg(ph(info, 'students'))}>
         <div><span className="s-kicker light">For our students</span><h2>Practise at home on your own login</h2>
           <p>Every student of the institute gets a username and password for our typing website — lessons, tests, CTSP papers and progress, saved online.</p></div>
         <div className="s-ctas"><button className="s-btn white" onClick={() => go('login')}><Icon name="login" size={14} />Student login</button>{info.whatsapp && <a className="s-btn ghost-w" href={waLink(info.whatsapp, 'Hello, I want to join Karan Typing & Computer Institute.')} target="_blank" rel="noreferrer"><Icon name="whatsapp" size={15} />Join the institute</a>}</div>
       </div>
     </section>
+
+    <Gallery info={info} />
 
     <section className="s-sec" id="contact">
       <div className="s-head"><span className="s-kicker">Visit us</span><h2>Contact &amp; timings</h2></div>
@@ -183,7 +239,7 @@ function Home({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
 
 function About({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
   return <>
-    <div className="s-page-band" style={bg(IMG.lab)}>
+    <div className="s-page-band" style={bg(ph(info, 'about'))}>
     <section className="s-page-hero">
       <span className="s-kicker">About us</span>
       <h1>{BRAND}</h1>
@@ -206,6 +262,7 @@ I also built our own typing website so every student can practise at home and se
         <div><Icon name="award" size={18} /><h3>Exam focused</h3><p>CTSP, CPCT and Vyapam typing patterns, timed and checked like the real test.</p></div>
       </div>
     </section>
+    <Gallery info={info} />
     <section className="s-sec">
       <div className="s-head"><span className="s-kicker">Questions</span><h2>Good to know</h2></div>
       <div className="s-faq">
@@ -213,7 +270,7 @@ I also built our own typing website so every student can practise at home and se
         <details><summary>I have never typed before. Can I join?</summary><p>Yes. Lessons start from the home keys (F and J) and go step by step.</p></details>
         <details><summary>Which Hindi typing should I learn — Kruti Dev or Remington Gail?</summary><p>For most Chhattisgarh government typing tests (including CTSP) learn Kruti Dev. For CPCT and Unicode office work, Remington Gail. Both use the same typewriter keyboard, so learning one helps the other.</p></details>
         <details><summary>How long does it take?</summary><p>With daily practice most students are comfortable in 2–3 months; reaching exam speed depends on regular practice.</p></details>
-        <details><summary>What are the fees and timings?</summary><p>{info.timings ? `Timings: ${info.timings}. ` : ''}Contact us for the current fees and batch timings.</p></details>
+        <details><summary>What are the fees and timings?</summary><p>Classes run {info.timings || DEFAULT_TIMINGS}, in batches of 1 to 2 hours. Contact us for the current fees and free seats.</p></details>
       </div>
     </section>
     <section className="s-sec" id="contact">
@@ -235,13 +292,13 @@ function LoginPage({ onDone, info, go }: { onDone: () => void; info: SiteInfo; g
     e.preventDefault(); setTouched(true); setErr('')
     if (!u.trim() || !p) { setErr(!u.trim() ? 'Enter your username.' : 'Enter your password.'); return }
     setBusy(true)
-    try { await login(u, p); onDone() } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
+    try { await login(u, p, 'student'); onDone() } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
   }
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState?.('CapsLock') ?? false)
   const forgot = waLink(info.whatsapp, `Hello Karan, I forgot my typing website password. My username is: ${u || '…'}`)
   return (
     <section className="lg">
-      <aside className="lg-art" style={bg(IMG.hero)}>
+      <aside className="lg-art" style={bg(ph(info, 'login'))}>
         <div className="lg-art-top">
           <img src="/brand/key128.png" alt="" />
           <div><b>KARAN</b><small>Typing &amp; Computer Institute</small></div>
@@ -302,13 +359,46 @@ function LoginPage({ onDone, info, go }: { onDone: () => void; info: SiteInfo; g
   )
 }
 
+/** Separate admin login — not linked from the student pages. Session ends when the browser closes unless "Keep me signed in". */
+function AdminLogin({ onDone, go }: { onDone: () => void; go: (p: SitePage) => void }) {
+  const [u, setU] = useState(''), [p, setP] = useState(''), [keep, setKeep] = useState(false)
+  const [show, setShow] = useState(false), [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(() => { try { const m = sessionStorage.getItem('tbk-admin-msg') ?? ''; sessionStorage.removeItem('tbk-admin-msg'); return m } catch { return '' } })
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr('')
+    if (!u.trim() || !p) { setErr('Enter the admin username and password.'); return }
+    setBusy(true)
+    try { await login(u, p, 'admin', keep); onDone() } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
+  }
+  return (
+    <section className="adm-login">
+      <form className="adm-card" onSubmit={submit} noValidate>
+        <div className="adm-top"><span className="adm-shield"><Icon name="admin" size={20} /></span><div><b>Admin access</b><small>{BRAND}</small></div></div>
+        <label className="lg-field" htmlFor="adm-user"><span>Admin username</span></label>
+        <div className="lg-inp"><Icon name="user" size={15} /><input id="adm-user" value={u} onChange={e => setU(e.target.value.toLowerCase().replace(/\s/g, ''))} autoComplete="username" autoCapitalize="off" spellCheck={false} autoFocus /></div>
+        <label className="lg-field" htmlFor="adm-pw" style={{ marginTop: 16 }}><span>Password</span></label>
+        <div className="lg-inp"><Icon name="key" size={15} /><input id="adm-pw" type={show ? 'text' : 'password'} value={p} onChange={e => setP(e.target.value)} autoComplete="current-password" />
+          <button type="button" className="lg-show" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'}><Icon name={show ? 'eyeoff' : 'eye'} size={14} /><span>{show ? 'Hide' : 'Show'}</span></button></div>
+        <label className="chk adm-keep"><input type="checkbox" checked={keep} onChange={e => setKeep(e.target.checked)} /> Keep me signed in <span className="muted small">(only on your own computer)</span></label>
+        {err && <p className="lg-err" role="alert"><Icon name="bad" size={14} />{err}</p>}
+        <button className="lg-btn" disabled={busy}>{busy ? <><span className="lg-spin" />Checking…</> : <>Log in as admin<Icon name="arrow" size={14} /></>}</button>
+        <ul className="adm-notes">
+          <li><Icon name="lock" size={11} />Never use this on a class computer students use.</li>
+          <li><Icon name="clock" size={11} />You are logged out after 30 minutes without activity.</li>
+        </ul>
+        <a className="adm-back" href="#welcome" onClick={e => { e.preventDefault(); go('home') }}><Icon name="back" size={11} />Back to website</a>
+      </form>
+    </section>
+  )
+}
+
 export function PublicSite({ page, go, onLoggedIn, theme, toggleTheme }: { page: SitePage; go: (p: SitePage) => void; onLoggedIn: () => void; theme: string; toggleTheme: () => void }) {
   const info = useSiteInfo()
   const [menu, setMenu] = useState(false)
-  useEffect(() => { setMenu(false); window.scrollTo({ top: 0 }); document.title = (page === 'about' ? 'About · ' : page === 'login' ? 'Student login · ' : '') + BRAND + (page === 'home' ? ' — Hindi & English typing, Bhilai' : '') }, [page])
+  useEffect(() => { setMenu(false); window.scrollTo({ top: 0 }); document.title = (page === 'about' ? 'About · ' : page === 'login' ? 'Student login · ' : page === 'admin' ? 'Admin · ' : '') + BRAND + (page === 'home' ? ' — Hindi & English typing, Bhilai' : '') }, [page])
   const link = (p: SitePage, label: string) => <a href={`#${p === 'home' ? 'welcome' : p}`} className={page === p ? 'on' : ''} onClick={e => { e.preventDefault(); go(p) }}>{label}</a>
   return (
-    <div className={`site ${page === 'login' ? 'is-login' : ''}`}>
+    <div className={`site ${page === 'login' ? 'is-login' : ''} ${page === 'admin' ? 'is-admin' : ''}`}>
       <header className="s-nav">
         <a className="s-brand" href="#welcome" onClick={e => { e.preventDefault(); go('home') }}>
           <img src="/brand/key128.png" alt="" /><span><b>KARAN</b><small>Typing &amp; Computer Institute</small></span></a>
@@ -326,8 +416,9 @@ export function PublicSite({ page, go, onLoggedIn, theme, toggleTheme }: { page:
         {page === 'home' && <Home info={info} go={go} />}
         {page === 'about' && <About info={info} go={go} />}
         {page === 'login' && <LoginPage onDone={onLoggedIn} info={info} go={go} />}
+        {page === 'admin' && <AdminLogin onDone={onLoggedIn} go={go} />}
       </main>
-      {page !== 'login' && <footer className="s-foot">
+      {page !== 'login' && page !== 'admin' && <footer className="s-foot">
         <div className="s-foot-in">
           <div className="s-brand"><img src="/brand/key128.png" alt="" /><span><b>KARAN</b><small>Typing &amp; Computer Institute</small></span></div>
           <p className="s-muted">{info.address || 'Bhilai, Chhattisgarh'}</p>
@@ -338,9 +429,9 @@ export function PublicSite({ page, go, onLoggedIn, theme, toggleTheme }: { page:
             {info.youtube && <a href={info.youtube} target="_blank" rel="noreferrer" aria-label="YouTube"><Icon name="youtube" size={16} /></a>}
           </div>
         </div>
-        <p className="s-copy">© {new Date().getFullYear()} {BRAND}</p>
+        <p className="s-copy">© {new Date().getFullYear()} {BRAND} · <a href="#admin-login" className="s-staff" onClick={e => { e.preventDefault(); go('admin') }}>Staff</a></p>
       </footer>}
-      {page !== 'login' && info.whatsapp && <a className="s-wa-fab" href={waLink(info.whatsapp)} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><Icon name="whatsapp" size={26} /></a>}
+      {page !== 'login' && page !== 'admin' && info.whatsapp && <a className="s-wa-fab" href={waLink(info.whatsapp)} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><Icon name="whatsapp" size={26} /></a>}
     </div>
   )
 }
