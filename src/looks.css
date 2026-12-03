@@ -354,3 +354,8 @@ html[data-style='contrast'] .cal-d.lv1, html[data-style='contrast'] .cal-d.lv2 {
 .section-head .btn { white-space: nowrap; flex-shrink: 0; }
 .section-head { flex-wrap: wrap; }
 .section-head > .row { flex-wrap: wrap; justify-content: flex-end; }
+
+/* use the full width of big screens */
+main { max-width: 1680px; }
+.banner, footer { max-width: 1680px; }
+.setup { max-width: none; }
