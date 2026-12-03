@@ -353,6 +353,7 @@ function LoginPage({ onDone, info, go }: { onDone: () => void; info: SiteInfo; g
             <span>Only for students of the institute. Not a student yet? <a href="#welcome" onClick={e => { e.preventDefault(); go('home'); setTimeout(() => document.getElementById('courses')?.scrollIntoView({ behavior: 'smooth' }), 120) }}>See courses</a>{info.whatsapp && <> or <a href={waLink(info.whatsapp, 'Hello, I want to join Karan Typing & Computer Institute.')} target="_blank" rel="noreferrer">message us</a></>}.</span>
           </div>
         </form>
+        <p className="lg-admin"><Icon name="admin" size={13} />Are you the admin? <a href="#admin-login" onClick={e => { e.preventDefault(); go('admin') }}>Admin login</a></p>
         <p className="lg-foot">© {new Date().getFullYear()} {BRAND} · <a href="#welcome" onClick={e => { e.preventDefault(); go('home') }}>Home</a> · <a href="#about" onClick={e => { e.preventDefault(); go('about') }}>About</a></p>
       </div>
     </section>
@@ -408,7 +409,8 @@ export function PublicSite({ page, go, onLoggedIn, theme, toggleTheme }: { page:
           {link('about', 'About')}
           <a href="#contact" onClick={e => { e.preventDefault(); setMenu(false); document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) }}>Contact</a>
           <button className="s-theme" onClick={toggleTheme} aria-label="Day / night"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} /></button>
-          {page !== 'login' && <button className="s-btn primary sm" onClick={() => go('login')}><Icon name="login" size={13} />Login</button>}
+          {page !== 'admin' && <button className="s-btn sm s-admin-btn" onClick={() => go('admin')}><Icon name="admin" size={13} />Admin</button>}
+          {page !== 'login' && <button className="s-btn primary sm" onClick={() => go('login')}><Icon name="login" size={13} />{page === 'admin' ? 'Student login' : 'Login'}</button>}
         </nav>
         <button className="s-burger" onClick={() => setMenu(m => !m)} aria-label="Menu"><Icon name={menu ? 'close' : 'menu'} size={18} /></button>
       </header>
