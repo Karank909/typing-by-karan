@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
-import { useSiteInfo, login, chooseGuest, useCloud, type SiteInfo } from './lib/cloud'
+import { useSiteInfo, login, useCloud, type SiteInfo } from './lib/cloud'
 import { Icon } from './components/ui'
 import './site.css'
 
 export type SitePage = 'home' | 'about' | 'login'
 export const BRAND = 'Karan Typing & Computer Institute'
+/** Free photos from Unsplash (Unsplash License — free for commercial use) */
+const IMG = {"hero": "https://images.unsplash.com/photo-1759662011366-8a743eae9649?auto=format&fit=crop&w=1920&q=70", "lab": "https://images.unsplash.com/photo-1569653402334-2e98fbaa80ee?auto=format&fit=crop&w=1920&q=70", "hand": "https://images.unsplash.com/photo-1772115428479-9045bc0c2a3d?auto=format&fit=crop&w=1600&q=70"}
+const bg = (u: string) => ({ ['--s-img' as string]: `url("${u}")` }) as React.CSSProperties
 
 export const COURSES = [
   { key: 'kruti', icon: 'keyboard', tone: 'brand', title: 'Hindi Typing — Kruti Dev', hi: 'हिंदी टाइपिंग (कृतिदेव 010)', desc: 'The Hindi font used in Chhattisgarh government typing tests. Remington keyboard, step-by-step from F and J to full speed.', tags: ['CG govt jobs', 'CTSP', 'Vyapam'] },
@@ -49,10 +52,11 @@ function CtaButtons({ info, go }: { info: SiteInfo; go: (p: SitePage) => void })
   )
 }
 
-function Home({ info, go, guest }: { info: SiteInfo; go: (p: SitePage) => void; guest: () => void }) {
+function Home({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
   const courses = COURSES.filter(c => info.courses?.[c.key]?.show !== false)
   const services = (info.services ?? DEFAULT_SERVICES).split('\n').map(s => s.trim()).filter(Boolean)
   return <>
+    <div className="s-hero-band" style={bg(IMG.hero)}>
     <section className="s-hero">
       <div className="s-hero-text">
         <span className="s-pill"><span className="dot" />{info.notice || 'Admissions open · New batch from January 2027'}</span>
@@ -61,7 +65,7 @@ function Home({ info, go, guest }: { info: SiteInfo; go: (p: SitePage) => void; 
         <CtaButtons info={info} go={go} />
         <div className="s-hero-points">
           <span><Icon name="tick" size={14} />Computer for every student</span>
-          <span><Icon name="tick" size={14} />Free online practice account</span>
+          <span><Icon name="tick" size={14} />Online practice login for every student</span>
           <span><Icon name="tick" size={14} />Hindi &amp; English medium</span>
         </div>
       </div>
@@ -81,6 +85,7 @@ function Home({ info, go, guest }: { info: SiteInfo; go: (p: SitePage) => void; 
         <img className="s-hero-logo" src="/brand/key128.png" alt="" />
       </div>
     </section>
+    </div>
 
     <section className="s-strip">
       <div><b>3</b><span>keyboards — Kruti Dev, Remington, English</span></div>
@@ -104,6 +109,7 @@ function Home({ info, go, guest }: { info: SiteInfo; go: (p: SitePage) => void; 
     </section>
 
     <section className="s-sec s-how">
+      <div className="s-photo-banner" style={bg(IMG.lab)}><div><span className="s-kicker light">Our lab</span><h3>A computer for every student, guided practice every day</h3></div></div>
       <div className="s-head"><span className="s-kicker">How we teach</span><h2>Accuracy first, speed follows</h2></div>
       <div className="s-steps">
         <div><span>1</span><h3>Right fingers from day one</h3><p>Lessons start with F and J and add a few keys at a time, so you never learn bad habits.</p></div>
@@ -119,10 +125,10 @@ function Home({ info, go, guest }: { info: SiteInfo; go: (p: SitePage) => void; 
     </section>
 
     <section className="s-sec s-practice">
-      <div className="s-practice-in">
-        <div><span className="s-kicker light">Try it now</span><h2>Practise free on our typing website</h2>
-          <p>Kruti Dev, Remington Gail and English tests with instant results — no account needed to try.</p></div>
-        <div className="s-ctas"><button className="s-btn white" onClick={guest}><Icon name="play" size={14} />Start free practice</button><button className="s-btn ghost-w" onClick={() => go('login')}><Icon name="login" size={14} />Student login</button></div>
+      <div className="s-practice-in" style={bg(IMG.hand)}>
+        <div><span className="s-kicker light">For our students</span><h2>Practise at home on your own login</h2>
+          <p>Every student of the institute gets a username and password for our typing website — lessons, tests, CTSP papers and progress, saved online.</p></div>
+        <div className="s-ctas"><button className="s-btn white" onClick={() => go('login')}><Icon name="login" size={14} />Student login</button>{info.whatsapp && <a className="s-btn ghost-w" href={waLink(info.whatsapp, 'Hello, I want to join Karan Typing & Computer Institute.')} target="_blank" rel="noreferrer"><Icon name="whatsapp" size={15} />Join the institute</a>}</div>
       </div>
     </section>
 
@@ -135,11 +141,13 @@ function Home({ info, go, guest }: { info: SiteInfo; go: (p: SitePage) => void; 
 
 function About({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
   return <>
+    <div className="s-page-band" style={bg(IMG.lab)}>
     <section className="s-page-hero">
       <span className="s-kicker">About us</span>
       <h1>{BRAND}</h1>
       <p className="s-lead">{info.about || 'A small, focused institute for Hindi and English typing and basic computer skills — built to help students clear typing tests for government jobs.'}</p>
     </section>
+    </div>
     <section className="s-sec s-about">
       <div className="s-about-card">
         <img src="/brand/key128.png" alt="" />
@@ -172,7 +180,7 @@ I also built our own typing website so every student can practise at home and se
   </>
 }
 
-function LoginPage({ onDone, guest }: { onDone: () => void; guest: () => void }) {
+function LoginPage({ onDone }: { onDone: () => void }) {
   const err0 = useCloud().error
   const [u, setU] = useState('')
   const [p, setP] = useState('')
@@ -185,7 +193,7 @@ function LoginPage({ onDone, guest }: { onDone: () => void; guest: () => void })
   }
   return (
     <section className="s-login">
-      <div className="s-login-art">
+      <div className="s-login-art" style={bg(IMG.hero)}>
         <img src="/brand/key128.png" alt="" />
         <h2>Student practice portal</h2>
         <p>Log in to continue your lessons, tests and CTSP practice.</p>
@@ -207,8 +215,7 @@ function LoginPage({ onDone, guest }: { onDone: () => void; guest: () => void })
         {err && <p className="s-err"><Icon name="bad" size={14} /> {err}</p>}
         <button className="s-btn primary block" disabled={busy || !u || !p}><Icon name="login" size={15} />{busy ? 'Logging in…' : 'Log in'}</button>
         <p className="s-muted small">Forgot your password? Ask Karan to reset it.</p>
-        <div className="s-or"><span>or</span></div>
-        <button type="button" className="s-btn block" onClick={guest}><Icon name="play" size={13} />Practise without an account</button>
+        <p className="s-note"><Icon name="lock" size={13} /><span>This portal is only for students of {BRAND}. Want to join? <a href="#contact" onClick={e => { e.preventDefault(); location.hash = 'welcome'; setTimeout(() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }), 120) }}>Contact us</a></span></p>
       </form>
     </section>
   )
@@ -218,7 +225,6 @@ export function PublicSite({ page, go, onLoggedIn, theme, toggleTheme }: { page:
   const info = useSiteInfo()
   const [menu, setMenu] = useState(false)
   useEffect(() => { setMenu(false); window.scrollTo({ top: 0 }); document.title = (page === 'about' ? 'About · ' : page === 'login' ? 'Student login · ' : '') + BRAND + (page === 'home' ? ' — Hindi & English typing, Bhilai' : '') }, [page])
-  const guest = () => { chooseGuest(); onLoggedIn() }
   const link = (p: SitePage, label: string) => <a href={`#${p === 'home' ? 'welcome' : p}`} className={page === p ? 'on' : ''} onClick={e => { e.preventDefault(); go(p) }}>{label}</a>
   return (
     <div className="site">
@@ -236,9 +242,9 @@ export function PublicSite({ page, go, onLoggedIn, theme, toggleTheme }: { page:
         <button className="s-burger" onClick={() => setMenu(m => !m)} aria-label="Menu"><Icon name={menu ? 'close' : 'menu'} size={18} /></button>
       </header>
       <main className="s-main">
-        {page === 'home' && <Home info={info} go={go} guest={guest} />}
+        {page === 'home' && <Home info={info} go={go} />}
         {page === 'about' && <About info={info} go={go} />}
-        {page === 'login' && <LoginPage onDone={onLoggedIn} guest={guest} />}
+        {page === 'login' && <LoginPage onDone={onLoggedIn} />}
       </main>
       <footer className="s-foot">
         <div className="s-foot-in">

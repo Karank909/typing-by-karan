@@ -24,6 +24,7 @@ const TABS = [
 ] as const
 type Tab = typeof TABS[number][0] | 'login'
 const isTab = (s: string): s is Tab => s === 'login' || TABS.some(([k]) => k === s)
+const ALLOW_GUEST = import.meta.env.VITE_ALLOW_GUEST === '1'
 const siteHash = (): SitePage => { const h = location.hash.replace('#', ''); return h === 'about' ? 'about' : h === 'login' ? 'login' : 'home' }
 const hashTab = (): Tab => { const h = location.hash.replace('#', ''); return isTab(h) ? h : 'home' }
 const LEAVE_MSG = 'Leave this test? Your typing so far will not be saved.'
@@ -97,11 +98,11 @@ export default function App() {
 
   if (cloud.status === 'loading') return <div className="login-wrap"><div className="muted">Loading…</div></div>
   // logged out (or first visit): a clean full-page login, no sidebar
-  // logged out: the public website (Home, About, Login); guests who chose free practice use the app
-  if (!me && (tab === 'login' || !guestChosen())) {
+  // logged out: the public website (Home, About, Login). Only students with a login use the app.
+  // (VITE_ALLOW_GUEST is for local test builds only — never set on the live site.)
+  if (!me && (tab === 'login' || !(ALLOW_GUEST && guestChosen()))) {
     const page: SitePage = tab === 'login' ? 'login' : sitePage
     const goSite = (pg: SitePage) => {
-      if (guestChosen() && pg !== 'login') { navTo('home'); return }
       if (pg !== 'login' && tab === 'login') setTabState('home')
       setSitePage(pg)
       const h = '#' + (pg === 'home' ? 'welcome' : pg)

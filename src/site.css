@@ -206,3 +206,32 @@ html[data-theme='dark'] .s-btn.white { color: #312e81; }
   .s-login-form { padding: 30px 24px; }
   .s-brand small { font-size: 10.5px; }
 }
+
+/* ---------- photo backgrounds (Unsplash) ---------- */
+.s-hero-band, .s-page-band { position: relative; color: #fff; background-color: #1e1b4b;
+  background-image: linear-gradient(105deg, rgba(23,20,66,.94) 0%, rgba(30,27,94,.86) 45%, rgba(67,56,202,.55) 100%), var(--s-img); background-size: cover; background-position: center; }
+.s-hero-band::after, .s-page-band::after { content: ''; position: absolute; left: 0; right: 0; bottom: -1px; height: 70px; background: linear-gradient(to bottom, transparent, var(--bg)); pointer-events: none; }
+.s-hero-band .s-hero { position: relative; z-index: 1; padding-bottom: 90px; }
+.s-hero-band h1, .s-page-band h1 { color: #fff; }
+.s-hero-band .grad { background: linear-gradient(90deg, #a5b4fc, #f0abfc); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.s-hero-band .s-lead, .s-page-band .s-lead { color: #e0e7ff; }
+.s-hero-band .s-pill { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.2); backdrop-filter: blur(6px); }
+.s-hero-band .s-hero-points { color: #e0e7ff; } .s-hero-band .s-hero-points svg { color: #86efac; }
+.s-hero-band .s-btn:not(.primary) { background: rgba(255,255,255,.1); color: #fff; border-color: rgba(255,255,255,.35); backdrop-filter: blur(6px); }
+.s-hero-band .s-btn.primary { background: #fff; color: #3730a3; box-shadow: 0 12px 28px rgba(0,0,0,.3); }
+.s-hero-band .s-window { box-shadow: 0 40px 80px -20px rgba(0,0,0,.6); }
+.s-hero-band + .s-strip { position: relative; z-index: 2; margin-top: -56px; }
+.s-strip > div { box-shadow: var(--shadow); }
+.s-page-band { padding-bottom: 60px; } .s-page-band .s-page-hero { position: relative; z-index: 1; padding-top: 80px; padding-bottom: 20px; }
+.s-page-band .s-kicker { color: #c7d2fe; }
+
+.s-photo-banner { display: flex; align-items: flex-end; min-height: 240px; margin: 0 0 30px; border-radius: 24px; overflow: hidden; color: #fff;
+  background-image: linear-gradient(to top, rgba(23,20,66,.92), rgba(23,20,66,.15) 70%), var(--s-img); background-size: cover; background-position: center 40%; }
+.s-photo-banner > div { padding: 26px 30px; } .s-photo-banner h3 { color: #fff; font-size: clamp(20px, 2.6vw, 28px); margin: 6px 0 0; max-width: 640px; }
+
+.s-practice-in { background-image: linear-gradient(100deg, rgba(30,27,94,.95) 0%, rgba(55,48,163,.88) 55%, rgba(79,70,229,.6) 100%), var(--s-img) !important; background-size: cover !important; background-position: center !important; }
+.s-login-art { background-image: linear-gradient(160deg, rgba(30,27,94,.93), rgba(67,56,202,.82)), var(--s-img) !important; background-size: cover !important; background-position: center !important; }
+.s-note { margin: 4px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--brand-soft); color: var(--ink-2); font-size: 13.5px; line-height: 1.5; display: flex; gap: 8px; align-items: baseline; }
+.s-note svg { color: var(--brand); flex: none; } .s-note a { color: var(--brand); font-weight: 600; }
+@media (max-width: 980px) { .s-hero-band .s-hero { padding-bottom: 70px; } }
+@media (max-width: 560px) { .s-photo-banner { min-height: 180px; } .s-photo-banner > div { padding: 20px; } }
