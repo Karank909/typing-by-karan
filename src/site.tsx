@@ -222,43 +222,82 @@ I also built our own typing website so every student can practise at home and se
   </>
 }
 
-function LoginPage({ onDone }: { onDone: () => void }) {
+function LoginPage({ onDone, info, go }: { onDone: () => void; info: SiteInfo; go: (p: SitePage) => void }) {
   const err0 = useCloud().error
   const [u, setU] = useState('')
   const [p, setP] = useState('')
   const [show, setShow] = useState(false)
+  const [caps, setCaps] = useState(false)
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(err0)
+  const [touched, setTouched] = useState(false)
   const submit = async (e: React.FormEvent) => {
-    e.preventDefault(); setBusy(true); setErr('')
+    e.preventDefault(); setTouched(true); setErr('')
+    if (!u.trim() || !p) { setErr(!u.trim() ? 'Enter your username.' : 'Enter your password.'); return }
+    setBusy(true)
     try { await login(u, p); onDone() } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
   }
+  const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState?.('CapsLock') ?? false)
+  const forgot = waLink(info.whatsapp, `Hello Karan, I forgot my typing website password. My username is: ${u || '…'}`)
   return (
-    <section className="s-login">
-      <div className="s-login-art" style={bg(IMG.hero)}>
-        <img src="/brand/key128.png" alt="" />
-        <h2>Student practice portal</h2>
-        <p>Log in to continue your lessons, tests and CTSP practice.</p>
-        <ul>
-          <li><Icon name="tick" size={14} />Your progress saved online</li>
+    <section className="lg">
+      <aside className="lg-art" style={bg(IMG.hero)}>
+        <div className="lg-art-top">
+          <img src="/brand/key128.png" alt="" />
+          <div><b>KARAN</b><small>Typing &amp; Computer Institute</small></div>
+        </div>
+        <div className="lg-art-mid">
+          <span className="lg-chip"><span className="dot" />Student portal · छात्र लॉगिन</span>
+          <h2>Practise every day.<br /><span>See every mistake.</span></h2>
+          <p>Your lessons, tests, CTSP papers and daily progress — in one place, saved online.</p>
+          <div className="lg-mock" aria-hidden="true">
+            <div className="lg-mock-row"><span className="lg-mock-ic"><Icon name="ctsp" size={14} /></span><div><b>CTSP paper H5-5719</b><small>Kruti Dev · 5,000 KDPH</small></div><em className="ok">Pass</em></div>
+            <div className="lg-mock-bar"><i style={{ width: '86%' }} /></div>
+            <div className="lg-mock-stats"><span><b>1,368</b> correct keys</span><span><b>98%</b> accuracy</span><span><b>42</b> WPM</span></div>
+          </div>
+        </div>
+        <ul className="lg-feats">
           <li><Icon name="tick" size={14} />Lessons from F J to full speed</li>
-          <li><Icon name="tick" size={14} />Every mistake marked</li>
-          <li><Icon name="tick" size={14} />CTSP printed-paper tests</li>
+          <li><Icon name="tick" size={14} />Every wrong word marked</li>
+          <li><Icon name="tick" size={14} />Kruti Dev · Remington · English</li>
         </ul>
+      </aside>
+
+      <div className="lg-main">
+        <form className="lg-form" onSubmit={submit} noValidate>
+          <div className="lg-brand-m"><img src="/brand/key128.png" alt="" /><div><b>KARAN</b><small>Typing &amp; Computer Institute</small></div></div>
+          <h1>Student login</h1>
+          <p className="lg-sub">Welcome back! Use the username and password given by Karan.</p>
+
+          <label className="lg-field" htmlFor="lg-user"><span>Username</span></label>
+          <div className={`lg-inp ${touched && !u.trim() ? 'bad' : ''}`}>
+            <Icon name="user" size={15} />
+            <input id="lg-user" name="username" value={u} onChange={e => setU(e.target.value.toLowerCase().replace(/\s/g, ''))}
+              autoComplete="username" autoCapitalize="off" autoCorrect="off" spellCheck={false} autoFocus required aria-describedby="lg-user-hint" />
+          </div>
+          <small id="lg-user-hint" className="lg-hint">Small letters, no spaces — for example <code>priya</code></small>
+
+          <div className="lg-field-row"><label className="lg-field" htmlFor="current-password"><span>Password</span></label>
+            {forgot ? <a className="lg-link" href={forgot} target="_blank" rel="noreferrer">Forgot password?</a> : <span className="lg-link muted">Forgot? Ask Karan</span>}</div>
+          <div className={`lg-inp ${touched && !p ? 'bad' : ''}`}>
+            <Icon name="key" size={15} />
+            <input id="current-password" name="password" type={show ? 'text' : 'password'} value={p} onChange={e => setP(e.target.value)}
+              onKeyUp={onKey} onKeyDown={onKey} autoComplete="current-password" required />
+            <button type="button" className="lg-show" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>
+              <Icon name={show ? 'eyeoff' : 'eye'} size={14} /><span>{show ? 'Hide' : 'Show'}</span></button>
+          </div>
+          {caps && <small className="lg-caps"><Icon name="mistakes" size={12} />Caps Lock is on</small>}
+
+          {err && <p className="lg-err" role="alert"><Icon name="bad" size={14} />{err}</p>}
+          <button className="lg-btn" disabled={busy}>{busy ? <><span className="lg-spin" />Logging in…</> : <>Log in<Icon name="arrow" size={14} /></>}</button>
+
+          <div className="lg-help">
+            <Icon name="lock" size={13} />
+            <span>Only for students of the institute. Not a student yet? <a href="#welcome" onClick={e => { e.preventDefault(); go('home'); setTimeout(() => document.getElementById('courses')?.scrollIntoView({ behavior: 'smooth' }), 120) }}>See courses</a>{info.whatsapp && <> or <a href={waLink(info.whatsapp, 'Hello, I want to join Karan Typing & Computer Institute.')} target="_blank" rel="noreferrer">message us</a></>}.</span>
+          </div>
+        </form>
+        <p className="lg-foot">© {new Date().getFullYear()} {BRAND} · <a href="#welcome" onClick={e => { e.preventDefault(); go('home') }}>Home</a> · <a href="#about" onClick={e => { e.preventDefault(); go('about') }}>About</a></p>
       </div>
-      <form className="s-login-form" onSubmit={submit}>
-        <h1>Welcome back</h1>
-        <p className="s-muted">Use the username and password Karan gave you.</p>
-        <label className="s-field"><span>Username</span>
-          <span className="s-inp"><Icon name="user" size={14} /><input value={u} onChange={e => setU(e.target.value.toLowerCase().replace(/\s/g, ''))} autoComplete="username" autoCapitalize="off" autoFocus required placeholder="e.g. priya" /></span></label>
-        <label className="s-field"><span>Password</span>
-          <span className="s-inp"><Icon name="key" size={14} /><input type={show ? 'text' : 'password'} value={p} onChange={e => setP(e.target.value)} autoComplete="current-password" required placeholder="••••••" />
-            <button type="button" className="s-eye" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'}><Icon name={show ? 'eyeoff' : 'eye'} size={15} /></button></span></label>
-        {err && <p className="s-err"><Icon name="bad" size={14} /> {err}</p>}
-        <button className="s-btn primary block" disabled={busy || !u || !p}><Icon name="login" size={15} />{busy ? 'Logging in…' : 'Log in'}</button>
-        <p className="s-muted small">Forgot your password? Ask Karan to reset it.</p>
-        <p className="s-note"><Icon name="lock" size={13} /><span>This portal is only for students of {BRAND}. Want to join? <a href="#contact" onClick={e => { e.preventDefault(); location.hash = 'welcome'; setTimeout(() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }), 120) }}>Contact us</a></span></p>
-      </form>
     </section>
   )
 }
@@ -269,7 +308,7 @@ export function PublicSite({ page, go, onLoggedIn, theme, toggleTheme }: { page:
   useEffect(() => { setMenu(false); window.scrollTo({ top: 0 }); document.title = (page === 'about' ? 'About · ' : page === 'login' ? 'Student login · ' : '') + BRAND + (page === 'home' ? ' — Hindi & English typing, Bhilai' : '') }, [page])
   const link = (p: SitePage, label: string) => <a href={`#${p === 'home' ? 'welcome' : p}`} className={page === p ? 'on' : ''} onClick={e => { e.preventDefault(); go(p) }}>{label}</a>
   return (
-    <div className="site">
+    <div className={`site ${page === 'login' ? 'is-login' : ''}`}>
       <header className="s-nav">
         <a className="s-brand" href="#welcome" onClick={e => { e.preventDefault(); go('home') }}>
           <img src="/brand/key128.png" alt="" /><span><b>KARAN</b><small>Typing &amp; Computer Institute</small></span></a>
@@ -286,9 +325,9 @@ export function PublicSite({ page, go, onLoggedIn, theme, toggleTheme }: { page:
       <main className="s-main">
         {page === 'home' && <Home info={info} go={go} />}
         {page === 'about' && <About info={info} go={go} />}
-        {page === 'login' && <LoginPage onDone={onLoggedIn} />}
+        {page === 'login' && <LoginPage onDone={onLoggedIn} info={info} go={go} />}
       </main>
-      <footer className="s-foot">
+      {page !== 'login' && <footer className="s-foot">
         <div className="s-foot-in">
           <div className="s-brand"><img src="/brand/key128.png" alt="" /><span><b>KARAN</b><small>Typing &amp; Computer Institute</small></span></div>
           <p className="s-muted">{info.address || 'Bhilai, Chhattisgarh'}</p>
@@ -300,8 +339,8 @@ export function PublicSite({ page, go, onLoggedIn, theme, toggleTheme }: { page:
           </div>
         </div>
         <p className="s-copy">© {new Date().getFullYear()} {BRAND}</p>
-      </footer>
-      {info.whatsapp && <a className="s-wa-fab" href={waLink(info.whatsapp)} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><Icon name="whatsapp" size={26} /></a>}
+      </footer>}
+      {page !== 'login' && info.whatsapp && <a className="s-wa-fab" href={waLink(info.whatsapp)} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><Icon name="whatsapp" size={26} /></a>}
     </div>
   )
 }
