@@ -209,7 +209,7 @@ export function ResultTable({ results, onDelete }: { results: Result[]; onDelete
 // ---------------------------------------------------------------- Practice
 type Phase = { k: 'setup' } | { k: 'run'; cfg: TestConfig; key: number } | { k: 'result'; cfg: TestConfig; r: Result; ops: Op[]; notReached: string[]; typed: string }
 
-export const PAGE_NAMES: Record<string, string> = { home: 'Home', practice: 'New test', lessons: 'Lessons', mistakes: 'My mistakes', library: 'Passages', progress: 'Progress', altcodes: 'Alt codes', settings: 'Settings', admin: 'Admin panel', login: 'Log in' }
+export const PAGE_NAMES: Record<string, string> = { home: 'Home', practice: 'New test', ctsp: 'CTSP practice', lessons: 'Lessons', mistakes: 'My mistakes', library: 'Passages', progress: 'Progress', altcodes: 'Alt codes', settings: 'Settings', admin: 'Admin panel', login: 'Log in' }
 
 export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
   initial: TestConfig | null; clearInitial: () => void; origin: string; goBack: () => void; setBusy: (b: boolean) => void

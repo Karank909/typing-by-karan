@@ -12,7 +12,6 @@ export default function ResultView({ r, ops, notReached, target, onRetry, onDril
   lockNote?: string; goodNote?: string; dayNote?: string
 }) {
   const s = r.stats
-  const kd = r.lang === 'hi' ? 'kd' : r.lang === 'rg' ? 'dev' : ''
   const pass = s.netWpm >= target && s.accuracy >= 90
   // position of each op in the passage (index of the expected word it belongs to)
   let pos = 0
@@ -56,6 +55,19 @@ export default function ResultView({ r, ops, notReached, target, onRetry, onDril
         {backLabel && onBack && <button className="btn ghost" onClick={onBack}><Icon name="back" size={14} />{backLabel}</button>}
       </div>
 
+      <CheckedWords ops={ops} notReached={notReached} lang={r.lang} onFixWord={onFixWord} />
+    </div>
+  )
+}
+
+/** The passage marked word by word, plus the list of mistakes. */
+export function CheckedWords({ ops, notReached, lang, onFixWord }: { ops: Op[]; notReached: string[]; lang: Lang; onFixWord?: (n: number, kind: 'replace' | 'remove' | 'insert', word: string) => void }) {
+  const kd = lang === 'hi' ? 'kd' : lang === 'rg' ? 'dev' : ''
+  const r = { lang }
+  let pos = 0
+  const indexed = ops.map(o => { const at = pos; if (o.type !== 'extra') pos++; return { o, at } })
+  const mistakes = indexed.filter(x => x.o.type !== 'ok')
+  return <>
       <h3 className="h-sub"><Icon name="spell" size={16} />Your text checked word by word</h3>
       <div className="legend"><span className="w-ok">correct</span><span className="d-wrong">wrong</span><span className="d-missed">missed</span><span className="d-extra">extra</span><span className="d-nr">not reached</span></div>
       <div className={`checked ${kd}`}>
@@ -87,8 +99,7 @@ export default function ResultView({ r, ops, notReached, target, onRetry, onDril
           </tbody>
         </table>
       </>}
-    </div>
-  )
+  </>
 }
 
 function explain(o: Op, lang: Lang) {

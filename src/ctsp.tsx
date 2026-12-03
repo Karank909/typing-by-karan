@@ -1,0 +1,241 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useProfile, updateProfile, getState, uid, type Lang, type Passage, type Result } from './lib/store'
+import { isAdmin } from './lib/cloud'
+import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
+import { settle } from './lib/unlock'
+import { learnFromOps } from './lib/coach'
+import { unicodeToKrutidev, isDevanagari } from './lib/krutidev'
+import Runner, { normFor, type TestConfig } from './components/Runner'
+import { CheckedWords } from './components/ResultView'
+import { Icon, PageHead } from './components/ui'
+import { usePassages, groupsOf } from './pages'
+
+/**
+ * CTSP — Chhattisgarh Shorthand & Typing Computer Skill Exam (ctsp.cg.nic.in).
+ * Paper-to-screen copy typing: 15 minutes, 5,000 / 8,000 / 10,000 key depressions per hour.
+ * Pass = 75% of the paper's key depressions typed correctly (1,250 / 2,000 / 2,500).
+ */
+export const CTSP_LEVELS = [
+  { kdph: 5000, paper: 1668, need: 1250, posts: 'Assistant Grade-3, Steno-typist' },
+  { kdph: 8000, paper: 2666, need: 2000, posts: 'Data Entry / Computer Operator' },
+  { kdph: 10000, paper: 3333, need: 2500, posts: 'Higher speed certificate' },
+] as const
+const MINUTES = 15
+const LANG_NAME: Record<Lang, string> = { hi: 'Hindi (Kruti Dev 010)', rg: 'Hindi (Remington Gail)', en: 'English' }
+const LANG_LETTER: Record<Lang, string> = { hi: 'H', rg: 'R', en: 'E' }
+
+/** Keys pressed for a word. Kruti Dev and English: one key per character. Remington Gail: the Kruti Dev keys behind the Unicode word. */
+export const kdOf = (w: string, lang: Lang) => lang === 'rg' ? unicodeToKrutidev(w).length : w.length
+/** Key depressions of a list of words, counting one space between words. */
+const kdWords = (ws: string[], lang: Lang) => ws.reduce((a, w) => a + kdOf(w, lang), 0) + Math.max(0, ws.length - 1)
+
+/** Stable short paper number from the passage id, so the printout and the screen always match. */
+function paperNo(id: string) { let h = 7; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return 1000 + (h % 9000) }
+
+export interface Paper { code: string; title: string; lang: Lang; level: number; text: string; kd: number; short: boolean; startId: string }
+
+/** A CTSP paper: the chosen passage, continued with the next passages until it is as long as the level's paper. */
+export function makePaper(list: Passage[], startId: string, lang: Lang, levelKdph: number): Paper | null {
+  const level = CTSP_LEVELS.find(l => l.kdph === levelKdph)!
+  const i0 = list.findIndex(p => p.id === startId)
+  if (i0 < 0) return null
+  const words: string[] = []
+  let kd = 0
+  for (let i = i0; i < list.length && kd < level.paper; i++) {
+    let t = list[i].text
+    if (lang === 'hi' && isDevanagari(t)) t = unicodeToKrutidev(t)
+    for (const w of splitWords(t)) { if (kd >= level.paper) break; kd += (words.length ? 1 : 0) + kdOf(w, lang); words.push(w) }
+  }
+  return {
+    code: `${LANG_LETTER[lang]}${level.kdph / 1000}-${paperNo(startId)}`, title: list[i0].title, lang, level: level.kdph,
+    text: words.join(' '), kd, short: kd < level.paper, startId,
+  }
+}
+
+/** Score a CTSP attempt in key depressions. */
+export function scoreCtsp(paper: Paper, ops: Op[], typed: string) {
+  const level = CTSP_LEVELS.find(l => l.kdph === paper.level)!
+  // a correct word earns its keys plus the space after it
+  const total = splitWords(paper.text).length
+  let correctKd = 0, at = 0
+  for (const o of ops) {
+    if (o.type === 'ok') correctKd += kdOf(o.expected!, paper.lang) + (at < total - 1 ? 1 : 0)
+    if (o.type !== 'extra') at++
+  }
+  const typedWords = splitWords(typed)
+  const typedKd = kdWords(typedWords, paper.lang)
+  correctKd = Math.min(correctKd, typedKd)
+  return { level: paper.level, code: paper.code, paperKd: paper.kd, typedKd, correctKd, need: level.need, pass: correctKd >= level.need }
+}
+
+/** Print the paper (Karan hands it out; students type it on screen). */
+export function printPaper(p: Paper) {
+  const level = CTSP_LEVELS.find(l => l.kdph === p.level)!
+  const font = p.lang === 'hi' ? "'KrutiDevWeb'" : p.lang === 'rg' ? "'Mangal','Nirmala UI','Noto Sans Devanagari',sans-serif" : "'Times New Roman',serif"
+  const size = p.lang === 'hi' ? 16 : p.lang === 'rg' ? 13 : 12.5
+  const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>CTSP ${p.code}</title><style>
+@font-face { font-family: 'KrutiDevWeb'; src: url('${location.origin}/fonts/K010.ttf') format('truetype'); }
+@page { size: A4; margin: 14mm 15mm 12mm; }
+body { font-family: Arial, sans-serif; color: #111; margin: 0; }
+.top { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #111; padding-bottom: 6px; }
+.top h1 { font-size: 16pt; margin: 0; } .top small { font-size: 9pt; color: #444; }
+.code { font-size: 20pt; font-weight: 800; border: 2px solid #111; padding: 2px 10px; border-radius: 6px; }
+table { width: 100%; border-collapse: collapse; margin: 8px 0 10px; font-size: 10pt; }
+td { border: 1px solid #999; padding: 4px 6px; } td b { font-size: 10.5pt; }
+.text { font-family: ${font}; font-size: ${size}pt; line-height: 1.75; text-align: justify; white-space: pre-wrap; }
+.foot { position: fixed; left: 0; right: 0; bottom: 0; font-size: 9pt; color: #444; border-top: 1px solid #999; padding-top: 4px; display: flex; justify-content: space-between; background: #fff; }
+body { padding-bottom: 10mm; }
+</style></head><body>
+<div class="top"><div><h1>Typing by Karan — CTSP Practice Paper</h1><small>Computer typing skill test practice (paper to screen)</small></div><div class="code">${p.code}</div></div>
+<table><tr><td>Language: <b>${LANG_NAME[p.lang]}</b></td><td>Speed: <b>${level.kdph.toLocaleString('en-IN')} key depressions / hour</b></td><td>Time: <b>${MINUTES} minutes</b></td></tr>
+<tr><td>Paper: <b>${p.kd.toLocaleString('en-IN')} key depressions</b></td><td>To pass: <b>${level.need.toLocaleString('en-IN')} correct key depressions</b></td><td>Name: ______________________</td></tr></table>
+<div class="text">${esc(p.text)}</div>
+<div class="foot"><span>On the website: CTSP → paper <b>${p.code}</b> → Start. Type exactly what is printed.</span><span>typing-by-karan.vercel.app</span></div>
+</body></html>`
+  const f = document.createElement('iframe')
+  f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'
+  document.body.appendChild(f)
+  const d = f.contentDocument!
+  d.open(); d.write(html); d.close()
+  const go = () => { f.contentWindow?.focus(); f.contentWindow?.print(); setTimeout(() => f.remove(), 60000) }
+  const fonts = (d as Document).fonts
+  if (fonts?.ready) Promise.race([fonts.load(`${size}pt KrutiDevWeb`).then(() => fonts.ready), new Promise(r => setTimeout(r, 2500))]).then(go)
+  else setTimeout(go, 800)
+}
+
+type Phase = { k: 'pick' } | { k: 'run'; paper: Paper; key: number } | { k: 'result'; paper: Paper; r: Result; ops: Op[]; notReached: string[] }
+
+export function Ctsp({ setBusy }: { setBusy: (b: boolean) => void }) {
+  const p = useProfile()
+  const passages = usePassages()
+  const [lang, setLang] = useState<Lang>(() => p.settings.lastLang ?? 'hi')
+  const [level, setLevel] = useState<number>(5000)
+  const [q, setQ] = useState('')
+  const [onScreen, setOnScreen] = useState(false)
+  const [backspace, setBackspace] = useState(true)
+  const [phase, setPhase] = useState<Phase>({ k: 'pick' })
+  const admin = isAdmin()
+  useEffect(() => { setBusy(phase.k === 'run'); window.scrollTo({ top: 0 }) }, [phase.k, setBusy])
+  useEffect(() => () => setBusy(false), [setBusy])
+
+  const list = useMemo(() => passages.filter(x => x.lang === lang && !x.format && !x.group?.includes('word drills')), [passages, lang])
+  const papers = useMemo(() => list.map(x => makePaper(list, x.id, lang, level)!).filter(Boolean), [list, lang, level])
+  const qq = q.trim().toUpperCase()
+  const shown = papers.filter(x => !qq || x.code.includes(qq) || x.title.toUpperCase().includes(qq))
+  const lv = CTSP_LEVELS.find(l => l.kdph === level)!
+  const history = p.results.filter(r => r.ctsp).slice(-30).reverse()
+
+  const start = (paper: Paper) => setPhase({ k: 'run', paper, key: Date.now() })
+  const cfgOf = (paper: Paper): TestConfig => ({
+    lang: paper.lang, mode: 'exam', title: `CTSP ${paper.code} · ${paper.title}`, source: `ctsp:${paper.code}`, text: paper.text,
+    duration: MINUTES, allowBackspace: backspace, hideText: false, hidePassage: !onScreen, paper: !onScreen, showKeyboard: false, fontSize: p.settings.fontSize,
+  })
+  const done = (paper: Paper, typed: string, seconds: number) => {
+    const exp = splitWords(paper.text), got = splitWords(typed)
+    const { ops, notReached } = compareWords(exp, got, normFor(paper.lang))
+    const stats = computeStats(ops, notReached.length, exp.length, seconds, got.length)
+    const r: Result = { id: uid(), date: new Date().toISOString(), lang: paper.lang, mode: 'exam', source: `ctsp:${paper.code}`, title: `CTSP ${paper.code} · ${paper.title}`, stats, ctsp: scoreCtsp(paper, ops, typed) }
+    if (got.length > 0) updateProfile(pr => settle({ ...learnFromOps(pr, paper.lang, ops), results: [...pr.results, r] }, getState().cls))
+    setPhase({ k: 'result', paper, r, ops, notReached })
+  }
+
+  if (phase.k === 'run') return <Runner key={phase.key} cfg={cfgOf(phase.paper)} onDone={(t, s) => done(phase.paper, t, s)} onCancel={() => setPhase({ k: 'pick' })} />
+  if (phase.k === 'result') return <CtspResult {...phase} admin={admin} onRetry={() => start(phase.paper)} onBack={() => setPhase({ k: 'pick' })} />
+
+  return (
+    <div className="page">
+      <PageHead title="CTSP practice" icon="ctsp" tone="orange" sub="Chhattisgarh computer typing skill test — type the printed paper on screen in 15 minutes. Only correct key depressions count." />
+
+      <div className="ctsp-rules">
+        <div><Icon name="timer" size={16} /><b>{MINUTES} minutes</b><span>timer starts with your first key</span></div>
+        <div><Icon name="print" size={16} /><b>Printed paper</b><span>passage is not shown on screen</span></div>
+        <div><Icon name="keyboard" size={16} /><b>Key depressions</b><span>every key you press for a correct word counts</span></div>
+        <div><Icon name="target" size={16} /><b>Pass = 75%</b><span>of the paper typed correctly</span></div>
+      </div>
+
+      <div className="panel">
+        <div className="field"><span className="field-label"><Icon name="gauge" size={14} />Speed level</span>
+          <div className="choices">{CTSP_LEVELS.map(l => <button key={l.kdph} className={`choice ${level === l.kdph ? 'on' : ''}`} onClick={() => setLevel(l.kdph)}>
+            <span className="badge-ic tone-orange"><Icon name="gauge" size={16} /></span><b>{l.kdph.toLocaleString('en-IN')} KDPH</b>
+            <span className="muted">Paper ≈ {l.paper.toLocaleString('en-IN')} keys · pass {l.need.toLocaleString('en-IN')} correct</span><span className="muted small">{l.posts}</span></button>)}</div></div>
+        <div className="field"><span className="field-label"><Icon name="lang" size={14} />Language</span>
+          <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}><Icon name={l === 'en' ? 'font' : 'keyboard'} size={13} />{LANG_NAME[l]}</button>)}</div></div>
+        <div className="row gap wrap">
+          <label className="chk"><input type="checkbox" checked={backspace} onChange={e => setBackspace(e.target.checked)} /> Backspace allowed</label>
+          <label className="chk"><input type="checkbox" checked={onScreen} onChange={e => setOnScreen(e.target.checked)} /> No printout — show the paper on screen</label>
+        </div>
+      </div>
+
+      <div className="section-head"><div><h2><Icon name="passage" size={16} className="sec-ic" />Papers</h2>
+        <p className="muted small">{admin ? 'Print a paper and give it to the student. They open the same paper number here and press Start.' : 'Find the paper number printed on your sheet (top right), then press Start.'}</p></div>
+        <input className="inp" style={{ maxWidth: 240 }} placeholder="Paper number e.g. H5-1234" value={q} onChange={e => setQ(e.target.value)} />
+      </div>
+      {shown.length === 0 ? <div className="empty">No paper found{q ? ` for “${q}”` : ''}.</div> :
+        <div className="ctsp-list">
+          {groupsOf(shown.map(x => ({ ...list.find(y => y.id === x.startId)!, _paper: x }))).map(([g, ps]) => <div key={g} className="ctsp-group">
+            <h3 className="muted small">{g}</h3>
+            {ps.map(pp => { const x = (pp as unknown as { _paper: Paper })._paper; return (
+              <div key={x.code} className="ctsp-row">
+                <span className="ctsp-code">{x.code}</span>
+                <div className="ctsp-t"><b>{x.title}</b><span className="muted small">{x.kd.toLocaleString('en-IN')} keys{x.short ? ` · shorter than a full ${lv.kdph / 1000}k paper` : ''}</span></div>
+                {admin && <button className="btn sm" onClick={() => printPaper(x)}><Icon name="print" size={12} />Print</button>}
+                <button className="btn sm primary" onClick={() => start(x)}><Icon name="play" size={12} />Start</button>
+              </div>) })}
+          </div>)}
+        </div>}
+
+      {history.length > 0 && <>
+        <div className="section-head"><div><h2><Icon name="list" size={16} className="sec-ic" />My CTSP attempts</h2></div></div>
+        <table className="tbl"><thead><tr><th>Date</th><th>Paper</th><th>Level</th><th>Correct keys</th><th>Accuracy</th><th>Result</th></tr></thead>
+          <tbody>{history.map(r => { const c = r.ctsp!; return <tr key={r.id}>
+            <td>{new Date(r.date).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
+            <td><code>{c.code}</code></td><td>{c.level.toLocaleString('en-IN')}</td>
+            <td><b>{c.correctKd.toLocaleString('en-IN')}</b> / {c.need.toLocaleString('en-IN')}</td>
+            <td>{c.typedKd ? Math.round(c.correctKd / c.typedKd * 100) : 0}%</td>
+            <td>{c.pass ? <span className="badge ok">Pass</span> : <span className="badge bad">Not yet</span>}</td></tr> })}</tbody></table>
+      </>}
+    </div>
+  )
+}
+
+function CtspResult({ paper, r, ops, notReached, admin, onRetry, onBack }: { paper: Paper; r: Result; ops: Op[]; notReached: string[]; admin: boolean; onRetry: () => void; onBack: () => void }) {
+  const c = r.ctsp!, s = r.stats
+  const wrongKd = Math.max(0, c.typedKd - c.correctKd)
+  const acc = c.typedKd ? Math.round(c.correctKd / c.typedKd * 1000) / 10 : 0
+  const pct = Math.min(100, c.correctKd / c.need * 100)
+  const perHour = Math.round(c.correctKd / Math.max(1, s.seconds) * 3600)
+  const short = Math.max(0, c.need - c.correctKd)
+  return (
+    <div className="result">
+      <div className={`result-hero ${c.pass ? 'pass' : ''}`}>
+        <div className="rh-text" style={{ flex: 1 }}>
+          <h2><Icon name={c.pass ? 'trophy' : 'target'} size={20} /> {c.pass ? `Pass — ${c.level.toLocaleString('en-IN')} KDPH` : `Not passed yet — ${short.toLocaleString('en-IN')} more correct keys needed`}</h2>
+          <p>CTSP paper <b>{c.code}</b> · {LANG_NAME[r.lang]} · {paper.title}</p>
+          <div className="ctsp-bar"><i style={{ width: `${pct}%` }} /><span className="mark" style={{ left: '100%' }} /></div>
+          <p className="small"><b>{c.correctKd.toLocaleString('en-IN')}</b> correct key depressions of <b>{c.need.toLocaleString('en-IN')}</b> needed (75% of the paper)</p>
+          <div className="rh-chips">
+            <span className="stat-pill"><Icon name="target" size={13} /><b>{acc}%</b> keys correct</span>
+            <span className="stat-pill"><Icon name="bad" size={13} /><b>{s.mistakes}</b> word mistakes</span>
+            <span className="stat-pill"><Icon name="timer" size={13} /><b>{Math.floor(s.seconds / 60)}m {Math.round(s.seconds % 60)}s</b></span>
+          </div>
+        </div>
+      </div>
+      <div className="cards">
+        <div className="card"><div className="lbl"><Icon name="ok" size={13} />Correct keys</div><div className="val">{c.correctKd.toLocaleString('en-IN')}</div></div>
+        <div className="card"><div className="lbl"><Icon name="keyboard" size={13} />Keys typed</div><div className="val">{c.typedKd.toLocaleString('en-IN')}</div></div>
+        <div className={`card ${wrongKd ? 'bad' : ''}`}><div className="lbl"><Icon name="bad" size={13} />Keys wasted on mistakes</div><div className="val">{wrongKd.toLocaleString('en-IN')}</div></div>
+        <div className="card" title="Correct keys per hour at the speed you typed"><div className="lbl"><Icon name="gauge" size={13} />Your speed</div><div className="val">{s.seconds >= 60 ? <>{perHour.toLocaleString('en-IN')}<small> KDPH</small></> : '—'}</div></div>
+        <div className="card"><div className="lbl"><Icon name="spell" size={13} />Wrong / Missed / Extra words</div><div className="val">{s.wrong} / {s.missed} / {s.extra}</div></div>
+        <div className="card"><div className="lbl"><Icon name="passage" size={13} />Paper typed</div><div className="val">{Math.round(Math.min(c.typedKd, c.paperKd) / c.paperKd * 100)}<small>%</small></div></div>
+      </div>
+      <div className="row gap wrap">
+        <button className="btn primary" onClick={onRetry}><Icon name="retry" size={14} />Try this paper again</button>
+        <button className="btn" onClick={onBack}><Icon name="list" size={14} />Choose another paper</button>
+        {admin && <button className="btn ghost" onClick={() => printPaper(paper)}><Icon name="print" size={14} />Print this paper</button>}
+      </div>
+      <p className="muted small">How it is checked: your typing is matched word by word with the paper. Each correct word earns its key depressions (plus the space after it). Wrong, missed or extra words earn nothing — so a careful typist beats a fast, careless one.</p>
+      <CheckedWords ops={ops} notReached={notReached} lang={r.lang} />
+    </div>
+  )
+}

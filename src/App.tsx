@@ -13,12 +13,13 @@ import './looks.css'
 
 applyTheme(initialTheme())
 applyLook()
+import { Ctsp } from './ctsp'
 import { useProfile, useStore, setState, loadSavedFont, loadExtraFonts, saveFontFile, krutidevInstalled } from './lib/store'
 
 const GROUP_START: Record<string, string> = { home: 'Practice', progress: 'Track', settings: 'Account' }
 const SHORT: Record<string, string> = { mistakes: 'Mistakes', altcodes: 'Alt', library: 'Passages' }
 const TABS = [
-  ['home', 'Home'], ['practice', 'Test'], ['lessons', 'Lessons'], ['mistakes', 'My mistakes'],
+  ['home', 'Home'], ['practice', 'Test'], ['ctsp', 'CTSP'], ['lessons', 'Lessons'], ['mistakes', 'My mistakes'],
   ['library', 'Passages'], ['progress', 'Progress'], ['altcodes', 'Alt codes'], ['settings', 'Settings'], ['admin', 'Admin'],
 ] as const
 type Tab = typeof TABS[number][0] | 'login'
@@ -141,6 +142,7 @@ export default function App() {
           {tab === 'home' && <Home start={start} go={t => navTo(t as Tab)} />}
           {tab === 'practice' && <Practice initial={pending} clearInitial={() => setPending(null)} origin={origin}
             goBack={() => { const o = origin; setOrigin('practice'); go(o, { force: true }) }} setBusy={setBusy} />}
+          {tab === 'ctsp' && <Ctsp setBusy={setBusy} />}
           {tab === 'lessons' && <Lessons start={start} />}
           {tab === 'mistakes' && <Mistakes start={start} />}
           {tab === 'library' && <Library start={start} />}

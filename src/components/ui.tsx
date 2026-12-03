@@ -9,7 +9,7 @@ import {
   faDownload, faUpload, faUsers, faUser, faUserPlus, faBullhorn, faSliders, faFileLines, faRightFromBracket, faRightToBracket, faMoon, faSun,
   faFont, faLanguage, faListCheck, faCircleCheck, faCircleXmark, faCrosshairs, faStopwatch, faFlagCheckered, faXmark, faPaperPlane,
   faHighlighter, faBook, faClipboardCheck, faRepeat, faWandMagicSparkles, faChalkboardUser, faKey, faUserSlash, faEraser, faCirclePlus,
-  faArrowsRotate, faGauge, faPercent, faListOl, faCalendarDay, faMedal, faSpellCheck, faFileExport, faBars, faCircleInfo,
+  faArrowsRotate, faGauge, faPercent, faListOl, faCalendarDay, faMedal, faSpellCheck, faFileExport, faBars, faCircleInfo, faPrint, faClipboardList,
 } from '@fortawesome/free-solid-svg-icons'
 import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
 
@@ -25,7 +25,7 @@ const ICONS: Record<string, IconDefinition> = {
   focus: faCrosshairs, timer: faStopwatch, finish: faFlagCheckered, close: faXmark, send: faPaperPlane, highlight: faHighlighter, book: faBook,
   submit: faClipboardCheck, repeat: faRepeat, magic: faWandMagicSparkles, teacher: faChalkboardUser, key: faKey, disable: faUserSlash,
   eraser: faEraser, add: faCirclePlus, sync: faArrowsRotate, gauge: faGauge, percent: faPercent, list: faListOl, today: faCalendarDay,
-  whatsapp: faWhatsapp, medal: faMedal, spell: faSpellCheck, export: faFileExport, menu: faBars, info: faCircleInfo,
+  whatsapp: faWhatsapp, medal: faMedal, spell: faSpellCheck, export: faFileExport, menu: faBars, info: faCircleInfo, print: faPrint, ctsp: faClipboardList,
 }
 
 

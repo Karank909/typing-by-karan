@@ -17,6 +17,8 @@ export interface ClassCfg {
 
 export interface Result {
   id: string; date: string; lang: Lang; mode: Mode; source: string; title: string; stats: Stats
+  /** CTSP paper test: key depressions (keystrokes) */
+  ctsp?: { level: number; code: string; paperKd: number; typedKd: number; correctKd: number; need: number; pass: boolean }
 }
 export interface WeakWord { word: string; lang: Lang; wrong: number; streak: number; lastTyped: string; updated: string }
 

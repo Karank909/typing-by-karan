@@ -10,6 +10,8 @@ export interface TestConfig {
   duration: number // minutes, 0 = untimed
   allowBackspace: boolean; hideText: boolean; showKeyboard: boolean; fontSize: number
   hidePassage?: boolean
+  /** CTSP / printed paper: the passage is never shown on screen */
+  paper?: boolean
 }
 
 // tiny click / buzz sounds made with Web Audio (no files needed)
@@ -165,7 +167,7 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
             {learn && <label className="chk"><input type="checkbox" checked={highlight} onChange={() => { toggleHighlight(); taRef.current?.focus() }} /> Highlight right / wrong words<span className="sr">{highlight ? 'Highlight: On' : 'Highlight: Off'}</span></label>}
             <label className="chk"><input type="checkbox" checked={settings.liveStats} onChange={e => setSetting({ liveStats: e.target.checked })} /> Live speed &amp; errors</label>
             <label className="chk"><input type="checkbox" checked={settings.sound} onChange={e => setSetting({ sound: e.target.checked })} /> Key sounds</label>
-            <label className="chk"><input type="checkbox" checked={passageHidden} onChange={e => setPassageHidden(e.target.checked)} /> Hide passage (typing from book)</label>
+            {!cfg.paper && <label className="chk"><input type="checkbox" checked={passageHidden} onChange={e => setPassageHidden(e.target.checked)} /> Hide passage (typing from book)</label>}
           </div></details>
           <button className="btn primary" onClick={finish} disabled={!startedAt}><Icon name="finish" size={14} />Submit</button>
           <button className="btn ghost icon-btn" onClick={onCancel} title="Cancel test"><Icon name="close" size={16} /><span className="sr">Cancel</span></button>
@@ -173,7 +175,7 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
       </div>
       <div className="progress-line"><div style={{ width: `${Math.min(100, (curIndex / Math.max(1, words.length)) * 100)}%` }} /></div>
 
-      {passageHidden ? <div className="passage book-note"><span className="badge-ic tone-orange"><Icon name="book" /></span><span style={{ flex: 1 }}><b>Passage hidden — type from your book.</b><br /><span className="muted">Every word is checked when you submit.</span></span><button className="btn sm" onClick={() => setPassageHidden(false)}><Icon name="eye" size={13} />Show passage</button></div> :
+      {passageHidden ? <div className="passage book-note"><span className="badge-ic tone-orange"><Icon name="book" /></span><span style={{ flex: 1 }}><b>{cfg.paper ? 'Type from your printed paper.' : 'Passage hidden — type from your book.'}</b><br /><span className="muted">Every word is checked when you submit.</span></span>{!cfg.paper && <button className="btn sm" onClick={() => setPassageHidden(false)}><Icon name="eye" size={13} />Show passage</button>}</div> :
       <div ref={passRef} className={`passage big-pass ${kd} ${cfg.text.includes('\n') ? 'fmt' : ''}`} style={{ fontSize: fs }}>
         {tokens.map((t, k) => {
           if (t.w < 0) return t.s
