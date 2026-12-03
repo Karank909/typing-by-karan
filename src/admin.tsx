@@ -1,3 +1,4 @@
+import { SiteInfoPanel } from './siteAdmin'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, uid, type Lang, type ProfileData, type ClassCfg, type Passage } from './lib/store'
 import { adminReset, adminList, adminState, adminCreate, adminSetPassword, adminPassword, adminUpdate, adminDelete, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
@@ -25,7 +26,7 @@ const isToday = (iso?: string | null) => !!iso && new Date(iso).toDateString() =
 const genPassword = () => { const w = ['type', 'key', 'fast', 'star', 'desk', 'ink', 'book', 'page']; return w[Math.floor(Math.random() * w.length)] + (1000 + Math.floor(Math.random() * 9000)) }
 const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 14)
 
-type View = 'students' | 'add' | 'class' | 'unlock' | 'words' | 'passages' | 'reset'
+type View = 'students' | 'add' | 'class' | 'unlock' | 'words' | 'passages' | 'site' | 'reset'
 
 export function Admin() {
   const me = useCloud().me
@@ -42,7 +43,7 @@ export function Admin() {
     <div className="page">
       <PageHead title="Admin panel" icon="admin" tone="grad" sub="Your class — students, their progress, and the rules everyone follows." />
       <div className="admin-tabs">
-        {([['students', 'Students', 'users'], ['add', 'Add student', 'adduser'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage'], ['reset', 'Reset', 'eraser']] as [View, string, string][]).map(([k, n, ic]) =>
+        {([['students', 'Students', 'users'], ['add', 'Add student', 'adduser'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage'], ['site', 'Institute info', 'building'], ['reset', 'Reset', 'eraser']] as [View, string, string][]).map(([k, n, ic]) =>
           <button key={k} className={view === k ? 'on' : ''} onClick={() => { setView(k); setOpen(null) }}><Icon name={ic} size={14} />{n}</button>)}
       </div>
       {err && <div className="banner"><span>✖ {err}</span><button className="btn sm" onClick={reload}>Try again</button></div>}
@@ -53,6 +54,7 @@ export function Admin() {
       {view === 'unlock' && <UnlockRules />}
       {view === 'words' && (rows ? <WordTargets rows={rows} /> : <p className="muted">Loading students…</p>)}
       {view === 'passages' && <ClassPassages />}
+      {view === 'site' && <SiteInfoPanel />}
       {view === 'reset' && <ResetPanel rows={rows ?? []} onDone={reload} />}
     </div>
   )

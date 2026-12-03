@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Home, Practice, Lessons, Mistakes, Library, Progress, SettingsPage, AltCodes, PAGE_NAMES, applyTheme, applyLook, initialTheme, useTheme, type Starter } from './pages'
 import { Admin } from './admin'
-import { Login } from './login'
+import { PublicSite, type SitePage } from './site'
 import { initCloud, useCloud, logout, guestChosen } from './lib/cloud'
 import type { TestConfig } from './components/Runner'
 import { Icon } from './components/ui'
@@ -24,12 +24,14 @@ const TABS = [
 ] as const
 type Tab = typeof TABS[number][0] | 'login'
 const isTab = (s: string): s is Tab => s === 'login' || TABS.some(([k]) => k === s)
+const siteHash = (): SitePage => { const h = location.hash.replace('#', ''); return h === 'about' ? 'about' : h === 'login' ? 'login' : 'home' }
 const hashTab = (): Tab => { const h = location.hash.replace('#', ''); return isTab(h) ? h : 'home' }
 const LEAVE_MSG = 'Leave this test? Your typing so far will not be saved.'
 const BANNER_KEY = 'karan_typing_hide_font_banner'
 
 export default function App() {
   const [tab, setTabState] = useState<Tab>(hashTab)
+  const [sitePage, setSitePage] = useState<SitePage>(siteHash)
   const [pending, setPending] = useState<TestConfig | null>(null)
   const [origin, setOrigin] = useState<Tab>('practice')
   const [fontOk, setFontOk] = useState(true)
@@ -62,6 +64,7 @@ export default function App() {
   // browser back / forward buttons
   useEffect(() => {
     const onPop = () => {
+      setSitePage(siteHash())
       const t = hashTab()
       if (busy.current && !confirm(LEAVE_MSG)) { history.pushState(null, '', '#practice'); return }
       busy.current = false
@@ -94,8 +97,18 @@ export default function App() {
 
   if (cloud.status === 'loading') return <div className="login-wrap"><div className="muted">Loading…</div></div>
   // logged out (or first visit): a clean full-page login, no sidebar
-  if (!me && (tab === 'login' || !guestChosen())) return <Login canSkip onDone={() => navTo('home')}
-    corner={<button className="theme-btn corner" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />{theme === 'dark' ? 'Day' : 'Night'}</button>} />
+  // logged out: the public website (Home, About, Login); guests who chose free practice use the app
+  if (!me && (tab === 'login' || !guestChosen())) {
+    const page: SitePage = tab === 'login' ? 'login' : sitePage
+    const goSite = (pg: SitePage) => {
+      if (guestChosen() && pg !== 'login') { navTo('home'); return }
+      if (pg !== 'login' && tab === 'login') setTabState('home')
+      setSitePage(pg)
+      const h = '#' + (pg === 'home' ? 'welcome' : pg)
+      if (location.hash !== h) history.pushState(null, '', h)
+    }
+    return <PublicSite page={page} go={goSite} onLoggedIn={() => { setSitePage('home'); navTo('home') }} theme={theme} toggleTheme={() => setTheme(theme === 'dark' ? 'light' : 'dark')} />
+  }
 
   return (
     <div className="shell">

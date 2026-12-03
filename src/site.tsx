@@ -1,0 +1,259 @@
+import { useEffect, useState } from 'react'
+import { useSiteInfo, login, chooseGuest, useCloud, type SiteInfo } from './lib/cloud'
+import { Icon } from './components/ui'
+import './site.css'
+
+export type SitePage = 'home' | 'about' | 'login'
+export const BRAND = 'Karan Typing & Computer Institute'
+
+export const COURSES = [
+  { key: 'kruti', icon: 'keyboard', tone: 'brand', title: 'Hindi Typing — Kruti Dev', hi: 'हिंदी टाइपिंग (कृतिदेव 010)', desc: 'The Hindi font used in Chhattisgarh government typing tests. Remington keyboard, step-by-step from F and J to full speed.', tags: ['CG govt jobs', 'CTSP', 'Vyapam'] },
+  { key: 'remington', icon: 'keyboard', tone: 'teal', title: 'Hindi Typing — Remington Gail', hi: 'हिंदी यूनिकोड टाइपिंग (मंगल)', desc: 'Unicode Hindi with the typewriter keyboard, as used in CPCT, court and office work.', tags: ['CPCT', 'Court', 'Office'] },
+  { key: 'english', icon: 'font', tone: 'violet', title: 'English Typing', hi: 'अंग्रेज़ी टाइपिंग', desc: 'Correct finger placement, then speed — 30 to 40+ words per minute with high accuracy.', tags: ['SSC', 'Bank', 'Data entry'] },
+  { key: 'ctsp', icon: 'ctsp', tone: 'orange', title: 'CTSP Exam Preparation', hi: 'सीटीएसपी परीक्षा तैयारी', desc: '15-minute printed-paper tests at 5,000, 8,000 and 10,000 key depressions per hour, checked exactly like the real exam.', tags: ['Mock tests', 'Printed papers'] },
+  { key: 'computer', icon: 'laptop', tone: 'pink', title: 'Basic Computer Course', hi: 'बेसिक कंप्यूटर कोर्स', desc: 'Windows, MS Word, Excel, internet, email and filling online forms yourself — computer skills for every job.', tags: ['MS Office', 'Internet'] },
+] as const
+
+const DEFAULT_SERVICES = `Online forms for government jobs and exams (CG Vyapam, CGPSC and more)
+Admit card and result download
+Income, caste and residence certificate applications
+Print, scan, photocopy and lamination`
+
+const waLink = (n?: string, msg = 'Hello, I want to know about typing classes at Karan Typing & Computer Institute.') =>
+  n ? `https://wa.me/${n.replace(/\D/g, '').replace(/^(\d{10})$/, '91$1')}?text=${encodeURIComponent(msg)}` : ''
+const telLink = (n?: string) => n ? `tel:${n.replace(/[^\d+]/g, '')}` : ''
+
+function Contact({ info, compact }: { info: SiteInfo; compact?: boolean }) {
+  const has = info.phone || info.whatsapp || info.address || info.timings || info.email
+  if (!has) return <p className="s-muted">Address and phone number will be here soon. Classes start in January — follow us for the opening date.</p>
+  return (
+    <div className={`s-contact ${compact ? 'compact' : ''}`}>
+      {info.address && <div className="s-ci"><span className="s-ci-ic"><Icon name="pin" size={16} /></span><div><b>Address</b><p>{info.address}</p>{info.mapUrl && <a href={info.mapUrl} target="_blank" rel="noreferrer">Open in Google Maps <Icon name="arrow" size={11} /></a>}</div></div>}
+      {info.timings && <div className="s-ci"><span className="s-ci-ic"><Icon name="clock" size={16} /></span><div><b>Timings</b><p style={{ whiteSpace: 'pre-line' }}>{info.timings}</p></div></div>}
+      {info.phone && <div className="s-ci"><span className="s-ci-ic"><Icon name="phone" size={16} /></span><div><b>Phone</b><p><a href={telLink(info.phone)}>{info.phone}</a></p></div></div>}
+      {info.whatsapp && <div className="s-ci"><span className="s-ci-ic wa"><Icon name="whatsapp" size={17} /></span><div><b>WhatsApp</b><p><a href={waLink(info.whatsapp)} target="_blank" rel="noreferrer">{info.whatsapp}</a></p></div></div>}
+      {info.email && <div className="s-ci"><span className="s-ci-ic"><Icon name="mail" size={16} /></span><div><b>Email</b><p><a href={`mailto:${info.email}`}>{info.email}</a></p></div></div>}
+    </div>
+  )
+}
+
+function CtaButtons({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
+  return (
+    <div className="s-ctas">
+      {info.whatsapp
+        ? <a className="s-btn primary" href={waLink(info.whatsapp)} target="_blank" rel="noreferrer"><Icon name="whatsapp" size={16} />Ask on WhatsApp</a>
+        : info.phone ? <a className="s-btn primary" href={telLink(info.phone)}><Icon name="phone" size={15} />Call now</a>
+          : <a className="s-btn primary" href="#courses" onClick={e => { e.preventDefault(); document.getElementById('courses')?.scrollIntoView({ behavior: 'smooth' }) }}><Icon name="grad" size={15} />See courses</a>}
+      <button className="s-btn" onClick={() => go('login')}><Icon name="login" size={15} />Student login</button>
+    </div>
+  )
+}
+
+function Home({ info, go, guest }: { info: SiteInfo; go: (p: SitePage) => void; guest: () => void }) {
+  const courses = COURSES.filter(c => info.courses?.[c.key]?.show !== false)
+  const services = (info.services ?? DEFAULT_SERVICES).split('\n').map(s => s.trim()).filter(Boolean)
+  return <>
+    <section className="s-hero">
+      <div className="s-hero-text">
+        <span className="s-pill"><span className="dot" />{info.notice || 'Admissions open · New batch from January 2027'}</span>
+        <h1>Hindi &amp; English typing,<br /><span className="grad">the exam-ready way.</span></h1>
+        <p className="s-lead">Kruti Dev, Remington Gail and English typing for CTSP, CPCT and government jobs — taught in class, practised at home on our own website, every mistake checked.</p>
+        <CtaButtons info={info} go={go} />
+        <div className="s-hero-points">
+          <span><Icon name="tick" size={14} />Computer for every student</span>
+          <span><Icon name="tick" size={14} />Free online practice account</span>
+          <span><Icon name="tick" size={14} />Hindi &amp; English medium</span>
+        </div>
+      </div>
+      <div className="s-hero-art" aria-hidden="true">
+        <div className="s-window">
+          <div className="s-win-bar"><i /><i /><i /><span>CTSP practice · paper H5-5719</span></div>
+          <div className="s-win-body">
+            <p className="kd s-kd">Hkkjr ,d fo'kky ns'k gS A ;gk¡ vusd Hkk"kk,¡ cksyh tkrh gSa A</p>
+            <p className="s-typed"><span className="ok">भारत एक विशाल देश है।</span> <span className="ok">यहाँ अनेक</span> <span className="bad">भाषाए</span><span className="caret" /></p>
+            <div className="s-bars"><span style={{ width: '82%' }} /></div>
+            <div className="s-win-stats"><b>1,368</b> correct keys <em>of 1,250 needed</em></div>
+          </div>
+        </div>
+        <div className="s-float f1"><Icon name="target" size={14} /><b>98%</b> accuracy</div>
+        <div className="s-float f2"><Icon name="bolt" size={14} /><b>42</b> WPM</div>
+        <div className="s-float f3"><Icon name="trophy" size={14} />CTSP <b>Pass</b></div>
+        <img className="s-hero-logo" src="/brand/key128.png" alt="" />
+      </div>
+    </section>
+
+    <section className="s-strip">
+      <div><b>3</b><span>keyboards — Kruti Dev, Remington, English</span></div>
+      <div><b>80+</b><span>book passages to practise</span></div>
+      <div><b>15 min</b><span>CTSP mock tests on printed paper</span></div>
+      <div><b>24×7</b><span>practice from home on our website</span></div>
+    </section>
+
+    <section className="s-sec" id="courses">
+      <div className="s-head"><span className="s-kicker">Courses</span><h2>What you can learn</h2><p>Choose one course or combine them. Every course has daily practice and regular tests.</p></div>
+      <div className="s-courses">
+        {courses.map(c => { const ci = info.courses?.[c.key]; return (
+          <article key={c.key} className={`s-course s-tone-${c.tone}`}>
+            <span className="s-c-ic"><Icon name={c.icon} size={20} /></span>
+            <h3>{c.title}</h3><p className="s-hi">{c.hi}</p>
+            <p>{c.desc}</p>
+            <div className="s-tags">{c.tags.map(t => <span key={t}>{t}</span>)}</div>
+            {(ci?.fee || ci?.duration) && <div className="s-fee">{ci?.duration && <span><Icon name="clock" size={12} />{ci.duration}</span>}{ci?.fee && <b>{ci.fee}</b>}</div>}
+          </article>) })}
+      </div>
+    </section>
+
+    <section className="s-sec s-how">
+      <div className="s-head"><span className="s-kicker">How we teach</span><h2>Accuracy first, speed follows</h2></div>
+      <div className="s-steps">
+        <div><span>1</span><h3>Right fingers from day one</h3><p>Lessons start with F and J and add a few keys at a time, so you never learn bad habits.</p></div>
+        <div><span>2</span><h3>Practice at home too</h3><p>Every student gets a login to our typing website — lessons, book passages and tests on any computer.</p></div>
+        <div><span>3</span><h3>Every mistake checked</h3><p>The website marks each wrong, missed or extra word and builds a drill from your own mistakes.</p></div>
+        <div><span>4</span><h3>Real exam practice</h3><p>Timed CTSP-style tests from printed papers, scored in key depressions just like the real exam.</p></div>
+      </div>
+    </section>
+
+    <section className="s-sec s-split">
+      <div className="s-head left"><span className="s-kicker">Online services</span><h2>Forms &amp; online work, done right</h2><p>Our counter also helps with online applications — no running around, no wrong entries.</p></div>
+      <ul className="s-services">{services.map(s => <li key={s}><Icon name="form" size={15} />{s}</li>)}</ul>
+    </section>
+
+    <section className="s-sec s-practice">
+      <div className="s-practice-in">
+        <div><span className="s-kicker light">Try it now</span><h2>Practise free on our typing website</h2>
+          <p>Kruti Dev, Remington Gail and English tests with instant results — no account needed to try.</p></div>
+        <div className="s-ctas"><button className="s-btn white" onClick={guest}><Icon name="play" size={14} />Start free practice</button><button className="s-btn ghost-w" onClick={() => go('login')}><Icon name="login" size={14} />Student login</button></div>
+      </div>
+    </section>
+
+    <section className="s-sec" id="contact">
+      <div className="s-head"><span className="s-kicker">Visit us</span><h2>Contact &amp; timings</h2></div>
+      <div className="s-contact-card"><Contact info={info} /><CtaButtons info={info} go={go} /></div>
+    </section>
+  </>
+}
+
+function About({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
+  return <>
+    <section className="s-page-hero">
+      <span className="s-kicker">About us</span>
+      <h1>{BRAND}</h1>
+      <p className="s-lead">{info.about || 'A small, focused institute for Hindi and English typing and basic computer skills — built to help students clear typing tests for government jobs.'}</p>
+    </section>
+    <section className="s-sec s-about">
+      <div className="s-about-card">
+        <img src="/brand/key128.png" alt="" />
+        <div><h2>From Karan</h2>
+          <p style={{ whiteSpace: 'pre-line' }}>{info.aboutKaran || `Typing tests decide many government jobs — but most students only practise speed and lose marks on small mistakes. I started this institute to teach typing properly: correct fingers, Kruti Dev and Remington keyboards, and real exam practice.
+
+I also built our own typing website so every student can practise at home and see exactly where they go wrong.`}</p>
+          <p className="s-sign">— Karan</p></div>
+      </div>
+      <div className="s-values">
+        <div><Icon name="target" size={18} /><h3>Accuracy first</h3><p>Typing tests count correct work. We train you to be careful before fast.</p></div>
+        <div><Icon name="teach" size={18} /><h3>Personal attention</h3><p>Small batches, so every student's progress is watched and corrected.</p></div>
+        <div><Icon name="homepc" size={18} /><h3>Practice anywhere</h3><p>Your own login to our website — practise at home, results saved online.</p></div>
+        <div><Icon name="award" size={18} /><h3>Exam focused</h3><p>CTSP, CPCT and Vyapam typing patterns, timed and checked like the real test.</p></div>
+      </div>
+    </section>
+    <section className="s-sec">
+      <div className="s-head"><span className="s-kicker">Questions</span><h2>Good to know</h2></div>
+      <div className="s-faq">
+        <details><summary>Do I need my own computer?</summary><p>No. Practice computers are available at the institute. If you have a computer or laptop at home, you can also practise on our website.</p></details>
+        <details><summary>I have never typed before. Can I join?</summary><p>Yes. Lessons start from the home keys (F and J) and go step by step.</p></details>
+        <details><summary>Which Hindi typing should I learn — Kruti Dev or Remington Gail?</summary><p>For most Chhattisgarh government typing tests (including CTSP) learn Kruti Dev. For CPCT and Unicode office work, Remington Gail. Both use the same typewriter keyboard, so learning one helps the other.</p></details>
+        <details><summary>How long does it take?</summary><p>With daily practice most students are comfortable in 2–3 months; reaching exam speed depends on regular practice.</p></details>
+        <details><summary>What are the fees and timings?</summary><p>{info.timings ? `Timings: ${info.timings}. ` : ''}Contact us for the current fees and batch timings.</p></details>
+      </div>
+    </section>
+    <section className="s-sec" id="contact">
+      <div className="s-contact-card"><Contact info={info} /><CtaButtons info={info} go={go} /></div>
+    </section>
+  </>
+}
+
+function LoginPage({ onDone, guest }: { onDone: () => void; guest: () => void }) {
+  const err0 = useCloud().error
+  const [u, setU] = useState('')
+  const [p, setP] = useState('')
+  const [show, setShow] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(err0)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr('')
+    try { await login(u, p); onDone() } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
+  }
+  return (
+    <section className="s-login">
+      <div className="s-login-art">
+        <img src="/brand/key128.png" alt="" />
+        <h2>Student practice portal</h2>
+        <p>Log in to continue your lessons, tests and CTSP practice.</p>
+        <ul>
+          <li><Icon name="tick" size={14} />Your progress saved online</li>
+          <li><Icon name="tick" size={14} />Lessons from F J to full speed</li>
+          <li><Icon name="tick" size={14} />Every mistake marked</li>
+          <li><Icon name="tick" size={14} />CTSP printed-paper tests</li>
+        </ul>
+      </div>
+      <form className="s-login-form" onSubmit={submit}>
+        <h1>Welcome back</h1>
+        <p className="s-muted">Use the username and password Karan gave you.</p>
+        <label className="s-field"><span>Username</span>
+          <span className="s-inp"><Icon name="user" size={14} /><input value={u} onChange={e => setU(e.target.value.toLowerCase().replace(/\s/g, ''))} autoComplete="username" autoCapitalize="off" autoFocus required placeholder="e.g. priya" /></span></label>
+        <label className="s-field"><span>Password</span>
+          <span className="s-inp"><Icon name="key" size={14} /><input type={show ? 'text' : 'password'} value={p} onChange={e => setP(e.target.value)} autoComplete="current-password" required placeholder="••••••" />
+            <button type="button" className="s-eye" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'}><Icon name={show ? 'eyeoff' : 'eye'} size={15} /></button></span></label>
+        {err && <p className="s-err"><Icon name="bad" size={14} /> {err}</p>}
+        <button className="s-btn primary block" disabled={busy || !u || !p}><Icon name="login" size={15} />{busy ? 'Logging in…' : 'Log in'}</button>
+        <p className="s-muted small">Forgot your password? Ask Karan to reset it.</p>
+        <div className="s-or"><span>or</span></div>
+        <button type="button" className="s-btn block" onClick={guest}><Icon name="play" size={13} />Practise without an account</button>
+      </form>
+    </section>
+  )
+}
+
+export function PublicSite({ page, go, onLoggedIn, theme, toggleTheme }: { page: SitePage; go: (p: SitePage) => void; onLoggedIn: () => void; theme: string; toggleTheme: () => void }) {
+  const info = useSiteInfo()
+  const [menu, setMenu] = useState(false)
+  useEffect(() => { setMenu(false); window.scrollTo({ top: 0 }); document.title = (page === 'about' ? 'About · ' : page === 'login' ? 'Student login · ' : '') + BRAND + (page === 'home' ? ' — Hindi & English typing, Bhilai' : '') }, [page])
+  const guest = () => { chooseGuest(); onLoggedIn() }
+  const link = (p: SitePage, label: string) => <a href={`#${p === 'home' ? 'welcome' : p}`} className={page === p ? 'on' : ''} onClick={e => { e.preventDefault(); go(p) }}>{label}</a>
+  return (
+    <div className="site">
+      <header className="s-nav">
+        <a className="s-brand" href="#welcome" onClick={e => { e.preventDefault(); go('home') }}>
+          <img src="/brand/key128.png" alt="" /><span><b>KARAN</b><small>Typing &amp; Computer Institute</small></span></a>
+        <nav className={menu ? 'open' : ''}>
+          {link('home', 'Home')}
+          <a href="#courses" onClick={e => { e.preventDefault(); if (page !== 'home') go('home'); setTimeout(() => document.getElementById('courses')?.scrollIntoView({ behavior: 'smooth' }), 60); setMenu(false) }}>Courses</a>
+          {link('about', 'About')}
+          <a href="#contact" onClick={e => { e.preventDefault(); setMenu(false); document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) }}>Contact</a>
+          <button className="s-theme" onClick={toggleTheme} aria-label="Day / night"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} /></button>
+          {page !== 'login' && <button className="s-btn primary sm" onClick={() => go('login')}><Icon name="login" size={13} />Login</button>}
+        </nav>
+        <button className="s-burger" onClick={() => setMenu(m => !m)} aria-label="Menu"><Icon name={menu ? 'close' : 'menu'} size={18} /></button>
+      </header>
+      <main className="s-main">
+        {page === 'home' && <Home info={info} go={go} guest={guest} />}
+        {page === 'about' && <About info={info} go={go} />}
+        {page === 'login' && <LoginPage onDone={onLoggedIn} guest={guest} />}
+      </main>
+      <footer className="s-foot">
+        <div className="s-foot-in">
+          <div className="s-brand"><img src="/brand/key128.png" alt="" /><span><b>KARAN</b><small>Typing &amp; Computer Institute</small></span></div>
+          <p className="s-muted">{info.address || 'Bhilai, Chhattisgarh'}</p>
+          <div className="s-social">
+            {info.whatsapp && <a href={waLink(info.whatsapp)} target="_blank" rel="noreferrer" aria-label="WhatsApp"><Icon name="whatsapp" size={16} /></a>}
+            {info.phone && <a href={telLink(info.phone)} aria-label="Call"><Icon name="phone" size={14} /></a>}
+            {info.instagram && <a href={info.instagram} target="_blank" rel="noreferrer" aria-label="Instagram"><Icon name="instagram" size={16} /></a>}
+            {info.youtube && <a href={info.youtube} target="_blank" rel="noreferrer" aria-label="YouTube"><Icon name="youtube" size={16} /></a>}
+          </div>
+        </div>
+        <p className="s-copy">© {new Date().getFullYear()} {BRAND}</p>
+      </footer>
+      {info.whatsapp && <a className="s-wa-fab" href={waLink(info.whatsapp)} target="_blank" rel="noreferrer" aria-label="Chat on WhatsApp"><Icon name="whatsapp" size={26} /></a>}
+    </div>
+  )
+}

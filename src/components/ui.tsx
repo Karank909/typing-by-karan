@@ -10,8 +10,9 @@ import {
   faFont, faLanguage, faListCheck, faCircleCheck, faCircleXmark, faCrosshairs, faStopwatch, faFlagCheckered, faXmark, faPaperPlane,
   faHighlighter, faBook, faClipboardCheck, faRepeat, faWandMagicSparkles, faChalkboardUser, faKey, faUserSlash, faEraser, faCirclePlus,
   faArrowsRotate, faGauge, faPercent, faListOl, faCalendarDay, faMedal, faSpellCheck, faFileExport, faBars, faCircleInfo, faPrint, faClipboardList,
+  faPhone, faLocationDot, faEnvelope, faLaptop, faIdCard, faUserGraduate, faMapLocationDot, faAward, faHouseLaptop, faQuoteLeft, faBuilding,
 } from '@fortawesome/free-solid-svg-icons'
-import { faWhatsapp } from '@fortawesome/free-brands-svg-icons'
+import { faWhatsapp, faInstagram, faYoutube } from '@fortawesome/free-brands-svg-icons'
 
 /** Font Awesome icons used across the app, by short name. */
 const ICONS: Record<string, IconDefinition> = {
@@ -25,7 +26,8 @@ const ICONS: Record<string, IconDefinition> = {
   focus: faCrosshairs, timer: faStopwatch, finish: faFlagCheckered, close: faXmark, send: faPaperPlane, highlight: faHighlighter, book: faBook,
   submit: faClipboardCheck, repeat: faRepeat, magic: faWandMagicSparkles, teacher: faChalkboardUser, key: faKey, disable: faUserSlash,
   eraser: faEraser, add: faCirclePlus, sync: faArrowsRotate, gauge: faGauge, percent: faPercent, list: faListOl, today: faCalendarDay,
-  whatsapp: faWhatsapp, medal: faMedal, spell: faSpellCheck, export: faFileExport, menu: faBars, info: faCircleInfo, print: faPrint, ctsp: faClipboardList,
+  whatsapp: faWhatsapp, instagram: faInstagram, youtube: faYoutube, medal: faMedal, spell: faSpellCheck, export: faFileExport, menu: faBars, info: faCircleInfo, print: faPrint, ctsp: faClipboardList,
+  phone: faPhone, pin: faLocationDot, mail: faEnvelope, laptop: faLaptop, form: faFileLines, idcard: faIdCard, grad: faUserGraduate, teach: faChalkboardUser, map: faMapLocationDot, award: faAward, homepc: faHouseLaptop, tick: faCircleCheck, quote: faQuoteLeft, building: faBuilding, arrow: faArrowRight,
 }
 
 

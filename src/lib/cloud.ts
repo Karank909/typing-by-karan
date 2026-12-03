@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useSyncExternalStore, useEffect, useState } from 'react'
 import { createClient } from '@supabase/supabase-js'
 import { getState, setState, subscribe, normalizeProfile, emptyProfile, type ProfileData, type ClassCfg, type Lang } from './store'
 import { courseFor } from './coach'
@@ -260,3 +260,41 @@ export const adminSetPassword = (id: string, pw: string) => rpc('admin_set_passw
 export const adminUpdate = (id: string, a: { full_name: string; batch: string; phone: string; active: boolean }) =>
   rpc('admin_update_user', { p_user: id, p_full_name: a.full_name, p_batch: a.batch, p_phone: a.phone, p_active: a.active })
 export const adminDelete = (id: string) => rpc('admin_delete_user', { p_user: id })
+
+// ---------- public institute info (shown on the public website, edited by the admin) ----------
+export interface CourseInfo { show?: boolean; fee?: string; duration?: string }
+export interface SiteInfo {
+  notice?: string; phone?: string; whatsapp?: string; email?: string; address?: string; mapUrl?: string
+  timings?: string; about?: string; aboutKaran?: string; instagram?: string; youtube?: string
+  services?: string; courses?: Record<string, CourseInfo>
+}
+const SITE_KEY = 'tbk-site-info'
+let siteCache: SiteInfo | null = (() => { try { return JSON.parse(localStorage.getItem(SITE_KEY) || 'null') } catch { return null } })()
+const siteSubs = new Set<() => void>()
+export async function fetchSiteInfo(): Promise<SiteInfo> {
+  const { data, error } = await sb.from('site_info').select('data').eq('id', 1).maybeSingle()
+  if (error) throw new Error(error.message)
+  siteCache = (data?.data ?? {}) as SiteInfo
+  try { localStorage.setItem(SITE_KEY, JSON.stringify(siteCache)) } catch { /* ignore */ }
+  siteSubs.forEach(f => f())
+  return siteCache
+}
+export async function saveSiteInfo(d: SiteInfo) {
+  const { error } = await sb.from('site_info').update({ data: d, updated_at: new Date().toISOString() }).eq('id', 1)
+  if (error) throw new Error(error.message)
+  siteCache = d
+  try { localStorage.setItem(SITE_KEY, JSON.stringify(d)) } catch { /* ignore */ }
+  siteSubs.forEach(f => f())
+}
+/** Institute info, cached; refreshed from the server once per page load. */
+export function useSiteInfo(): SiteInfo {
+  const [, force] = useState(0)
+  useEffect(() => {
+    const f = () => force(x => x + 1)
+    siteSubs.add(f)
+    if (!siteFetched) { siteFetched = true; fetchSiteInfo().catch(() => { /* offline: keep cache */ }) }
+    return () => { siteSubs.delete(f) }
+  }, [])
+  return siteCache ?? {}
+}
+let siteFetched = false

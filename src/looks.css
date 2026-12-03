@@ -362,3 +362,9 @@ main { max-width: 1680px; }
 .logo .wordmark b { letter-spacing: .04em; }
 .logo .logo-sub { font-size: 11px; white-space: nowrap; }
 .side-foot .theme-btn { white-space: nowrap; }
+.site-admin .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; }
+.site-admin .h-sub.sm { font-size: 15px; margin: 18px 0 6px; }
+.site-courses { display: grid; gap: 8px; }
+.site-course-row { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; align-items: center; }
+.sticky-save { position: sticky; bottom: 0; padding: 12px 0; background: var(--panel); }
+@media (max-width: 700px) { .site-admin .grid2, .site-course-row { grid-template-columns: 1fr; } }
