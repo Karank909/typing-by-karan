@@ -297,33 +297,9 @@ function LoginPage({ onDone, info, go }: { onDone: () => void; info: SiteInfo; g
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState?.('CapsLock') ?? false)
   const forgot = waLink(info.whatsapp, `Hello Karan, I forgot my typing website password. My username is: ${u || '…'}`)
   return (
-    <section className="lg">
-      <aside className="lg-art" style={bg(ph(info, 'login'))}>
-        <div className="lg-art-top">
-          <img src="/brand/key128.png" alt="" />
-          <div><b>KARAN</b><small>Typing &amp; Computer Institute</small></div>
-        </div>
-        <div className="lg-art-mid">
-          <span className="lg-chip"><span className="dot" />Student portal · छात्र लॉगिन</span>
-          <h2>Practise every day.<br /><span>See every mistake.</span></h2>
-          <p>Your lessons, tests, CTSP papers and daily progress — in one place, saved online.</p>
-          <div className="lg-mock" aria-hidden="true">
-            <div className="lg-mock-row"><span className="lg-mock-ic"><Icon name="ctsp" size={14} /></span><div><b>CTSP paper H5-5719</b><small>Kruti Dev · 5,000 KDPH</small></div><em className="ok">Pass</em></div>
-            <div className="lg-mock-bar"><i style={{ width: '86%' }} /></div>
-            <div className="lg-mock-stats"><span><b>1,368</b> correct keys</span><span><b>98%</b> accuracy</span><span><b>42</b> WPM</span></div>
-          </div>
-        </div>
-        <ul className="lg-feats">
-          <li><Icon name="tick" size={14} />Lessons from F J to full speed</li>
-          <li><Icon name="tick" size={14} />Every wrong word marked</li>
-          <li><Icon name="tick" size={14} />Kruti Dev · Remington · English</li>
-        </ul>
-      </aside>
-
-      <div className="lg-main">
-        <form className="lg-form" onSubmit={submit} noValidate>
-          <div className="lg-brand-m"><img src="/brand/key128.png" alt="" /><div><b>KARAN</b><small>Typing &amp; Computer Institute</small></div></div>
-          <h1>Student login</h1>
+    <section className="adm-login">
+        <form className="lg-form adm-card" onSubmit={submit} noValidate>
+          <div className="adm-top"><img className="stu-logo" src="/brand/key128.png" alt="" /><div><b>Student login</b><small>{BRAND}</small></div></div>
           <p className="lg-sub">Welcome back! Use the username and password given by Karan.</p>
 
           <label className="lg-field" htmlFor="lg-user"><span>Username</span></label>
@@ -355,7 +331,6 @@ function LoginPage({ onDone, info, go }: { onDone: () => void; info: SiteInfo; g
         </form>
         <p className="lg-admin"><Icon name="admin" size={13} />Are you the admin? <a href="#admin-login" onClick={e => { e.preventDefault(); go('admin') }}>Admin login</a></p>
         <p className="lg-foot">© {new Date().getFullYear()} {BRAND} · <a href="#welcome" onClick={e => { e.preventDefault(); go('home') }}>Home</a> · <a href="#about" onClick={e => { e.preventDefault(); go('about') }}>About</a></p>
-      </div>
     </section>
   )
 }
