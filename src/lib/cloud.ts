@@ -349,7 +349,8 @@ export async function recheckAccess() {
 }
 
 // ---------- admin: fees ----------
-export interface Payment { id: number; user_id: string; amount: number; months: number; paid_on: string; until: string | null; note: string; created_at: string }
+export type PayMode = 'Cash' | 'UPI' | 'Card' | 'Bank transfer' | 'Other'
+export interface Payment { id: number; user_id: string; amount: number; months: number; paid_on: string; until: string | null; note: string; created_at: string; mode: PayMode; receipt_no: string | null }
 export async function adminPayments(userId?: string): Promise<Payment[]> {
   let q = sb.from('fee_payments').select('*').order('paid_on', { ascending: false }).order('id', { ascending: false })
   if (userId) q = q.eq('user_id', userId)
@@ -357,7 +358,13 @@ export async function adminPayments(userId?: string): Promise<Payment[]> {
   if (error) throw new Error(friendlyError(error))
   return (data ?? []) as Payment[]
 }
-export const adminAddPayment = (userId: string, o: { amount: number; months: number; until?: string | null; note?: string; paidOn?: string }) =>
-  rpc('admin_add_payment', { p_user: userId, p_amount: o.amount, p_months: o.months, p_until: o.until ?? null, p_note: o.note ?? '', p_paid_on: o.paidOn ?? null }) as Promise<string>
+export const adminAddPayment = (userId: string, o: { amount: number; months: number; until?: string | null; note?: string; paidOn?: string; mode?: PayMode }) =>
+  rpc('admin_add_payment', { p_user: userId, p_amount: o.amount, p_months: o.months, p_until: o.until ?? null, p_note: o.note ?? '', p_paid_on: o.paidOn ?? null, p_mode: o.mode ?? 'Cash' }) as Promise<{ id: number; until: string; receipt_no: string }>
+/** A student's own payments (receipts) — readable by that student. */
+export async function myPayments(): Promise<Payment[]> {
+  const me = cs.me; if (!me) return []
+  const { data } = await sb.from('fee_payments').select('*').eq('user_id', me.id).order('paid_on', { ascending: false }).order('id', { ascending: false })
+  return (data ?? []) as Payment[]
+}
 export const adminSetFeesUntil = (userId: string, until: string | null) => rpc('admin_set_fees_until', { p_user: userId, p_until: until })
 export const adminDeletePayment = (id: number) => rpc('admin_delete_payment', { p_id: id })

@@ -438,3 +438,12 @@ html[data-theme='dark'] .fee-badge.ok { color: #86efac; } html[data-theme='dark'
 .bt-form { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; align-items: end; }
 @media (max-width: 1000px) { .bt-form { grid-template-columns: repeat(3, 1fr); } } @media (max-width: 560px) { .bt-form { grid-template-columns: 1fr 1fr; } }
 .bt-hours span:last-child { transform: translateX(-100%); border-left: 0; border-right: 1px dashed var(--line); padding: 0 3px 0 0; }
+
+/* ---------- fees & bills ---------- */
+.receipt-ready { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 10px 0; padding: 10px 12px; border-radius: 10px;
+  background: color-mix(in srgb, var(--good, #16a34a) 12%, transparent); border: 1px solid color-mix(in srgb, var(--good, #16a34a) 35%, transparent); }
+.receipt-ready span { flex: 1; min-width: 180px; }
+.fee-tbl code { font-size: .82em; white-space: nowrap; }
+.fee-tbl td.nowrap, .nowrap { white-space: nowrap; }
+.small-val { font-size: 1.05rem !important; }
+.my-fees { margin-top: 16px; }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useCloud, logout, recheckAccess, feeInfo, fmtDate, todayIST, useSiteInfo, adminPayments, adminAddPayment, adminSetFeesUntil, adminDeletePayment, type Payment, type FeeInfo } from './lib/cloud'
+import { useCloud, logout, recheckAccess, feeInfo, fmtDate, todayIST, useSiteInfo, adminPayments, adminAddPayment, adminSetFeesUntil, adminDeletePayment, type Payment, type FeeInfo, type PayMode } from './lib/cloud'
+import { printReceipt, type ReceiptStudent } from './bills'
 import { Icon } from './components/ui'
 
 const wa = (n?: string, msg = '') => n ? `https://wa.me/${n.replace(/\D/g, '').replace(/^(\d{10})$/, '91$1')}?text=${encodeURIComponent(msg)}` : ''
@@ -58,8 +59,12 @@ export function FeeBadge({ f }: { f: FeeInfo }) {
 }
 
 /** Admin → student page: fees status, record payment, activate / pause, history. */
-export function FeesPanel({ userId, name, until, onChange }: { userId: string; name: string; until: string | null | undefined; onChange: () => void }) {
+export function FeesPanel({ userId, name, until, onChange, student }: { userId: string; name: string; until: string | null | undefined; onChange: () => void; student?: ReceiptStudent }) {
   const f = feeInfo(until ?? null)
+  const info = useSiteInfo()
+  const stu: ReceiptStudent = student ?? { full_name: name, username: '' }
+  const [mode, setMode] = useState<PayMode>('Cash')
+  const [last, setLast] = useState<Payment | null>(null)
   const [list, setList] = useState<Payment[] | null>(null)
   const [amount, setAmount] = useState('')
   const [months, setMonths] = useState(1)
@@ -89,8 +94,15 @@ export function FeesPanel({ userId, name, until, onChange }: { userId: string; n
         <label className="field"><span className="field-label">Fee covers</span>
           <select className="inp" value={months} onChange={e => setMonths(+e.target.value)}>{[1, 2, 3, 4, 6, 12].map(m => <option key={m} value={m}>{m} month{m > 1 ? 's' : ''}</option>)}</select></label>
         <label className="field"><span className="field-label">Paid on</span><input className="inp" type="date" value={paidOn} max={todayIST()} onChange={e => setPaidOn(e.target.value)} /></label>
-        <label className="field"><span className="field-label">Note (optional)</span><input className="inp" placeholder="Cash / UPI / receipt no." value={note} onChange={e => setNote(e.target.value)} /></label>
-        <button className="btn primary" disabled={busy} onClick={() => act(async () => { const u = await adminAddPayment(userId, { amount: +amount || 0, months, note, paidOn }); setAmount(''); setNote(''); setManual(u) }, `Payment saved — ${name} is active.`)}>
+        <label className="field"><span className="field-label">Paid by</span>
+          <select className="inp fee-mode" value={mode} onChange={e => setMode(e.target.value as PayMode)}>{(['Cash', 'UPI', 'Card', 'Bank transfer', 'Other'] as PayMode[]).map(m => <option key={m}>{m}</option>)}</select></label>
+        <label className="field"><span className="field-label">Note (optional)</span><input className="inp" placeholder="e.g. UPI ref no." value={note} onChange={e => setNote(e.target.value)} /></label>
+        <button className="btn primary" disabled={busy || !(+amount > 0)} title={+amount > 0 ? '' : 'Enter the amount first'} onClick={() => act(async () => {
+          const amt = +amount, pd = paidOn || todayIST()
+          const u = await adminAddPayment(userId, { amount: amt, months, note, paidOn: pd, mode })
+          setLast({ id: u.id, user_id: userId, amount: amt, months, paid_on: pd, until: u.until, note, created_at: new Date().toISOString(), mode, receipt_no: u.receipt_no })
+          setAmount(''); setNote(''); setManual(u.until)
+        }, `Payment saved — ${name} is active.`)}>
           <Icon name="check" size={14} />Record payment</button>
       </div>
       <p className="muted small">The months are added after the current end date (or from today if already expired), so paying early never loses days.</p>
@@ -102,14 +114,17 @@ export function FeesPanel({ userId, name, until, onChange }: { userId: string; n
         {f.ok && <button className="btn sm ghost danger" disabled={busy} onClick={() => confirm(`Pause ${name}'s access now?`) && act(() => adminSetFeesUntil(userId, addDays(todayIST(), -1)), 'Access paused.')}><Icon name="lock" size={12} />Pause access now</button>}
       </div>
       {msg && <p className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</p>}
+      {last && <div className="receipt-ready"><Icon name="ok" size={15} /><span>Receipt <b>{last.receipt_no}</b> is ready — ₹{last.amount.toLocaleString('en-IN')} ({last.mode}).</span>
+        <button className="btn sm primary" onClick={() => printReceipt(last, stu, info)}><Icon name="print" size={12} />Print receipt</button>
+        <button className="link small" onClick={() => setLast(null)}>Close</button></div>}
 
       <h4 className="h-sub sm">Payment history {list && list.length > 0 && <span className="muted small">· total ₹{total.toLocaleString('en-IN')}</span>}</h4>
       {list === null ? <p className="muted small">Loading…</p> : list.length === 0 ? <p className="muted small">No payments recorded yet.</p> :
-        <table className="tbl fee-tbl"><thead><tr><th>Paid on</th><th>Amount</th><th>Covers</th><th>Valid till</th><th>Note</th><th /></tr></thead>
+        <table className="tbl fee-tbl"><thead><tr><th>Receipt</th><th>Paid on</th><th>Amount</th><th>Covers</th><th>Valid till</th><th>Note</th><th /></tr></thead>
           <tbody>{list.map(p => <tr key={p.id}>
-            <td>{fmtDate(p.paid_on)}</td><td><b>₹{p.amount.toLocaleString('en-IN')}</b></td><td>{p.months ? `${p.months} month${p.months > 1 ? 's' : ''}` : '—'}</td>
+            <td><code>{p.receipt_no ?? '—'}</code></td><td>{fmtDate(p.paid_on)}</td><td><b>₹{p.amount.toLocaleString('en-IN')}</b> <span className="muted small">{p.mode}</span></td><td>{p.months ? `${p.months} month${p.months > 1 ? 's' : ''}` : '—'}</td>
             <td>{p.until ? fmtDate(p.until) : '—'}</td><td className="muted">{p.note}</td>
-            <td><button className="link danger" title="Delete this entry (does not change the access date)" onClick={() => confirm('Delete this payment entry? The access date stays as it is — change it by hand if needed.') && act(() => adminDeletePayment(p.id), 'Entry deleted.')}><Icon name="trash" size={12} /></button></td>
+            <td className="nowrap"><button className="btn ghost sm" title="Print this receipt" onClick={() => printReceipt(p, stu, info)}><Icon name="print" size={12} /></button> <button className="link danger" title="Delete this entry (does not change the access date)" onClick={() => confirm('Delete this payment entry? The access date stays as it is — change it by hand if needed.') && act(() => adminDeletePayment(p.id), 'Entry deleted.')}><Icon name="trash" size={12} /></button></td>
           </tr>)}</tbody></table>}
     </div>
   )

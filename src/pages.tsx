@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { MyFees } from './bills'
 import { BUILTIN, buildBank } from './data'
 import {
   useProfile, useLang, useStore, updateProfile, editPassage, resetPassage, setState, getState, replaceState, addProfile, deleteProfile, uid, saveFontFile, saveExtraFont,
@@ -714,7 +715,7 @@ export function SettingsPage({ fontOk, onFont }: { fontOk: boolean; onFont: () =
       <Toggle icon="keyboard" title="Show keyboard map in learning mode" checked={st.showKeyboard} onChange={v => set({ showKeyboard: v })} />
       </div>
 
-      </div>{me ? <AccountPanel /> : <div className="panel"><h2 className="h-sub"><Icon name="users" size={16} />Offline profiles (this computer only)</h2>
+      </div>{me ? <><AccountPanel /><MyFees /></> : <div className="panel"><h2 className="h-sub"><Icon name="users" size={16} />Offline profiles (this computer only)</h2>
       <p className="muted small">For practice without an account. Students of the class should log in instead, so Karan can see their progress.</p>
       <table className="tbl"><tbody>{profiles.filter(pr => !pr.cloud).map(pr => (
         <tr key={pr.id}><td>{pr.name} {pr.id === current && <b>(active)</b>}</td>
