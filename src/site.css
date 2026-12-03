@@ -285,7 +285,7 @@ html[data-theme='dark'] .s-ribbon { background: #1f1b3a; color: #fcd34d; }
 
 /* ================= Login v3: full-height split screen ================= */
 .site.is-login .s-main { display: flex; }
-.lg { flex: 1; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); min-height: calc(100vh - 65px); min-height: calc(100dvh - 65px); }
+.lg-split { flex: 1; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); min-height: calc(100vh - 65px); min-height: calc(100dvh - 65px); }
 .lg-art { position: relative; overflow: hidden; color: #fff; padding: 44px clamp(28px, 4vw, 64px); display: flex; flex-direction: column; justify-content: space-between; gap: 28px;
   background-color: #1e1b4b; background-image: linear-gradient(155deg, rgba(23,20,66,.95) 0%, rgba(40,33,120,.86) 50%, rgba(79,70,229,.72) 100%), var(--s-img); background-size: cover; background-position: center; }
 .lg-art::after { content: ''; position: absolute; width: 520px; height: 520px; right: -180px; bottom: -220px; border-radius: 50%; background: radial-gradient(circle, rgba(167,139,250,.35), transparent 65%); pointer-events: none; }
@@ -339,7 +339,7 @@ html[data-theme='dark'] .lg-err { color: #fca5a5; }
 .lg-help svg { color: var(--brand); flex: none; position: relative; top: 1px; } .lg-help a { color: var(--brand); font-weight: 600; }
 .lg-foot { margin: 24px 0 0; font-size: 12.5px; color: var(--muted); text-align: center; } .lg-foot a { color: var(--muted); }
 @media (max-width: 900px) {
-  .lg { grid-template-columns: 1fr; min-height: auto; }
+  .lg-split { grid-template-columns: 1fr; min-height: auto; }
   .lg-art { display: none; }
   .lg-brand-m { display: flex; }
   .lg-main { padding: 32px 20px 24px; background: var(--bg); }
