@@ -350,6 +350,7 @@ html[data-style='contrast'] .cal-d.lv1, html[data-style='contrast'] .cal-d.lv2 {
   .logo .logo-sub { display: none; }
 }
 /* buttons never cut their text */
-.btn { white-space: nowrap; flex-shrink: 0; }
+@media (min-width: 601px) { .btn { white-space: nowrap; flex-shrink: 0; } }
+.section-head .btn { white-space: nowrap; flex-shrink: 0; }
 .section-head { flex-wrap: wrap; }
 .section-head > .row { flex-wrap: wrap; justify-content: flex-end; }
