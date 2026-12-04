@@ -298,40 +298,31 @@ function LoginPage({ onDone, info, go }: { onDone: () => void; info: SiteInfo; g
   const forgot = waLink(info.whatsapp, `Hello Karan, I forgot my typing website password. My username is: ${u || '…'}`)
   return (
     <section className="adm-login">
-        <form className="lg-form adm-card" onSubmit={submit} noValidate>
-          <div className="adm-top"><img className="stu-logo" src="/brand/key128.png" alt="" /><div><b>Student login</b><small>{BRAND}</small></div></div>
-          <p className="lg-sub">Welcome back! Use the username and password given by Karan.</p>
-
-          <label className="lg-field" htmlFor="lg-user"><span>Username</span></label>
-          <div className={`lg-inp ${touched && !u.trim() ? 'bad' : ''}`}>
-            <Icon name="user" size={15} />
-            <input id="lg-user" name="username" value={u} onChange={e => setU(e.target.value.toLowerCase().replace(/\s/g, ''))}
-              autoComplete="username" autoCapitalize="off" autoCorrect="off" spellCheck={false} autoFocus required aria-describedby="lg-user-hint" />
-          </div>
-          <small id="lg-user-hint" className="lg-hint">Small letters, no spaces — for example <code>priya</code></small>
-
-          <div className="lg-field-row"><label className="lg-field" htmlFor="current-password"><span>Password</span></label>
-            {forgot ? <a className="lg-link" href={forgot} target="_blank" rel="noreferrer">Forgot password?</a> : <span className="lg-link muted">Forgot? Ask Karan</span>}</div>
-          <div className={`lg-inp ${touched && !p ? 'bad' : ''}`}>
-            <Icon name="key" size={15} />
-            <input id="current-password" name="password" type={show ? 'text' : 'password'} value={p} onChange={e => setP(e.target.value)}
-              onKeyUp={onKey} onKeyDown={onKey} autoComplete="current-password" required />
-            <button type="button" className="lg-show" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>
-              <Icon name={show ? 'eyeoff' : 'eye'} size={14} /><span>{show ? 'Hide' : 'Show'}</span></button>
-          </div>
-          {caps && <small className="lg-caps"><Icon name="mistakes" size={12} />Caps Lock is on</small>}
-          <small className="lg-hint lg-safe"><Icon name="lock" size={11} /> For safety you are logged out when you close the browser.</small>
-
-          {err && <p className="lg-err" role="alert"><Icon name="bad" size={14} />{err}</p>}
-          <button className="lg-btn" disabled={busy}>{busy ? <><span className="lg-spin" />Logging in…</> : <>Log in<Icon name="arrow" size={14} /></>}</button>
-
-          <div className="lg-help">
-            <Icon name="lock" size={13} />
-            <span>Only for students of the institute. Not a student yet? <a href="#welcome" onClick={e => { e.preventDefault(); go('home'); setTimeout(() => document.getElementById('courses')?.scrollIntoView({ behavior: 'smooth' }), 120) }}>See courses</a>{info.whatsapp && <> or <a href={waLink(info.whatsapp, 'Hello, I want to join Karan Typing & Computer Institute.')} target="_blank" rel="noreferrer">message us</a></>}.</span>
-          </div>
-        </form>
-        <p className="lg-admin"><Icon name="admin" size={13} />Are you the admin? <a href="#admin-login" onClick={e => { e.preventDefault(); go('admin') }}>Admin login</a></p>
-        <p className="lg-foot">© {new Date().getFullYear()} {BRAND} · <a href="#welcome" onClick={e => { e.preventDefault(); go('home') }}>Home</a> · <a href="#about" onClick={e => { e.preventDefault(); go('about') }}>About</a></p>
+      <form className="lg-form adm-card min" onSubmit={submit} noValidate>
+        <div className="adm-top"><img className="stu-logo" src="/brand/key128.png" alt="" /><div><b>Student login</b><small>{BRAND}</small></div></div>
+        <label className="lg-field" htmlFor="lg-user"><span>Username</span></label>
+        <div className={`lg-inp ${touched && !u.trim() ? 'bad' : ''}`}>
+          <Icon name="user" size={15} />
+          <input id="lg-user" name="username" value={u} onChange={e => setU(e.target.value.toLowerCase().replace(/\s/g, ''))}
+            autoComplete="username" autoCapitalize="off" autoCorrect="off" spellCheck={false} autoFocus required />
+        </div>
+        <label className="lg-field" htmlFor="current-password"><span>Password</span></label>
+        <div className={`lg-inp ${touched && !p ? 'bad' : ''}`}>
+          <Icon name="key" size={15} />
+          <input id="current-password" name="password" type={show ? 'text' : 'password'} value={p} onChange={e => setP(e.target.value)}
+            onKeyUp={onKey} onKeyDown={onKey} autoComplete="current-password" required />
+          <button type="button" className="lg-show" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'} aria-pressed={show}>
+            <Icon name={show ? 'eyeoff' : 'eye'} size={14} /></button>
+        </div>
+        {caps && <small className="lg-caps"><Icon name="mistakes" size={12} />Caps Lock is on</small>}
+        {err && <p className="lg-err" role="alert"><Icon name="bad" size={14} />{err}</p>}
+        <button className="lg-btn" disabled={busy}>{busy ? <><span className="lg-spin" />Logging in…</> : <>Log in<Icon name="arrow" size={14} /></>}</button>
+        <div className="lg-mini">
+          {forgot ? <a href={forgot} target="_blank" rel="noreferrer">Forgot password?</a> : <span className="muted">Forgot password? Ask Karan.</span>}
+          <span className="lg-admin"><a href="#admin-login" onClick={e => { e.preventDefault(); go('admin') }}>Admin login</a></span>
+        </div>
+      </form>
+      <a className="adm-back" href="#welcome" onClick={e => { e.preventDefault(); go('home') }}><Icon name="back" size={11} />Back to website</a>
     </section>
   )
 }
@@ -349,22 +340,18 @@ function AdminLogin({ onDone, go }: { onDone: () => void; go: (p: SitePage) => v
   }
   return (
     <section className="adm-login">
-      <form className="adm-card" onSubmit={submit} noValidate>
-        <div className="adm-top"><span className="adm-shield"><Icon name="admin" size={20} /></span><div><b>Admin access</b><small>{BRAND}</small></div></div>
-        <label className="lg-field" htmlFor="adm-user"><span>Admin username</span></label>
+      <form className="adm-card min" onSubmit={submit} noValidate>
+        <div className="adm-top"><span className="adm-shield"><Icon name="admin" size={20} /></span><div><b>Admin login</b><small>{BRAND}</small></div></div>
+        <label className="lg-field" htmlFor="adm-user"><span>Username</span></label>
         <div className="lg-inp"><Icon name="user" size={15} /><input id="adm-user" value={u} onChange={e => setU(e.target.value.toLowerCase().replace(/\s/g, ''))} autoComplete="username" autoCapitalize="off" spellCheck={false} autoFocus /></div>
-        <label className="lg-field" htmlFor="adm-pw" style={{ marginTop: 16 }}><span>Password</span></label>
+        <label className="lg-field" htmlFor="adm-pw"><span>Password</span></label>
         <div className="lg-inp"><Icon name="key" size={15} /><input id="adm-pw" type={show ? 'text' : 'password'} value={p} onChange={e => setP(e.target.value)} autoComplete="current-password" />
-          <button type="button" className="lg-show" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'}><Icon name={show ? 'eyeoff' : 'eye'} size={14} /><span>{show ? 'Hide' : 'Show'}</span></button></div>
-        <label className="chk adm-keep"><input type="checkbox" checked={keep} onChange={e => setKeep(e.target.checked)} /> Keep me signed in <span className="muted small">(only on your own computer)</span></label>
+          <button type="button" className="lg-show" onClick={() => setShow(s => !s)} aria-label={show ? 'Hide password' : 'Show password'}><Icon name={show ? 'eyeoff' : 'eye'} size={14} /></button></div>
+        <label className="chk adm-keep"><input type="checkbox" checked={keep} onChange={e => setKeep(e.target.checked)} /> Keep me signed in</label>
         {err && <p className="lg-err" role="alert"><Icon name="bad" size={14} />{err}</p>}
-        <button className="lg-btn" disabled={busy}>{busy ? <><span className="lg-spin" />Checking…</> : <>Log in as admin<Icon name="arrow" size={14} /></>}</button>
-        <ul className="adm-notes">
-          <li><Icon name="lock" size={11} />Never use this on a class computer students use.</li>
-          <li><Icon name="clock" size={11} />You are logged out after 30 minutes without activity.</li>
-        </ul>
-        <a className="adm-back" href="#welcome" onClick={e => { e.preventDefault(); go('home') }}><Icon name="back" size={11} />Back to website</a>
+        <button className="lg-btn" disabled={busy}>{busy ? <><span className="lg-spin" />Checking…</> : <>Log in<Icon name="arrow" size={14} /></>}</button>
       </form>
+      <a className="adm-back" href="#welcome" onClick={e => { e.preventDefault(); go('home') }}><Icon name="back" size={11} />Back to website</a>
     </section>
   )
 }

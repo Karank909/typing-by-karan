@@ -397,3 +397,13 @@ html[data-theme='dark'] .s-b-seats { color: #86efac; } html[data-theme='dark'] .
 .stu-logo { width: 46px; height: 46px; border-radius: 13px; box-shadow: 0 8px 18px rgba(79,70,229,.3); }
 .lg-form.adm-card .lg-sub { margin: -8px 0 22px; font-size: 14.5px; }
 @media (max-width: 900px) { .lg-form.adm-card { padding: 30px 24px 24px; } }
+
+/* minimal login cards */
+.adm-card.min .lg-field { margin-top: 14px; }
+.adm-card.min .adm-top { margin-bottom: 6px; }
+.adm-card.min .lg-btn { margin-top: 18px; }
+.adm-card.min .adm-keep { margin-top: 12px; }
+.lg-mini { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: nowrap; white-space: nowrap; margin-top: 14px; font-size: 13px; }
+.lg-mini a { color: var(--brand); text-decoration: none; font-weight: 500; } .lg-mini a:hover { text-decoration: underline; }
+.adm-login > .adm-back { margin-top: 16px; font-size: 13px; }
+.lg-mini .lg-admin, .lg-mini > * { margin: 0; padding: 0; font-size: 13px; line-height: 1.4; }
