@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Guide } from './guide'
 import { Home, Practice, Lessons, Mistakes, Library, Progress, SettingsPage, AltCodes, PAGE_NAMES, applyTheme, applyLook, initialTheme, useTheme, type Starter } from './pages'
 import { Admin } from './admin'
 import { PublicSite, type SitePage } from './site'
@@ -18,9 +19,9 @@ import { Ctsp } from './ctsp'
 import { useProfile, useStore, setState, loadSavedFont, loadExtraFonts, saveFontFile, krutidevInstalled } from './lib/store'
 
 const GROUP_START: Record<string, string> = { home: 'Practice', progress: 'Track', settings: 'Account' }
-const SHORT: Record<string, string> = { mistakes: 'Mistakes', altcodes: 'Alt', library: 'Passages' }
+const SHORT: Record<string, string> = { guide: 'Start', mistakes: 'Mistakes', altcodes: 'Alt', library: 'Passages' }
 const TABS = [
-  ['home', 'Home'], ['practice', 'Test'], ['ctsp', 'CTSP'], ['lessons', 'Lessons'], ['mistakes', 'My mistakes'],
+  ['home', 'Home'], ['guide', 'How to start'], ['practice', 'Test'], ['ctsp', 'CTSP'], ['lessons', 'Lessons'], ['mistakes', 'My mistakes'],
   ['library', 'Passages'], ['progress', 'Progress'], ['altcodes', 'Alt codes'], ['settings', 'Settings'], ['admin', 'Admin'],
 ] as const
 type Tab = typeof TABS[number][0] | 'login'
@@ -120,6 +121,8 @@ export default function App() {
   }
   const navTo = (t: Tab) => { if (go(t)) setOrigin('practice') }
   const highlighted = tab === 'practice' ? origin : tab
+  // phone: the bottom bar scrolls sideways — keep the open page's button in view
+  useEffect(() => { if (window.innerWidth <= 720) document.querySelector('.side nav button.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }, [highlighted])
   const hideBanner = () => { setBannerHidden(true); try { localStorage.setItem(BANNER_KEY, '1') } catch { /* ignore */ } }
 
   if (cloud.status === 'loading') return <div className="login-wrap"><div className="muted">Loading…</div></div>
@@ -184,6 +187,7 @@ export default function App() {
         <main>
           <FeeReminder />
           {tab === 'home' && <Home start={start} go={t => navTo(t as Tab)} />}
+          {tab === 'guide' && <Guide start={start} go={t => navTo(t as Tab)} />}
           {tab === 'practice' && <Practice initial={pending} clearInitial={() => setPending(null)} origin={origin}
             goBack={() => { const o = origin; setOrigin('practice'); go(o, { force: true }) }} setBusy={setBusy} />}
           {tab === 'ctsp' && <Ctsp setBusy={setBusy} />}

@@ -62,3 +62,9 @@ details.tools > summary::-webkit-details-marker { display: none; }
 .wordmark b { display: inline !important; color: #fff; font: inherit; }
 .logo .wordmark, .logo .wordmark b { font-size: 18px; }
 .logo .wordmark span { font-size: 18px; }
+/* phone: 10 tabs don't fit — let the bottom bar scroll sideways instead of squeezing the labels on top of each other */
+@media (max-width: 720px) {
+  .side nav { overflow-x: auto; justify-content: flex-start; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .side nav::-webkit-scrollbar { display: none; }
+  .side nav button { flex: 0 0 64px; }
+}

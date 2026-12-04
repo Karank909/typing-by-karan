@@ -20,7 +20,7 @@ import { KD_ALT, KD_KEYS, EN_ALT, kdCode } from './data/altcodes'
 
 export type Starter = (c: Partial<TestConfig> & { lang: Lang; text: string; title: string; source: string; mode: Mode }) => void
 
-const langName = (l: Lang) => l === 'hi' ? 'Hindi (Kruti Dev)' : l === 'rg' ? 'Hindi (Remington Gail)' : 'English'
+export const langName = (l: Lang) => l === 'hi' ? 'Hindi (Kruti Dev)' : l === 'rg' ? 'Hindi (Remington Gail)' : 'English'
 const fontCls = (l: Lang) => l === 'hi' ? 'kd' : l === 'rg' ? 'dev' : ''
 /** Local calendar day (India time on Indian PCs) — the day changes at midnight, not 5:30 AM. */
 const todayKey = (d: Date | string = new Date()) => dayKey(d)
@@ -72,7 +72,7 @@ export function useBank(lang: Lang) {
   return useMemo(() => buildBank(lang, all), [lang, all])
 }
 
-function LangToggle({ lang, set }: { lang: Lang; set: (l: Lang) => void }) {
+export function LangToggle({ lang, set }: { lang: Lang; set: (l: Lang) => void }) {
   return <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => set(l)}><Icon name={l === 'en' ? 'font' : 'keyboard'} size={13} />{langName(l)}</button>)}</div>
 }
 
@@ -141,6 +141,8 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
         </div>
       </div>
 
+      {open >= 0 && passedCount < course.length && <button className="guide-strip" onClick={() => go('guide')}>
+        <Icon name="guide" size={16} /><span><b>New to typing?</b> See <u>How to start</u> — the order to learn in: all lessons first, then passages and timed tests.</span><Icon name="next" size={13} /></button>}
       {open >= 0 && <div className="continue-card">
         <div className="cc-left"><span className="badge-ic tone-violet" style={{ width: 52, height: 52, borderRadius: 16 }}><Icon name="lessons" size={22} /></span>
           <div><span className="muted small">{langName(lang)} course · {passedCount} of {course.length} lessons passed</span><b>Next up: Lesson {open + 1} — {course[open].name}</b>
@@ -186,7 +188,7 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
       </Section>
 
       <Section title="Recent tests" icon="list" right={p.results.length > 0 ? <button className="btn sm ghost" onClick={() => go('progress')}>See all <Icon name="next" size={12} /></button> : undefined}>
-        {p.results.length === 0 ? <div className="empty"><Icon name="info" size={16} /> No tests yet. New to typing? Start with <b>Lessons → Lesson 1</b>. Otherwise take an exam test to see where you stand.</div> :
+        {p.results.length === 0 ? <div className="empty"><Icon name="info" size={16} /> No tests yet. New to typing? Read <button className="link" onClick={() => go('guide')}>How to start</button>, then begin with <b>Lessons → Lesson 1</b>. Otherwise take an exam test to see where you stand.</div> :
           <ResultTable results={p.results.slice(-6).reverse()} />}
       </Section>
 
@@ -215,7 +217,7 @@ export function ResultTable({ results, onDelete, reset, size = 25 }: { results: 
 // ---------------------------------------------------------------- Practice
 type Phase = { k: 'setup' } | { k: 'run'; cfg: TestConfig; key: number } | { k: 'result'; cfg: TestConfig; r: Result; ops: Op[]; notReached: string[]; typed: string }
 
-export const PAGE_NAMES: Record<string, string> = { home: 'Home', practice: 'New test', ctsp: 'CTSP practice', lessons: 'Lessons', mistakes: 'My mistakes', library: 'Passages', progress: 'Progress', altcodes: 'Alt codes', settings: 'Settings', admin: 'Admin panel', login: 'Log in' }
+export const PAGE_NAMES: Record<string, string> = { home: 'Home', guide: 'How to start', practice: 'New test', ctsp: 'CTSP practice', lessons: 'Lessons', mistakes: 'My mistakes', library: 'Passages', progress: 'Progress', altcodes: 'Alt codes', settings: 'Settings', admin: 'Admin panel', login: 'Log in' }
 
 export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
   initial: TestConfig | null; clearInitial: () => void; origin: string; goBack: () => void; setBusy: (b: boolean) => void

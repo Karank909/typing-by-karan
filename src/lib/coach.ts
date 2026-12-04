@@ -126,7 +126,9 @@ export const LESSONS: Lesson[] = (() => {
 export const courseFor = (lang: Lang) => LESSONS.filter(l => l.lang === 'both' || l.lang === lang || (lang === 'rg' && l.lang === 'hi'))
 export const UNLOCK_ACCURACY = 90
 
-export function lessonText(lesson: Lesson, lang: Lang, bank: string[], count = 60): string {
+/** Words in one lesson run — long enough that a student does not have to restart again and again. */
+export const LESSON_WORDS = 200
+export function lessonText(lesson: Lesson, lang: Lang, bank: string[], count = LESSON_WORDS): string {
   const allowed = new Set(lesson.keys)
   const keysOf = (w: string) => lang === 'rg' ? unicodeToKrutidev(w) : w
   const fits = bank.filter(w => [...keysOf(w)].every(ch => allowed.has(ch)))

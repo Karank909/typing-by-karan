@@ -25,7 +25,7 @@ export function similar(a: string, b: string): boolean {
 
 /**
  * Word-level alignment of typed text against the passage.
- * Costs: missed / extra word 2, wrong word 2 when it looks like the passage word (a typo) and 3 when it does not —
+ * Costs: missed / extra word 2, wrong word 1 when it looks like the passage word (a typo) and 2 when it does not —
  * so "basisx" is matched with "basis" (wrong) and the next word counts as missed, not the other way round.
  * Trailing passage words the user never reached are returned separately (notReached), not counted as omissions.
  */
@@ -41,10 +41,10 @@ export function compareWords(expected: string[], typed: string[], norm?: (w: str
   const sub = (i: number, j: number) => {
     const a = ti[i], b = ei[j]
     if (a === b) return 0
-    if (!memo) return similar(T[i], E[j]) ? 2 : 3
+    if (!memo) return similar(T[i], E[j]) ? 1 : 2
     let v = memo[a * U + b]
     if (!v) { v = similar(T[i], E[j]) ? 1 : 2; memo[a * U + b] = v }
-    return v === 1 ? 2 : 3
+    return v === 1 ? 1 : 2
   }
   // D[i][j] = cost aligning typed[0..i) with expected[0..j). Only a band around the diagonal is worked out
   // (a student never drifts 250 words from the passage), which keeps long 15-minute tests instant.

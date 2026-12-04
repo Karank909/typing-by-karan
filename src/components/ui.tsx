@@ -9,14 +9,14 @@ import {
   faDownload, faUpload, faUsers, faUser, faUserPlus, faBullhorn, faSliders, faFileLines, faRightFromBracket, faRightToBracket, faMoon, faSun,
   faFont, faLanguage, faListCheck, faCircleCheck, faCircleXmark, faCrosshairs, faStopwatch, faFlagCheckered, faXmark, faPaperPlane,
   faHighlighter, faBook, faClipboardCheck, faRepeat, faWandMagicSparkles, faChalkboardUser, faKey, faUserSlash, faEraser, faCirclePlus,
-  faArrowsRotate, faGauge, faPercent, faListOl, faCalendarDay, faMedal, faSpellCheck, faFileExport, faBars, faCircleInfo, faPrint, faClipboardList,
+  faArrowsRotate, faRoute, faGauge, faPercent, faListOl, faCalendarDay, faMedal, faSpellCheck, faFileExport, faBars, faCircleInfo, faPrint, faClipboardList,
   faPhone, faLocationDot, faEnvelope, faLaptop, faIdCard, faUserGraduate, faMapLocationDot, faAward, faHouseLaptop, faQuoteLeft, faBuilding, faWallet, faCalendarDays, faHeartPulse, faImage,
 } from '@fortawesome/free-solid-svg-icons'
 import { faWhatsapp, faInstagram, faYoutube } from '@fortawesome/free-brands-svg-icons'
 
 /** Font Awesome icons used across the app, by short name. */
 const ICONS: Record<string, IconDefinition> = {
-  home: faHouse, test: faKeyboard, practice: faKeyboard, lessons: faGraduationCap, mistakes: faTriangleExclamation, library: faBookOpen,
+  home: faHouse, guide: faRoute, test: faKeyboard, practice: faKeyboard, lessons: faGraduationCap, mistakes: faTriangleExclamation, library: faBookOpen,
   progress: faChartLine, altcodes: faHashtag, settings: faGear, admin: faShieldHalved, keyboard: faKeyboard, bolt: faBolt, flame: faFire,
   play: faPlay, copy: faCopy, check: faCheck, target: faBullseye, clock: faClock, eye: faEye, eyeoff: faEyeSlash, sound: faVolumeHigh,
   mute: faVolumeXmark, retry: faRotateRight, next: faArrowRight, back: faArrowLeft, lock: faLock, unlock: faLockOpen, star: faStar,
