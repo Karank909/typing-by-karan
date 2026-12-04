@@ -241,7 +241,7 @@ function CtspResult({ paper, r, ops, notReached, admin, onRetry, onBack }: { pap
         <div className="card"><div className="lbl"><Icon name="keyboard" size={13} />Keys typed</div><div className="val">{c.typedKd.toLocaleString('en-IN')}</div></div>
         <div className={`card ${wrongKd ? 'bad' : ''}`}><div className="lbl"><Icon name="bad" size={13} />Keys wasted on mistakes</div><div className="val">{wrongKd.toLocaleString('en-IN')}</div></div>
         <div className="card" title="Correct keys per hour at the speed you typed"><div className="lbl"><Icon name="gauge" size={13} />Your speed</div><div className="val">{s.seconds >= 60 ? <>{perHour.toLocaleString('en-IN')}<small> KDPH</small></> : '—'}</div></div>
-        <div className="card"><div className="lbl"><Icon name="spell" size={13} />Wrong / Missed / Extra words</div><div className="val">{s.wrong} / {s.missed} / {s.extra}</div></div>
+
         <div className="card"><div className="lbl"><Icon name="passage" size={13} />Paper typed</div><div className="val">{Math.round(Math.min(c.typedKd, c.paperKd) / c.paperKd * 100)}<small>%</small></div></div>
       </div>
       <div className="row gap wrap">

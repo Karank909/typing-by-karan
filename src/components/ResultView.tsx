@@ -40,7 +40,7 @@ export default function ResultView({ r, ops, notReached, target, onRetry, onDril
         <Card icon="bolt" label="Gross speed" value={`${s.grossWpm}`} unit="WPM" />
         <Card icon="ok" label="Correct words" value={`${s.correct}`} />
         <Card icon="bad" label="Mistakes" value={`${s.mistakes}`} bad={s.mistakes > 0} />
-        <Card icon="spell" label="Wrong / Missed / Extra" value={`${s.wrong} / ${s.missed} / ${s.extra}`} />
+
         <Card icon="medal" label="Court-style marks" value={`${s.marks} / ${s.totalWords}`} hint="1 mark cut per mistake or untyped word" />
       </div>
 
@@ -60,6 +60,24 @@ export default function ResultView({ r, ops, notReached, target, onRetry, onDril
   )
 }
 
+/** Count of each kind of word, in the same colours as the checked text below it — so it doubles as the colour key. */
+export function WordTally({ ops, notReached }: { ops: Op[]; notReached: string[] }) {
+  const c = { ok: 0, wrong: 0, missed: 0, extra: 0 }
+  for (const o of ops) c[o.type]++
+  const items: [string, string, number, string][] = [
+    ['t-ok', 'Correct', c.ok, 'Typed exactly right'],
+    ['t-wrong', 'Wrong', c.wrong, 'Typed, but with a mistake (crossed out = what you typed, bold = the right word)'],
+    ['t-missed', 'Missed', c.missed, 'Passage word left out in the middle'],
+    ['t-extra', 'Extra', c.extra, 'A word you typed that is not in the passage'],
+    ['t-nr', 'Not reached', notReached.length, 'Words after the point where you stopped'],
+  ]
+  return (
+    <div className="tally" role="list" aria-label="Word count by type">
+      {items.map(([k, label, n, tip]) => <div key={k} role="listitem" className={`tally-i ${k} ${n ? '' : 'zero'}`} title={tip}><span className="sw" /><b>{n.toLocaleString('en-IN')}</b><span>{label}</span></div>)}
+    </div>
+  )
+}
+
 /** The passage marked word by word, plus the list of mistakes. */
 export function CheckedWords({ ops, notReached, lang, onFixWord }: { ops: Op[]; notReached: string[]; lang: Lang; onFixWord?: (n: number, kind: 'replace' | 'remove' | 'insert', word: string) => void }) {
   const kd = lang === 'hi' ? 'kd' : lang === 'rg' ? 'dev' : ''
@@ -69,9 +87,9 @@ export function CheckedWords({ ops, notReached, lang, onFixWord }: { ops: Op[]; 
   const mistakes = indexed.filter(x => x.o.type !== 'ok')
   return <>
       <h3 className="h-sub"><Icon name="spell" size={16} />Your text checked word by word</h3>
-      <div className="legend"><span className="w-ok">correct</span><span className="d-wrong">wrong</span><span className="d-missed">missed</span><span className="d-extra">extra</span><span className="d-nr">not reached</span></div>
+      <WordTally ops={ops} notReached={notReached} />
       <div className={`checked ${kd}`}>
-        {ops.map((o, i) => o.type === 'ok' ? <span key={i}>{o.expected} </span>
+        {ops.map((o, i) => o.type === 'ok' ? <span key={i} className="w-ok">{o.expected} </span>
           : o.type === 'wrong' ? <span key={i} className="d-wrong" title="you typed / correct"><s>{o.typed}</s> <b>{o.expected}</b> </span>
           : o.type === 'missed' ? <span key={i} className="d-missed">{o.expected} </span>
           : <span key={i} className="d-extra"><s>{o.typed}</s> </span>)}

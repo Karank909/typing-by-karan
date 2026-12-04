@@ -452,3 +452,21 @@ html[data-theme='dark'] .fee-badge.ok { color: #86efac; } html[data-theme='dark'
 .pager-info { padding: 0 8px; font-size: .9rem; }
 .fee-tbl.loading { opacity: .55; transition: opacity .2s; }
 .card .val.val-long { font-size: clamp(1.25rem, 2.2vw, 1.7rem); white-space: nowrap; }
+
+/* ---------- word tally (colour key with counts) ---------- */
+.checked .w-ok { color: var(--ok); }
+.checked .d-nr { color: #9aa2b4; }
+.tally { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 6px 0 12px; }
+.tally-i { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 10px; border: 1px solid transparent; font-size: 14px; min-width: 0; }
+.tally-i b { font-size: 1.25rem; line-height: 1; }
+.tally-i span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tally-i .sw { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.tally-i.t-ok { background: var(--ok-soft); color: var(--ok); } .t-ok .sw { background: var(--ok); }
+.tally-i.t-wrong { background: var(--bad-soft); color: var(--bad); } .t-wrong .sw { background: var(--bad); }
+.tally-i.t-missed { background: var(--warn-soft); color: var(--warn); } .t-missed .sw { background: var(--warn); }
+.tally-i.t-extra { background: var(--extra-soft); color: var(--extra); } .t-extra .sw { background: var(--extra); }
+.tally-i.t-nr { background: color-mix(in srgb, #9aa2b4 14%, transparent); color: #6b7387; } .t-nr .sw { background: #b3b9c7; }
+html[data-theme='dark'] .tally-i.t-nr { color: #9aa2b8; }
+.tally-i.zero { opacity: .55; }
+@media (max-width: 720px) { .tally { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .tally { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

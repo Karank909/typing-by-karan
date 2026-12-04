@@ -106,12 +106,18 @@ export function krutidevToUnicode(input: string): string {
   }
   // half letter + aa sign = full letter (e.g. F + k = थ)
   out = out.replace(/्ा/g, '')
+  // chhoti i must be typed before the WHOLE cluster (fYy = ल्लि). Typed after a half letter (Yfy) it is a mistake:
+  // keep a loose-sign marker there so the word does not quietly become ल्लि
+  out = out.replace(new RegExp(`्${I_MARK}`, 'g'), `्\u25CC${I_MARK}`)
   // chhoti i typed before the cluster
   out = out.replace(new RegExp(`${I_MARK}(${CLUSTER})`, 'g'), '$1ि')
-  out = out.replace(new RegExp(I_MARK, 'g'), 'ि')
+  // a chhoti i NOT typed before a letter (e.g. "jf" — र first, then f) is a mistake in Kruti Dev / Remington:
+  // keep it visible as a loose sign (◌ि) instead of quietly fixing it to रि, so the word is marked wrong
+  out = out.replace(new RegExp(I_MARK, 'g'), '\u25CCि')
   // reph typed after the cluster and its vowel signs
   out = out.replace(new RegExp(`(${CLUSTER})([\\u093E-\\u094C]*)${R_MARK}`, 'g'), 'र्$1$2')
-  out = out.replace(new RegExp(R_MARK, 'g'), 'र्')
+  // same for reph typed before the letter (Z then d) — in Kruti Dev it must come after the letter (dZ = र्क)
+  out = out.replace(new RegExp(R_MARK, 'g'), '\u25CCर्')
   return out.normalize('NFC')
 }
 
