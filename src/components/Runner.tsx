@@ -109,13 +109,22 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
   }, [rg, cfg.allowBackspace])
   useEffect(() => { const ta = taRef.current; if (rg && ta) ta.selectionStart = ta.selectionEnd = ta.value.length }, [raw, rg])
 
-  // keep the current word in view inside the passage box (all modes), without moving the page
+  // keep the current word in view inside the passage box (all modes), without moving the page:
+  // the passage moves up ONE line each time the student reaches a new line, so the line being typed stays the
+  // second line of the box (the line just finished stays visible above it) — no big jumps
+  const lastLine = useRef('')
   useEffect(() => {
     const box = passRef.current, el = curRef.current
     if (!box || !el) return
-    const top = el.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop
-    const line = el.offsetHeight || fs * 2
-    if (top - box.scrollTop > box.clientHeight * 0.55 || top < box.scrollTop) box.scrollTo({ top: Math.max(0, top - line * 0.9), behavior: 'smooth' })
+    const lineH = parseFloat(getComputedStyle(box).lineHeight) || fs * 2
+    const r = el.getBoundingClientRect()
+    const lineTop = r.top - box.getBoundingClientRect().top + box.scrollTop - (lineH - r.height) / 2
+    const lineNo = Math.round(lineTop / lineH)
+    const key = fs + ':' + lineNo
+    if (key === lastLine.current) return
+    lastLine.current = key
+    const want = Math.max(0, Math.round(lineTop - lineH - 6))
+    if (Math.abs(box.scrollTop - want) > 2) box.scrollTo({ top: want, behavior: 'smooth' })
   }, [curIndex, fs])
   // the typing box always shows the end of what was typed
   useEffect(() => { const ta = taRef.current; if (ta && document.activeElement === ta && ta.selectionStart === ta.value.length) ta.scrollTop = ta.scrollHeight }, [typed])
@@ -185,7 +194,7 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
             if (i < curIndex) cls = typedWords[i] === w || (norm && norm(typedWords[i] ?? '') === norm(w)) ? 'w-ok' : 'w-bad'
             else if (i === curIndex) cls = 'w-cur' + (partial && !w.startsWith(partial) ? ' w-bad' : '')
           }
-          return <span key={k} ref={i === curIndex ? curRef : undefined} className={cls}>{w}</span>
+          return <span key={k} ref={i === curIndex ? curRef : undefined} data-cur={i === curIndex ? '' : undefined} className={cls}>{w}</span>
         })}
       </div>}
 
