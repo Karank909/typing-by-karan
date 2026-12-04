@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSiteInfo, login, useCloud, type SiteInfo } from './lib/cloud'
+import { useSiteInfo, login, useCloud, takeLoginMessage, type SiteInfo } from './lib/cloud'
 import { Icon } from './components/ui'
 import { batchesOf, batchLabel, batchCounts } from './lib/safe'
 import './site.css'
@@ -286,13 +286,14 @@ function LoginPage({ onDone, info, go }: { onDone: () => void; info: SiteInfo; g
   const [show, setShow] = useState(false)
   const [caps, setCaps] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [err, setErr] = useState(err0)
+  const [err, setErr] = useState(() => takeLoginMessage() || err0)
+  const [keep, setKeep] = useState(false)
   const [touched, setTouched] = useState(false)
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setTouched(true); setErr('')
     if (!u.trim() || !p) { setErr(!u.trim() ? 'Enter your username.' : 'Enter your password.'); return }
     setBusy(true)
-    try { await login(u, p, 'student'); onDone() } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
+    try { await login(u, p, 'student', keep); onDone() } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
   }
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => setCaps(e.getModifierState?.('CapsLock') ?? false)
   const forgot = waLink(info.whatsapp, `Hello Karan, I forgot my typing website password. My username is: ${u || '…'}`)
@@ -320,6 +321,8 @@ function LoginPage({ onDone, info, go }: { onDone: () => void; info: SiteInfo; g
               <Icon name={show ? 'eyeoff' : 'eye'} size={14} /><span>{show ? 'Hide' : 'Show'}</span></button>
           </div>
           {caps && <small className="lg-caps"><Icon name="mistakes" size={12} />Caps Lock is on</small>}
+          <label className="chk adm-keep"><input type="checkbox" checked={keep} onChange={e => setKeep(e.target.checked)} /> Keep me signed in <span className="muted small">(only on your own phone or computer)</span></label>
+          {!keep && <small className="lg-hint lg-safe"><Icon name="lock" size={11} /> For safety you are logged out when the browser is closed.</small>}
 
           {err && <p className="lg-err" role="alert"><Icon name="bad" size={14} />{err}</p>}
           <button className="lg-btn" disabled={busy}>{busy ? <><span className="lg-spin" />Logging in…</> : <>Log in<Icon name="arrow" size={14} /></>}</button>
@@ -339,7 +342,7 @@ function LoginPage({ onDone, info, go }: { onDone: () => void; info: SiteInfo; g
 function AdminLogin({ onDone, go }: { onDone: () => void; go: (p: SitePage) => void }) {
   const [u, setU] = useState(''), [p, setP] = useState(''), [keep, setKeep] = useState(false)
   const [show, setShow] = useState(false), [busy, setBusy] = useState(false)
-  const [err, setErr] = useState(() => { try { const m = sessionStorage.getItem('tbk-admin-msg') ?? ''; sessionStorage.removeItem('tbk-admin-msg'); return m } catch { return '' } })
+  const [err, setErr] = useState(() => takeLoginMessage())
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('')
     if (!u.trim() || !p) { setErr('Enter the admin username and password.'); return }

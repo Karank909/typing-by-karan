@@ -175,7 +175,7 @@ export async function saveClass(patch: Partial<ClassCfg>) {
 }
 
 // ---------------------------------------------------------------- sign in / out
-async function enter(userId: string) {
+async function enter(userId: string, fresh = false) {
   const { data: me, error } = await sb.from('profiles').select('*').eq('id', userId).maybeSingle()
   if (error || !me) {
     // offline but a session exists: keep working from the local copy
@@ -185,7 +185,7 @@ async function enter(userId: string) {
   }
   if (!me.active) { await sb.auth.signOut(); setCs({ status: 'guest', me: null, error: 'This account is disabled. Please contact Karan.' }); return }
   // fees not paid: stay logged in but show the "access paused" screen; nothing is loaded or saved
-  if (!hasAccess(me as Me)) { setCs({ status: 'in', me: me as Me, error: '', sync: 'idle', locked: true }); return }
+  if (!hasAccess(me as Me)) { setCs({ status: 'in', me: me as Me, error: '', sync: 'idle', locked: true }); startSession(fresh); return }
 
   const { data: row } = await sb.from('student_state').select('state, updated_at').eq('user_id', userId).maybeSingle()
   const local = getState().data[userId]
@@ -206,27 +206,89 @@ async function enter(userId: string) {
     data: { ...s.data, [userId]: mine }, current: userId,
   }))
   setCs({ status: 'in', me: me as Me, error: '', sync: 'saved', locked: false })
+  startSession(fresh)
   await pullClass()
   if (isDirty(userId)) push()
 }
 
+
+// ---------------------------------------------------------------- sessions: one computer at a time, who is online
+const SID = 'tbk-sid', LOGIN_MSG = 'tbk-login-msg'
+let pingTimer: ReturnType<typeof setInterval> | null = null
+/** "Chrome · Windows", "Chrome · Android phone" … shown to the admin in the login history. */
+export function deviceName(ua = navigator.userAgent): string {
+  const b = /Edg\//.test(ua) ? 'Edge' : /OPR\/|Opera/.test(ua) ? 'Opera' : /SamsungBrowser/.test(ua) ? 'Samsung Internet' : /Firefox\//.test(ua) ? 'Firefox'
+    : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser'
+  const o = /Android/.test(ua) ? (/Mobile/.test(ua) ? 'Android phone' : 'Android tablet') : /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad'
+    : /Windows/.test(ua) ? 'Windows' : /Mac OS X|Macintosh/.test(ua) ? 'Mac' : /CrOS/.test(ua) ? 'Chromebook' : /Linux/.test(ua) ? 'Linux' : 'computer'
+  return `${b} · ${o}`
+}
+async function startSession(fresh: boolean) {
+  let sid = authStore.getItem(SID)
+  if (fresh || !sid) {
+    const { data, error } = await sb.rpc('typing_start_session', { p_device: deviceName() })
+    if (error || !data) return
+    sid = data as string; authStore.setItem(SID, sid)
+  }
+  if (pingTimer) clearInterval(pingTimer)
+  pingTimer = setInterval(ping, 60 * 1000)
+  ping()
+}
+let pinging = false
+async function ping() {
+  const sid = authStore.getItem(SID)
+  if (!sid || cs.status !== 'in' || pinging) return
+  pinging = true
+  try {
+    const { data, error } = await sb.rpc('typing_ping', { p_session: sid })
+    if (error || !data || data === 'ok') return
+    if (data === 'missing') { authStore.removeItem(SID); return startSession(true) }
+    // this login was ended somewhere else
+    if (data === 'replaced' && cs.me?.role === 'admin') return startSession(true)
+    const why = data === 'replaced' ? 'You were logged out because your account was opened on another computer or phone. Only one login at a time is allowed.'
+      : data === 'admin' ? 'Karan logged you out. Please log in again.' : 'You were logged out. Please log in again.'
+    try { sessionStorage.setItem(LOGIN_MSG, why) } catch { /* ignore */ }
+    authStore.removeItem(SID)
+    const wasAdmin = cs.me?.role === 'admin'
+    await logout(true)
+    location.hash = wasAdmin ? 'admin-login' : 'login'
+  } finally { pinging = false }
+}
+async function endSession() {
+  if (pingTimer) { clearInterval(pingTimer); pingTimer = null }
+  const sid = authStore.getItem(SID)
+  authStore.removeItem(SID)
+  if (sid) await sb.rpc('typing_end_session', { p_session: sid }).then(() => {}, () => {})
+}
+/** Message for the login page ("logged out because …"), shown once. */
+export function takeLoginMessage(): string {
+  try { const m = sessionStorage.getItem(LOGIN_MSG) ?? sessionStorage.getItem('tbk-admin-msg') ?? ''; sessionStorage.removeItem(LOGIN_MSG); sessionStorage.removeItem('tbk-admin-msg'); return m } catch { return '' }
+}
+export interface Presence { user_id: string; full_name: string; username: string; batch: string; role: string; device: string; started_at: string; last_seen: string; ended_at: string | null; end_reason: string | null; online: boolean }
+export const adminOnline = () => rpc('admin_online', {}) as Promise<Presence[]>
+export const adminLoginLog = (o: { user?: string | null; limit?: number; offset?: number }) =>
+  rpc('admin_login_log', { p_user: o.user ?? null, p_limit: o.limit ?? 50, p_offset: o.offset ?? 0 }) as Promise<{ count: number; rows: (Presence & { id: string })[] }>
+export const adminEndSessions = (userId: string) => rpc('admin_end_sessions', { p_user: userId }) as Promise<number>
+
 /** mode 'student': the student portal (admins are sent to the admin login).
  *  mode 'admin': the separate admin login; only admin accounts get in. */
 export async function login(username: string, password: string, mode: 'student' | 'admin' = 'student', keep = false) {
-  try { if (mode === 'admin' && !keep) sessionStorage.setItem(EPHEMERAL, '1'); else sessionStorage.removeItem(EPHEMERAL) } catch { /* ignore */ }
+  // everyone (students too) is logged out when the browser closes, unless they tick "Keep me signed in"
+  try { if (!keep) sessionStorage.setItem(EPHEMERAL, '1'); else sessionStorage.removeItem(EPHEMERAL) } catch { /* ignore */ }
   const { data, error } = await sb.auth.signInWithPassword({ email: emailOf(username), password })
   if (error) throw new Error(friendlyError(error))
   const { data: p } = await sb.from('profiles').select('role').eq('id', data.user.id).maybeSingle()
   const role = (p as { role?: string } | null)?.role
   if (mode === 'student' && role === 'admin') { await sb.auth.signOut(); throw new Error('This is an admin account. Please use the Admin login page.') }
   if (mode === 'admin' && role !== 'admin') { await sb.auth.signOut(); throw new Error('This page is only for the admin. Students log in on the Student login page.') }
-  await enter(data.user.id)
+  await enter(data.user.id, true)
 }
 
-export async function logout() {
+export async function logout(force = false) {
   const me = cs.me
   if (me) { await flush(); if (isDirty(me.id)) await push() }
-  if (me && isDirty(me.id) && !confirm('Your last results could not be saved online (no internet). Log out anyway and lose them?')) return
+  if (!force && me && isDirty(me.id) && !confirm('Your last results could not be saved online (no internet). Log out anyway and lose them?')) return
+  await endSession()
   await sb.auth.signOut().catch(() => {})
   try { sessionStorage.removeItem(EPHEMERAL) } catch { /* ignore */ }
   dispatchEvent(new Event('tbk-logout'))
@@ -250,10 +312,23 @@ export async function changeMyPassword(pw: string) {
   if (error) throw new Error(friendlyError(error))
 }
 
+/** Browser was closed without logging out (session ended): remove that student's practice data from this computer,
+ *  like Log out does — unless some of it is not saved online yet (it is kept, and saved at their next login). */
+function forgetClosedSessions() {
+  const st = getState(), gone = st.profiles.filter(p => p.cloud && !isDirty(p.id)).map(p => p.id)
+  if (!gone.length) return
+  setState(s => {
+    const data = { ...s.data }; for (const id of gone) delete data[id]
+    let profiles = s.profiles.filter(p => !gone.includes(p.id))
+    if (!profiles.length) { profiles = [{ id: 'p1', name: 'Guest' }]; data.p1 = emptyProfile() }
+    return { ...s, profiles, data, current: profiles.some(p => p.id === s.current) ? s.current : profiles[0].id, cls: undefined }
+  })
+}
 export async function initCloud() {
   const { data } = await sb.auth.getSession()
   if (data.session) await enter(data.session.user.id)
-  else setCs({ status: 'guest' })
+  else { forgetClosedSessions(); setCs({ status: 'guest' }) }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') ping() })
   addEventListener('focus', () => { if (cs.status === 'in') pullClass() })
   setInterval(() => { if (cs.status === 'in') pullClass() }, 5 * 60 * 1000)
   addEventListener('beforeunload', () => { if (timer) push() })

@@ -1,4 +1,5 @@
 import { SiteInfoPanel } from './siteAdmin'
+import { OnlinePanel, useOnlineIds } from './online'
 import { archivedTests } from './lib/archive'
 import { FeesPanel, FeeBadge } from './fees'
 import { FeesOverview } from './bills'
@@ -31,7 +32,7 @@ const isToday = (iso?: string | null) => !!iso && new Date(iso).toDateString() =
 const genPassword = () => { const w = ['type', 'key', 'fast', 'star', 'desk', 'ink', 'book', 'page']; return w[Math.floor(Math.random() * w.length)] + (1000 + Math.floor(Math.random() * 9000)) }
 const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 14)
 
-type View = 'students' | 'fees' | 'add' | 'batches' | 'class' | 'unlock' | 'words' | 'passages' | 'site' | 'photos' | 'backup' | 'reset'
+type View = 'students' | 'online' | 'fees' | 'add' | 'batches' | 'class' | 'unlock' | 'words' | 'passages' | 'site' | 'photos' | 'backup' | 'reset'
 
 export function Admin() {
   const me = useCloud().me
@@ -48,12 +49,13 @@ export function Admin() {
     <div className="page">
       <PageHead title="Admin panel" icon="admin" tone="grad" sub="Your class — students, their progress, and the rules everyone follows." />
       <div className="admin-tabs">
-        {([['students', 'Students', 'users'], ['fees', 'Fees & bills', 'wallet'], ['add', 'Add student', 'adduser'], ['batches', 'Batches', 'clock'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage'], ['site', 'Institute info', 'building'], ['photos', 'Photos', 'image'], ['backup', 'Backup', 'export'], ['reset', 'Reset', 'eraser']] as [View, string, string][]).map(([k, n, ic]) =>
+        {([['students', 'Students', 'users'], ['online', 'Online & logins', 'online'], ['fees', 'Fees & bills', 'wallet'], ['add', 'Add student', 'adduser'], ['batches', 'Batches', 'clock'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage'], ['site', 'Institute info', 'building'], ['photos', 'Photos', 'image'], ['backup', 'Backup', 'export'], ['reset', 'Reset', 'eraser']] as [View, string, string][]).map(([k, n, ic]) =>
           <button key={k} className={view === k ? 'on' : ''} onClick={() => { setView(k); setOpen(null) }}><Icon name={ic} size={14} />{n}</button>)}
       </div>
       {err && <div className="banner"><span>✖ {err}</span><button className="btn sm" onClick={reload}>Try again</button></div>}
       {view === 'students' && (student ? <StudentDetail s={student} onBack={() => setOpen(null)} onChanged={reload} meId={me.id} /> :
         rows ? <StudentList rows={rows} onOpen={setOpen} onAdd={() => setView('add')} /> : !err && <p className="muted">Loading students…</p>)}
+      {view === 'online' && <OnlinePanel onOpen={id => { setView('students'); setOpen(id) }} />}
       {view === 'fees' && <FeesOverview onOpen={id => { setView('students'); setOpen(id) }} />}
       {view === 'add' && <AddStudent batches={[...new Set((rows ?? []).map(r => r.batch).filter(Boolean))]} onDone={reload} />}
       {view === 'class' && <ClassRules />}
@@ -71,6 +73,7 @@ export function Admin() {
 
 // ---------------------------------------------------------------- student list
 function StudentList({ rows, onOpen, onAdd }: { rows: StudentRow[]; onOpen: (id: string) => void; onAdd: () => void }) {
+  const onlineIds = useOnlineIds()
   const [q, setQ] = useState('')
   const [batch, setBatch] = useState('')
   const [sort, setSort] = useState<'name' | 'active' | 'wpm' | 'acc'>('active')
@@ -116,7 +119,7 @@ function StudentList({ rows, onOpen, onAdd }: { rows: StudentRow[]; onOpen: (id:
       <thead><tr><th>Student</th><th>Last practice</th><th>Words today</th><th>This week</th><th>Best WPM <span className="muted">KD · RG · EN</span></th><th>Accuracy</th><th>Lessons</th><th /></tr></thead>
       <tbody>{pg.items.map(r => { const s = sm(r); return (
         <tr key={r.id} className={r.active ? '' : 'off'} onClick={() => onOpen(r.id)} style={{ cursor: 'pointer' }}>
-          <td><div className="stu-cell"><span className="stu-av">{r.full_name.trim()[0]?.toUpperCase()}</span><div><b>{r.full_name}</b>{r.role === 'admin' && <span className="tag">admin</span>}{!r.active && <span className="tag bad">disabled</span>}{r.role !== 'admin' && r.active && <FeeBadge f={feeInfo(r.fees_until ?? null)} />}<div className="muted small">{r.username}{r.batch && ` · ${r.batch}`}</div></div></div></td>
+          <td><div className="stu-cell"><span className="stu-av">{r.full_name.trim()[0]?.toUpperCase()}{onlineIds.has(r.id) && <i className="on-dot" title="Online now" />}</span><div><b>{r.full_name}</b>{r.role === 'admin' && <span className="tag">admin</span>}{!r.active && <span className="tag bad">disabled</span>}{r.role !== 'admin' && r.active && <FeeBadge f={feeInfo(r.fees_until ?? null)} />}<div className="muted small">{r.username}{r.batch && ` · ${r.batch}`}</div></div></div></td>
           <td className={isToday(s.last) ? 'ok-txt' : ''}>{ago(s.last)}</td>
           <td><TodayWords r={r} /></td>
           <td>{s.tests7 ?? 0} tests · {s.minutes7 ?? 0} min</td>
