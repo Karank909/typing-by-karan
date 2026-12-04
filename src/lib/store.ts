@@ -14,6 +14,8 @@ export interface ClassCfg {
   notice?: string; passages?: Passage[]; edits?: Record<string, string>; resetAt?: string
   unlock?: UnlockCfg
   words?: WordCfg
+  /** all students stay signed in after the browser closes (admin's choice) */
+  staySignedIn?: boolean
   unlockAll?: boolean; noBackspaceInExam?: boolean; targetHi?: number; targetEn?: number; dailyGoalMin?: number; examDuration?: number
 }
 

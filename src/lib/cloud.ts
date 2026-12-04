@@ -24,7 +24,9 @@ export const emailOf = (u: string) => `${u.trim().toLowerCase()}@typing-by-karan
 
 export interface Me { id: string; username: string; full_name: string; role: 'admin' | 'student'; batch: string; phone: string; active: boolean
   /** typing-class fees paid till this date (YYYY-MM-DD); null = not activated; undefined = unknown (offline) */
-  fees_until?: string | null }
+  fees_until?: string | null
+  /** the admin lets this student stay signed in after the browser closes */
+  stay_signed_in?: boolean }
 
 // ---------- fees: the typing website works only while the student's fees are paid ----------
 /** Today's date in India (YYYY-MM-DD) — the server uses the same day. */
@@ -118,6 +120,25 @@ setInterval(() => { if (cs.me && cs.sync === 'offline') push() }, 30000)
 addEventListener('online', () => { if (cs.me) push() })
 
 // ---------------------------------------------------------------- class settings (notice, rules, passages)
+/** Students stay signed in after the browser closes only when the admin allows it (for this student, or for the whole
+ *  class). Moves the saved login between this browser session and the computer, as the setting says. */
+async function applyStay(cls: ClassCfg | undefined) {
+  const me = cs.me
+  if (!me || me.role === 'admin' || cs.status !== 'in') return
+  const { data } = await sb.from('profiles').select('stay_signed_in').eq('id', me.id).maybeSingle()
+  const mine = data ? !!(data as { stay_signed_in?: boolean }).stay_signed_in : !!me.stay_signed_in
+  const allowed = mine || !!cls?.staySignedIn
+  const keys = (st: Storage) => { const out: string[] = []; for (let i = 0; i < st.length; i++) { const k = st.key(i); if (k && (k.startsWith('tbk-auth') || k === 'tbk-sid')) out.push(k) } return out }
+  try {
+    if (allowed && useSession()) {
+      for (const k of keys(sessionStorage)) { localStorage.setItem(k, sessionStorage.getItem(k)!); sessionStorage.removeItem(k) }
+      sessionStorage.removeItem(EPHEMERAL)
+    } else if (!allowed && !useSession()) {
+      sessionStorage.setItem(EPHEMERAL, '1')
+      for (const k of keys(localStorage)) { sessionStorage.setItem(k, localStorage.getItem(k)!); localStorage.removeItem(k) }
+    }
+  } catch { /* ignore */ }
+}
 export async function pullClass() {
   const { data, error } = await sb.from('class_config').select('data').eq('id', 1).maybeSingle()
   if (error || !data) return
@@ -142,6 +163,7 @@ export async function pullClass() {
     }
     return next
   })
+  applyStay(cls)
   // the teacher reset the class: replace this computer's copy with the (now empty) online copy
   const me = cs.me
   if (me && cls.resetAt) {
@@ -268,13 +290,15 @@ export interface Presence { user_id: string; full_name: string; username: string
 export const adminOnline = () => rpc('admin_online', {}) as Promise<Presence[]>
 export const adminLoginLog = (o: { user?: string | null; limit?: number; offset?: number }) =>
   rpc('admin_login_log', { p_user: o.user ?? null, p_limit: o.limit ?? 50, p_offset: o.offset ?? 0 }) as Promise<{ count: number; rows: (Presence & { id: string })[] }>
+export const adminSetStay = (userId: string, on: boolean) => rpc('admin_set_stay_signed_in', { p_user: userId, p_on: on })
 export const adminEndSessions = (userId: string) => rpc('admin_end_sessions', { p_user: userId }) as Promise<number>
 
 /** mode 'student': the student portal (admins are sent to the admin login).
  *  mode 'admin': the separate admin login; only admin accounts get in. */
 export async function login(username: string, password: string, mode: 'student' | 'admin' = 'student', keep = false) {
-  // everyone (students too) is logged out when the browser closes, unless they tick "Keep me signed in"
-  try { if (!keep) sessionStorage.setItem(EPHEMERAL, '1'); else sessionStorage.removeItem(EPHEMERAL) } catch { /* ignore */ }
+  // everyone is logged out when the browser closes. The admin may tick "Keep me signed in" for himself;
+  // students stay signed in only if the admin allowed it (see applyStay)
+  try { if (mode === 'student' || !keep) sessionStorage.setItem(EPHEMERAL, '1'); else sessionStorage.removeItem(EPHEMERAL) } catch { /* ignore */ }
   const { data, error } = await sb.auth.signInWithPassword({ email: emailOf(username), password })
   if (error) throw new Error(friendlyError(error))
   const { data: p } = await sb.from('profiles').select('role').eq('id', data.user.id).maybeSingle()

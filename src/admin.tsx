@@ -7,7 +7,7 @@ import { BackupPanel, BatchesPanel, PhotosPanel, PasswordBox, PinGate, useVault 
 import { batchesOf, storeSecret } from './lib/safe'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, uid, type Lang, type ProfileData, type ClassCfg, type Passage } from './lib/store'
-import { feeInfo, adminAddPayment, todayIST, adminReset, adminList, adminState, adminCreate, adminUpdate, adminDelete, useSiteInfo, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
+import { feeInfo, adminSetStay, adminAddPayment, todayIST, adminReset, adminList, adminState, adminCreate, adminUpdate, adminDelete, useSiteInfo, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import { splitWords } from './lib/diff'
 import { activeWeak } from './lib/coach'
@@ -138,6 +138,7 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
   const [data, setData] = useState<ProfileData | null>(null)
   const [lang, setLang] = useState<Lang>('hi')
   const [form, setForm] = useState({ full_name: s.full_name, batch: s.batch, phone: s.phone, active: s.active })
+  const [stay, setStay] = useState(!!s.stay_signed_in)
   const [msg, setMsg] = useState('')
   const self = s.id === meId
   const batchNames = batchesOf(useSiteInfo()).map(b => b.name)
@@ -165,6 +166,8 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
       </div>
       <div className="row gap wrap"><button className="btn primary" onClick={() => act(() => adminUpdate(s.id, form), 'Saved.')}><Icon name="check" size={13} />Save details</button></div>
       <PasswordBox userId={s.id} gen={genPassword} />
+      {s.role !== 'admin' && <label className="chk stay-one"><input type="checkbox" checked={stay} onChange={e => { const on = e.target.checked; setStay(on); act(() => adminSetStay(s.id, on), on ? `${s.full_name} can now stay signed in (on their own phone or computer).` : `${s.full_name} will be logged out when the browser closes.`) }} />
+        Can stay signed in after closing the browser <span className="muted small">— only for a student's own phone or computer. {cls?.staySignedIn ? 'Now ON for all students in Class rules.' : 'Off = logged out when the browser closes (safe on class computers).'}</span></label>}
       <div className="row gap wrap danger-row">
         <button className="btn ghost" onClick={() => confirm(`Delete all practice results and mistakes of ${s.full_name}? The login stays.`) && act(async () => { await adminResetProgress(s.id); setData(await adminState(s.id)) }, 'Progress cleared.')}><Icon name="eraser" size={13} />Clear progress</button>
         {!self && <button className="btn ghost danger" onClick={() => confirm(`Delete ${s.full_name}'s account and ALL their results? This cannot be undone.`) && act(async () => { const r = await adminDelete(s.id); if (r === 'typing_only') { alert(`${s.full_name} also uses the Test Series website, so the login was kept. Only the typing-class data (progress, fees, saved password) was removed.`) } onBack() }, 'Deleted.')}><Icon name="trash" size={13} />Delete account</button>}
@@ -260,12 +263,13 @@ function ClassRules() {
     <h2 className="h-sub"><Icon name="rules" size={16} />Rules for all students</h2>
     <label className="chk"><input type="checkbox" checked={!!f.unlockAll} onChange={e => setF({ ...f, unlockAll: e.target.checked })} /> Unlock all lessons (students don't need 90% to open the next one)</label>
     <label className="chk"><input type="checkbox" checked={!!f.noBackspaceInExam} onChange={e => setF({ ...f, noBackspaceInExam: e.target.checked })} /> No Backspace in exam tests (like the real exam)</label>
+    <label className="chk stay-all"><input type="checkbox" checked={!!f.staySignedIn} onChange={e => setF({ ...f, staySignedIn: e.target.checked })} /> All students stay signed in after closing the browser <span className="muted small">(not safe on shared class computers — better allow it only for chosen students, on their page)</span></label>
     <label className="fld"><span>Exam time</span><select value={f.examDuration ?? ''} onChange={e => setF({ ...f, examDuration: num(e.target.value) })}>
       <option value="">Student chooses</option>{[1, 2, 5, 10, 15, 30].map(m => <option key={m} value={m}>{m} minutes</option>)}</select></label>
     <label className="fld"><span>Hindi target (WPM)</span><input className="inp num" type="number" value={f.targetHi ?? ''} placeholder="25" onChange={e => setF({ ...f, targetHi: num(e.target.value) })} /></label>
     <label className="fld"><span>English target (WPM)</span><input className="inp num" type="number" value={f.targetEn ?? ''} placeholder="30" onChange={e => setF({ ...f, targetEn: num(e.target.value) })} /></label>
     <label className="fld"><span>Daily goal (minutes)</span><input className="inp num" type="number" value={f.dailyGoalMin ?? ''} placeholder="30" onChange={e => setF({ ...f, dailyGoalMin: num(e.target.value) })} /></label>
-    <div className="row gap wrap"><button className="btn primary" onClick={() => save({ notice: f.notice, unlockAll: f.unlockAll, noBackspaceInExam: f.noBackspaceInExam, examDuration: f.examDuration, targetHi: f.targetHi, targetEn: f.targetEn, dailyGoalMin: f.dailyGoalMin })}><Icon name="check" size={13} />Save for the class</button>
+    <div className="row gap wrap"><button className="btn primary" onClick={() => save({ notice: f.notice, unlockAll: f.unlockAll, noBackspaceInExam: f.noBackspaceInExam, staySignedIn: f.staySignedIn, examDuration: f.examDuration, targetHi: f.targetHi, targetEn: f.targetEn, dailyGoalMin: f.dailyGoalMin })}><Icon name="check" size={13} />Save for the class</button>
       {msg && <span className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</span>}</div>
     <h2 className="h-sub"><Icon name="book" size={16} />Book text fixes</h2>
     <p className="muted small">When you fix a wrong word in a book passage (on the result screen or in Passages → edit), the fix goes to every student. {fixes} passage{fixes === 1 ? '' : 's'} fixed so far.</p>
