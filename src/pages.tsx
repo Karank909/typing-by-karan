@@ -784,6 +784,29 @@ export function useTheme(): [Theme, (t: Theme) => void] {
   useEffect(() => { const on = () => setT(document.documentElement.dataset.theme as Theme); window.addEventListener('tbk-theme', on); return () => window.removeEventListener('tbk-theme', on) }, [])
   return [t, applyTheme]
 }
+/** Eye comfort: a soft warm (amber) tint over the whole screen, like a phone's night light. Each computer keeps its own. */
+export type Warm = 'off' | 'low' | 'mid' | 'high'
+export const WARM: [Warm, string, string, number][] = [
+  ['off', 'Off', 'Normal colours', 0], ['low', 'Low', 'A little warm — good all day', 0.07],
+  ['mid', 'Medium', 'Warmer, for long practice', 0.13], ['high', 'High', 'Strong, for evening and night', 0.2],
+]
+const WARM_KEY = 'tbk-warm', WARM_LAST = 'tbk-warm-last'
+export function applyWarm(w?: Warm): Warm {
+  let cur: Warm = 'low'
+  try { const v = localStorage.getItem(WARM_KEY) as Warm | null; if (v && WARM.some(x => x[0] === v)) cur = v } catch { /* ignore */ }
+  const next = w ?? cur, a = WARM.find(x => x[0] === next)![3]
+  const el = document.documentElement
+  if (a) { el.dataset.warm = next; el.style.setProperty('--warm-a', String(a)) } else { delete el.dataset.warm; el.style.removeProperty('--warm-a') }
+  try { localStorage.setItem(WARM_KEY, next); if (next !== 'off') localStorage.setItem(WARM_LAST, next) } catch { /* ignore */ }
+  window.dispatchEvent(new Event('tbk-warm'))
+  return next
+}
+export function useWarm(): [Warm, (w: Warm) => void, () => void] {
+  const [w, setW] = useState<Warm>(() => (document.documentElement.dataset.warm as Warm) || 'off')
+  useEffect(() => { const on = () => setW((document.documentElement.dataset.warm as Warm) || 'off'); window.addEventListener('tbk-warm', on); return () => window.removeEventListener('tbk-warm', on) }, [])
+  const toggle = () => { let last: Warm = 'low'; try { last = (localStorage.getItem(WARM_LAST) as Warm) || 'low' } catch { /* ignore */ } applyWarm(w === 'off' ? last : 'off') }
+  return [w, applyWarm, toggle]
+}
 export const ACCENTS: [string, string, string, string][] = [
   ['indigo', 'Indigo', '#4f63ff', '#8b5cf6'], ['ocean', 'Ocean', '#0284c7', '#14b8a6'], ['sunset', 'Sunset', '#f97316', '#ec4899'],
   ['forest', 'Forest', '#16a34a', '#0d9488'], ['royal', 'Royal', '#7c3aed', '#c026d3'],
@@ -838,6 +861,7 @@ function hasFont(name: string) {
 }
 function Appearance() {
   const [t, set] = useTheme()
+  const [warm, setWarm] = useWarm()
   const [look, setLook] = useState(() => applyLook())
   const [vedOk, setVedOk] = useState(true)
   useEffect(() => { document.fonts.ready.then(() => setVedOk(hasFont('VedmataUser') || hasFont('Vedmata') || hasFont('VedmataWeb'))) }, [look.hi])
@@ -848,6 +872,9 @@ function Appearance() {
         <button className={`choice ${t === 'light' ? 'on' : ''}`} onClick={() => set('light')}><span className="badge-ic tone-orange"><Icon name="sun" size={16} /></span><b>Day</b><span className="muted">Bright, for daytime and classrooms</span></button>
         <button className={`choice ${t === 'dark' ? 'on' : ''}`} onClick={() => set('dark')}><span className="badge-ic tone-violet"><Icon name="moon" size={16} /></span><b>Night</b><span className="muted">Dark, easy on the eyes at night</span></button>
       </div></div>
+    <div className="field"><span className="field-label"><Icon name="eye" size={14} />Eye comfort — warm colours</span>
+      <div className="pill-row warm-pills">{WARM.map(([k, n, d]) => <button key={k} className={`pill ${warm === k ? 'on' : ''}`} title={d} onClick={() => setWarm(k)}><span className={`warm-dot w-${k}`} />{n}</button>)}</div>
+      <span className="muted small">{WARM.find(x => x[0] === warm)?.[2]}. Adds a soft yellow tint, like the night light on a phone — less tiring for the eyes in long practice.</span></div>
     <div className="field"><span className="field-label"><Icon name="rules" size={14} />Style</span>
       <div className="choices">{STYLES.map(([k, n, d]) => <button key={k} className={`choice ${look.style === k ? 'on' : ''}`} onClick={() => pick({ style: k })}>
         <span className={`style-preview sp-${k}`}><i /><i /></span><b>{n}</b><span className="muted">{d}</span></button>)}</div></div>

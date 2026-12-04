@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Guide } from './guide'
-import { Home, Practice, Lessons, Mistakes, Library, Progress, SettingsPage, AltCodes, PAGE_NAMES, applyTheme, applyLook, initialTheme, useTheme, type Starter } from './pages'
+import { Home, Practice, Lessons, Mistakes, Library, Progress, SettingsPage, AltCodes, PAGE_NAMES, applyTheme, applyWarm, useWarm, applyLook, initialTheme, useTheme, type Starter } from './pages'
 import { Admin } from './admin'
 import { PublicSite, type SitePage } from './site'
 import { initCloud, useCloud, logout, guestChosen, hasAccess, recheckAccess } from './lib/cloud'
@@ -15,6 +15,7 @@ import './looks.css'
 
 applyTheme(initialTheme())
 applyLook()
+applyWarm()
 import { Ctsp } from './ctsp'
 import { useProfile, useStore, setState, loadSavedFont, loadExtraFonts, saveFontFile, krutidevInstalled } from './lib/store'
 
@@ -47,6 +48,7 @@ export default function App() {
   const me = cloud.me
   const cls = useStore(s => s.cls)
   const [theme, setTheme] = useTheme()
+  const [warm, , toggleWarm] = useWarm()
   useEffect(() => { initCloud() }, [])
   // admin: log out after 30 minutes without any activity (shared / class computers)
   const isAdminUser = me?.role === 'admin'
@@ -160,6 +162,7 @@ export default function App() {
             <div className="who"><span className="av">{me.full_name.trim()[0]?.toUpperCase()}</span><div><b>{me.full_name}</b>
               <span><i className={`sync-dot ${cloud.sync}`} />{cloud.sync === 'saving' ? 'Saving…' : cloud.sync === 'offline' ? 'Offline — saves later' : 'Saved online'} · {admin ? 'Admin' : me.batch || 'Student'}</span></div></div>
             <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />{theme === 'dark' ? 'Day' : 'Night'}</button>
+              <button className={`theme-btn warm-btn ${warm !== 'off' ? 'on' : ''}`} onClick={toggleWarm} title={warm !== 'off' ? 'Eye comfort (warm colours): on — click to turn off' : 'Eye comfort (warm colours): off — click to turn on'} aria-pressed={warm !== 'off'}><Icon name="eye" size={14} /><span className="sr">Eye comfort</span></button>
               <button className="theme-btn" onClick={async () => { if (busy.current && !confirm(LEAVE_MSG)) return; busy.current = false; await logout(); go('login', { force: true }) }}><Icon name="logout" size={14} />Log out</button></div>
           </> : <>
             {profiles.filter(pr => !pr.cloud).length > 1 && <><label className="muted small" htmlFor="profile-select">Practising as (offline)</label>
@@ -167,6 +170,7 @@ export default function App() {
               {profiles.filter(pr => !pr.cloud).map(pr => <option key={pr.id} value={pr.id}>{pr.name}</option>)}
             </select></>}
             <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />{theme === 'dark' ? 'Day' : 'Night'}</button>
+              <button className={`theme-btn warm-btn ${warm !== 'off' ? 'on' : ''}`} onClick={toggleWarm} title={warm !== 'off' ? 'Eye comfort (warm colours): on — click to turn off' : 'Eye comfort (warm colours): off — click to turn on'} aria-pressed={warm !== 'off'}><Icon name="eye" size={14} /><span className="sr">Eye comfort</span></button>
               <button className="theme-btn login-btn" onClick={() => navTo('login')}><Icon name="login" size={14} />Log in</button></div>
           </>}
         </div>
