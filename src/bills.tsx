@@ -36,37 +36,56 @@ function printHtml(html: string) {
   Promise.race([imgs, new Promise(r => setTimeout(r, 2500))]).then(() => { f.contentWindow?.focus(); f.contentWindow?.print(); setTimeout(() => f.remove(), 60000) })
 }
 
-/** Printable fee receipt (A5). Print it, or choose "Save as PDF" to send on WhatsApp. */
+/** Round institute seal (rubber-stamp look, blue ink), drawn in SVG so it prints sharp at any size. */
+export function sealSvg(size = 118) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 120 120" style="transform:rotate(-11deg)">
+<defs><path id="sT" d="M 17,64 a 43,43 0 1,1 86,0"/><path id="sB" d="M 19,66 a 41,41 0 0,0 82,0"/></defs>
+<g fill="none" stroke="#1e40af" opacity=".88"><circle cx="60" cy="60" r="57" stroke-width="2.6"/><circle cx="60" cy="60" r="52.5" stroke-width="1"/><circle cx="60" cy="60" r="31" stroke-width="1.4"/></g>
+<g fill="#1e40af" opacity=".88" font-family="Arial, sans-serif" font-weight="700">
+<text font-size="8" letter-spacing=".35"><textPath href="#sT" startOffset="50%" text-anchor="middle">KARAN TYPING &amp; COMPUTER</textPath></text>
+<text font-size="8" letter-spacing=".9"><textPath href="#sB" startOffset="50%" text-anchor="middle" dominant-baseline="hanging">INSTITUTE · BHILAI</textPath></text>
+<text x="7.6" y="64.5" font-size="7.5">★</text><text x="104.6" y="64.5" font-size="7.5">★</text>
+<text x="60" y="58" font-size="17" text-anchor="middle">K क</text><text x="60" y="71" font-size="6.4" text-anchor="middle" letter-spacing=".8">(C.G.)</text></g></svg>`
+}
+
+/** Printable fee receipt: two copies on one A4 (student copy + office copy, cut along the line), each half a page —
+ *  big enough to read, no wasted paper. Print it, or "Save as PDF" to send on WhatsApp. */
 export function receiptHtml(p: Payment, s: ReceiptStudent, info: SiteInfo) {
   const period = p.until ? (p.months ? `${p.months} month${p.months > 1 ? 's' : ''} — valid till ${fmtDate(p.until)}` : `Access till ${fmtDate(p.until)}`) : '—'
   const contact = [info.address, info.phone && `Ph: ${info.phone}`].filter(Boolean).join(' · ') || 'Bhilai, Chhattisgarh'
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(p.receipt_no ?? '')}</title><style>
-@page { size: A5 landscape; margin: 10mm; }
-* { box-sizing: border-box; } body { font-family: Arial, sans-serif; color: #111; margin: 0; }
-.r { border: 2px solid #312e81; border-radius: 10px; padding: 14px 18px; position: relative; overflow: hidden; }
-.r::before { content: 'PAID'; position: absolute; right: 40px; top: 96px; font: 800 50px Arial; color: rgba(22,163,74,.13); transform: rotate(-14deg); letter-spacing: 6px; }
-.top { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #312e81; padding-bottom: 8px; }
-.brand { display: flex; gap: 10px; align-items: center; } .brand img { width: 44px; height: 44px; border-radius: 9px; }
-.brand b { display: block; font-size: 15pt; color: #1e1b4b; } .brand small { font-size: 8.5pt; color: #444; }
-.title { text-align: right; } .title b { display: block; font-size: 13pt; letter-spacing: 2px; color: #312e81; } .title span { font-size: 9.5pt; }
-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 10.5pt; }
-td { padding: 6px 8px; border-bottom: 1px solid #ddd; vertical-align: top; } td.k { width: 30%; color: #555; }
-.amt { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; background: #eef2ff; border-radius: 8px; padding: 10px 12px; }
-.amt b { font-size: 18pt; color: #1e1b4b; } .amt span { font-size: 9.5pt; max-width: 65%; }
-.foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: 18px; font-size: 8.5pt; color: #555; }
-.sign { text-align: center; } .sign div { border-top: 1px solid #333; width: 220px; padding-top: 4px; margin-top: 26px; color: #111; }
-</style></head><body><div class="r">
+  const copy = (label: string) => `<div class="r">
+<div class="copy">${label}</div>
 <div class="top"><div class="brand"><img src="${location.origin}/brand/key128.png" alt=""><div><b>${BRAND}</b><small>${esc(contact)}</small></div></div>
-<div class="title"><b>FEE RECEIPT</b><span>No. <b style="display:inline;font-size:10.5pt;letter-spacing:0">${esc(p.receipt_no ?? '—')}</b><br>Date: ${fmtDate(p.paid_on)}</span></div></div>
+<div class="title"><b>FEE RECEIPT</b><span>No. <b class="no">${esc(p.receipt_no ?? '—')}</b><br>Date: ${fmtDate(p.paid_on)}</span></div></div>
 <table>
-<tr><td class="k">Received from</td><td><b>${esc(s.full_name)}</b> (username: ${esc(s.username)})${s.phone ? ' · ' + esc(s.phone) : ''}</td></tr>
+<tr><td class="k">Received from</td><td><b>${esc(s.full_name)}</b>${s.username ? ` <span class="m">(username: ${esc(s.username)})</span>` : ''}${s.phone ? ' · ' + esc(s.phone) : ''}</td></tr>
 ${s.batch ? `<tr><td class="k">Batch</td><td>${esc(s.batch)}</td></tr>` : ''}
 <tr><td class="k">For</td><td>Typing class fees — ${esc(period)}</td></tr>
 <tr><td class="k">Paid by</td><td>${esc(p.mode || 'Cash')}${p.note ? ' — ' + esc(p.note) : ''}</td></tr>
 </table>
-<div class="amt"><span>Rupees ${inWords(p.amount)} Only</span><b>${inr(p.amount)}</b></div>
-<div class="foot"><span>Please keep this receipt safe.<br>Computer-generated receipt · typing-by-karan.vercel.app</span><div class="sign"><div>For ${BRAND}</div></div></div>
-</div></body></html>`
+<div class="amt"><span>Rupees <b class="w">${inWords(p.amount)}</b> Only</span><b>${inr(p.amount)}</b></div>
+<div class="foot"><span>Please keep this receipt safe.<br>Computer-generated receipt · typing-by-karan.vercel.app</span>
+<div class="sign"><div class="seal">${sealSvg()}</div><div class="line">Authorised signatory<br><small>${BRAND}</small></div></div></div>
+</div>`
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(p.receipt_no ?? '')}</title><style>
+@page { size: A4 portrait; margin: 9mm 11mm; }
+* { box-sizing: border-box; } body { font-family: Arial, sans-serif; color: #111; margin: 0; }
+.r { height: 134mm; border: 2.2px solid #312e81; border-radius: 12px; padding: 14px 20px 12px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+.r::before { content: 'PAID'; position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-14deg); font: 800 78px Arial; color: rgba(22,163,74,.10); letter-spacing: 10px; }
+.copy { position: absolute; top: 0; left: 50%; transform: translateX(-50%); background: #312e81; color: #fff; font-size: 8pt; font-weight: 700; letter-spacing: 2px; padding: 2px 12px; border-radius: 0 0 8px 8px; }
+.top { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #312e81; padding: 8px 0 10px; }
+.brand { display: flex; gap: 12px; align-items: center; } .brand img { width: 54px; height: 54px; border-radius: 11px; }
+.brand b { display: block; font-size: 17pt; color: #1e1b4b; } .brand small { font-size: 9.5pt; color: #444; }
+.title { text-align: right; } .title > b { display: block; font-size: 15pt; letter-spacing: 3px; color: #312e81; } .title span { font-size: 11pt; line-height: 1.5; } .no { font-size: 12pt; }
+table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5pt; }
+td { padding: 8px 10px; border-bottom: 1px solid #ddd; vertical-align: top; } td.k { width: 27%; color: #555; } .m { color: #555; font-size: 10.5pt; }
+.amt { margin-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 14px; background: #eef2ff; border-radius: 10px; padding: 12px 16px; }
+.amt > b { font-size: 24pt; color: #1e1b4b; white-space: nowrap; } .amt span { font-size: 11.5pt; } .w { color: #1e1b4b; }
+.foot { display: flex; justify-content: space-between; align-items: flex-end; margin-top: auto; font-size: 9pt; color: #555; }
+.sign { position: relative; text-align: center; width: 230px; } .seal { position: absolute; left: 50%; bottom: 30px; transform: translateX(-60%); }
+.sign .line { border-top: 1px solid #333; padding-top: 4px; color: #111; font-size: 10pt; margin-top: 112px; } .sign small { color: #555; font-size: 8pt; }
+.cut { height: 10mm; display: flex; align-items: center; gap: 8px; color: #999; font-size: 8pt; } .cut::before, .cut::after { content: ''; flex: 1; border-top: 1px dashed #aaa; }
+</style></head><body>${copy('STUDENT COPY')}<div class="cut">✂ cut here</div>${copy('OFFICE COPY')}</body></html>`
 }
 export const printReceipt = (p: Payment, s: ReceiptStudent, info: SiteInfo) => printHtml(receiptHtml(p, s, info))
 

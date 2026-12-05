@@ -28,15 +28,21 @@ export function StudentPhoto({ path, size = 44, name = '' }: { path?: string | n
 function PhotoPick({ blob, setBlob, current }: { blob: Blob | null; setBlob: (b: Blob | null) => void; current?: string | null }) {
   const [prev, setPrev] = useState('')
   const [err, setErr] = useState('')
-  const ref = useRef<HTMLInputElement>(null)
+  const cam = useRef<HTMLInputElement>(null), gal = useRef<HTMLInputElement>(null)
+  const pick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; setErr('')
+    try { setBlob(await shrinkPhoto(f)) } catch (x) { setErr((x as Error).message) }
+  }
   useEffect(() => { if (!blob) { setPrev(''); return } const u = URL.createObjectURL(blob); setPrev(u); return () => URL.revokeObjectURL(u) }, [blob])
   return <div className="photo-pick">
     {prev ? <img className="stu-photo" src={prev} alt="" style={{ width: 90, height: 120 }} /> : <StudentPhoto path={current} size={90} />}
     <div className="col gap-s">
-      <input ref={ref} type="file" accept="image/*" capture="user" hidden onChange={async e => {
-        const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; setErr('')
-        try { setBlob(await shrinkPhoto(f)) } catch (x) { setErr((x as Error).message) } }} />
-      <button type="button" className="btn sm" onClick={() => ref.current?.click()}><Icon name="camera" size={12} />{current || blob ? 'Change photo' : 'Add photo'}</button>
+      <input ref={cam} type="file" accept="image/*" capture="user" hidden onChange={pick} />
+      <input ref={gal} type="file" accept="image/*" hidden onChange={pick} className="photo-gallery" />
+      <div className="row gap wrap">
+        <button type="button" className="btn sm" onClick={() => cam.current?.click()}><Icon name="camera" size={12} />Take photo</button>
+        <button type="button" className="btn sm" onClick={() => gal.current?.click()}><Icon name="image" size={12} />Choose from gallery</button>
+      </div>
       {blob && <span className="muted small">{Math.round(blob.size / 1024)} KB — ready</span>}
       {blob && <button type="button" className="link small" onClick={() => setBlob(null)}>Remove</button>}
       <span className="muted small">Passport photo. It is made small (about 30 KB) and kept private — only you can see it.</span>
@@ -61,7 +67,7 @@ export function AdmissionFields({ v, set, photo, setPhoto, withBasics = false }:
       <label><span>Date of birth</span><input className="inp" type="date" max={todayIST()} {...f('dob')} /></label>
       <label><span>Gender</span><select className="inp" {...f('gender')}><option value="">—</option><option>Female</option><option>Male</option><option>Other</option></select></label>
       {withBasics && <label><span>Mobile</span><input className="inp" inputMode="tel" {...f('phone')} /></label>}
-      <label><span>Other phone <small className="muted">(parent)</small></span><input className="inp" inputMode="tel" {...f('alt_phone')} /></label>
+      <label><span>Other phone <small className="muted">(optional)</small></span><input className="inp" inputMode="tel" {...f('alt_phone')} /></label>
       <label className="wide"><span>Address</span><input className="inp" {...f('address')} placeholder="House, area, city" /></label>
       <label><span>Education</span><input className="inp" list="adm-edu" {...f('education')} placeholder="e.g. 12th, B.A., B.Sc." /><datalist id="adm-edu">{['10th', '12th', 'B.A.', 'B.Com', 'B.Sc.', 'BCA', 'Graduate', 'Post graduate', 'ITI', 'Diploma'].map(x => <option key={x} value={x} />)}</datalist></label>
       <label><span>Course</span><select className="inp adm-course" {...f('course')}><option value="">—</option>{plansOf(info).map(c => <option key={c.key} value={c.name}>{c.name} — {rupees(c.fee)} / month</option>)}{v.course && !plansOf(info).some(c => c.name === v.course) && <option>{v.course}</option>}</select></label>
