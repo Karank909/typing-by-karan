@@ -29,6 +29,8 @@ export interface WeakWord { word: string; lang: Lang; wrong: number; streak: num
 export interface Settings {
   duration: number; hideTextInExam: boolean; allowBackspace: boolean
   targetHi: number; targetEn: number; hideTextInLessons: boolean; dailyGoalMin: number; fontSize: number; showKeyboard: boolean; highlightWords: boolean; lastLang: Lang; liveStats: boolean; sound: boolean
+  /** learning mode: show the Alt code for letters of the current word that need one (never in exams / CTSP) */
+  showAltCodes?: boolean
 }
 
 export interface ProfileData {
@@ -62,7 +64,7 @@ const KEY = 'karan_typing_v1'
 
 export const defaultSettings: Settings = {
   duration: 10, hideTextInExam: false, allowBackspace: true,
-  targetHi: 25, targetEn: 30, hideTextInLessons: false, dailyGoalMin: 30, fontSize: 30, showKeyboard: true, highlightWords: true, lastLang: 'hi', liveStats: true, sound: false,
+  targetHi: 25, targetEn: 30, hideTextInLessons: false, dailyGoalMin: 30, fontSize: 30, showKeyboard: true, highlightWords: true, lastLang: 'hi', liveStats: true, sound: false, showAltCodes: false,
 }
 export const emptyProfile = (): ProfileData => ({ results: [], weak: {}, charStats: { hi: {}, en: {}, rg: {} }, settings: { ...defaultSettings } })
 

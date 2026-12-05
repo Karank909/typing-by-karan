@@ -723,6 +723,7 @@ export function SettingsPage({ fontOk, onFont }: { fontOk: boolean; onFont: () =
       <Toggle icon="gauge" title="Show live speed, errors and accuracy while typing (exam and learning)" checked={st.liveStats} onChange={v => set({ liveStats: v })} />
       <Toggle icon="sound" title="Key sounds (click when right, buzz when wrong)" checked={st.sound} onChange={v => set({ sound: v })} />
       <Toggle icon="keyboard" title="Show keyboard map in learning mode" checked={st.showKeyboard} onChange={v => set({ showKeyboard: v })} />
+      <Toggle icon="altcodes" title="Show Alt codes while typing — for letters like क्र, त्त, ऊ (learning only, not in exams or CTSP)" checked={!!st.showAltCodes} onChange={v => set({ showAltCodes: v })} />
       </div>
 
       </div>{me ? <><AccountPanel /><MyFees /></> : <div className="panel"><h2 className="h-sub"><Icon name="users" size={16} />Offline profiles (this computer only)</h2>

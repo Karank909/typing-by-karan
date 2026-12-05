@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { AltHint } from './AltHint'
 import { useProfile, updateProfile, type Lang, type Mode } from '../lib/store'
 import { splitWords, compareWords } from '../lib/diff'
 import Keyboard from './Keyboard'
@@ -197,6 +198,8 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
           return <span key={k} ref={i === curIndex ? curRef : undefined} data-cur={i === curIndex ? '' : undefined} className={cls}>{w}</span>
         })}
       </div>}
+
+      {learn && !cfg.paper && settings.showAltCodes && <AltHint cur={words[curIndex]} next={words[curIndex + 1]} lang={cfg.lang} />}
 
       <textarea
         ref={taRef}

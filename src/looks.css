@@ -527,3 +527,16 @@ html[data-warm][data-theme='dark']::after { mix-blend-mode: soft-light; opacity:
 .on-info .link { text-align: left; }
 .adm-keep + .lg-safe { margin-top: -4px; }
 .on-info .tag { align-self: flex-start; }
+
+/* ---------- Alt code hint while typing (learning) ---------- */
+.alt-hint { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 8px 0; padding: 8px 12px; border-radius: 12px;
+  background: color-mix(in srgb, #f59e0b 10%, var(--panel)); border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent); font-size: 14px; }
+.alt-hint-t { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #b45309; }
+.alt-hint-i { display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px 3px 6px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
+.alt-hint-i.next { opacity: .7; }
+.alt-next { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.alt-hint-g { font-size: 26px; line-height: 1; min-width: 26px; text-align: center; }
+.alt-hint-h { font-weight: 600; }
+.alt-hint-k kbd { font-size: 12.5px; }
+.alt-hint-help { font-size: 12.5px; color: var(--muted); margin-left: auto; }
+html[data-theme='dark'] .alt-hint-t { color: #fbbf24; }
