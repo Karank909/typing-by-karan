@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useCloud, logout, recheckAccess, feeInfo, fmtDate, todayIST, useSiteInfo, adminPayments, adminAddPayment, adminSetFeesUntil, adminDeletePayment, type Payment, type FeeInfo, type PayMode } from './lib/cloud'
+import { useCloud, logout, recheckAccess, feeInfo, planFor, rupees, fmtDate, todayIST, useSiteInfo, adminPayments, adminAddPayment, adminSetFeesUntil, adminDeletePayment, type Payment, type FeeInfo, type PayMode } from './lib/cloud'
 import { printReceipt, type ReceiptStudent } from './bills'
+import { admissionOf } from './lib/admit'
 import { Icon } from './components/ui'
 
 const wa = (n?: string, msg = '') => n ? `https://wa.me/${n.replace(/\D/g, '').replace(/^(\d{10})$/, '91$1')}?text=${encodeURIComponent(msg)}` : ''
@@ -68,6 +69,12 @@ export function FeesPanel({ userId, name, until, onChange, student }: { userId: 
   const [list, setList] = useState<Payment[] | null>(null)
   const [amount, setAmount] = useState('')
   const [months, setMonths] = useState(1)
+  // the student's course (from the admission form) sets the monthly fee: Hindi ₹700, English ₹700, both ₹1,200
+  const [course, setCourse] = useState<string | null>(null)
+  const [typed, setTyped] = useState(false)
+  useEffect(() => { admissionOf(userId).then(a => setCourse(a?.course ?? null)).catch(() => setCourse(null)) }, [userId])
+  const plan = planFor(info, course)
+  useEffect(() => { if (!typed) setAmount(plan && months ? String(plan.fee * months) : '') }, [plan?.fee, months, typed])
   const [paidOn, setPaidOn] = useState(todayIST())
   const [note, setNote] = useState('')
   const [manual, setManual] = useState(until ?? addDays(todayIST(), 30))
@@ -90,7 +97,8 @@ export function FeesPanel({ userId, name, until, onChange, student }: { userId: 
       <p className="muted small">{f.ok ? `${name} can use the website till ${fmtDate(f.until!)}.` : `${name} cannot use the website now — record a payment or activate below.`}</p>
 
       <div className="fee-form">
-        <label className="field"><span className="field-label">Amount (₹)</span><input className="inp" inputMode="numeric" placeholder="e.g. 700" value={amount} onChange={e => setAmount(e.target.value.replace(/\D/g, ''))} /></label>
+        <label className="field"><span className="field-label">Amount (₹)</span><input className="inp fee-amt" inputMode="numeric" placeholder="e.g. 700" value={amount} onChange={e => { setTyped(true); setAmount(e.target.value.replace(/\D/g, '')) }} />
+          {plan && <small className="muted">{plan.name}: {rupees(plan.fee)} × {months} month{months === 1 ? '' : 's'}</small>}</label>
         <label className="field"><span className="field-label">Fee covers</span>
           <select className="inp" value={months} onChange={e => setMonths(+e.target.value)}>{[1, 2, 3, 4, 6, 12].map(m => <option key={m} value={m}>{m} month{m > 1 ? 's' : ''}</option>)}</select></label>
         <label className="field"><span className="field-label">Paid on</span><input className="inp" type="date" value={paidOn} max={todayIST()} onChange={e => setPaidOn(e.target.value)} /></label>
@@ -101,7 +109,7 @@ export function FeesPanel({ userId, name, until, onChange, student }: { userId: 
           const amt = +amount, pd = paidOn || todayIST()
           const u = await adminAddPayment(userId, { amount: amt, months, note, paidOn: pd, mode })
           setLast({ id: u.id, user_id: userId, amount: amt, months, paid_on: pd, until: u.until, note, created_at: new Date().toISOString(), mode, receipt_no: u.receipt_no })
-          setAmount(''); setNote(''); setManual(u.until)
+          setTyped(false); setNote(''); setManual(u.until)
         }, `Payment saved — ${name} is active.`)}>
           <Icon name="check" size={14} />Record payment</button>
       </div>

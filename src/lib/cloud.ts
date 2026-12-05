@@ -416,7 +416,27 @@ export interface SiteInfo {
   /** uploaded photos (URLs) replacing the default ones */
   photos?: Partial<Record<'hero' | 'lab' | 'students' | 'login' | 'about', string>>; gallery?: string[]
   batches?: { id: string; name: string; start: string; minutes: number; days: string; course: string; seats: number }[]
+  /** monthly fee plans (Hindi, English, both) — used on the website, in admissions and when recording fees */
+  plans?: Plan[]
 }
+export interface Plan { key: 'hi' | 'en' | 'both'; name: string; fee: number; covers: string }
+export const DEFAULT_PLANS: Plan[] = [
+  { key: 'hi', name: 'Hindi typing', fee: 700, covers: 'Kruti Dev + Remington Gail, CTSP practice' },
+  { key: 'en', name: 'English typing', fee: 700, covers: 'Touch typing to exam speed' },
+  { key: 'both', name: 'Hindi + English', fee: 1200, covers: 'Both courses together' },
+]
+export const plansOf = (info: SiteInfo): Plan[] => DEFAULT_PLANS.map(d => ({ ...d, ...(info.plans ?? []).find(p => p.key === d.key) }))
+/** the plan a course name belongs to ("Hindi + English", "Hindi typing — Kruti Dev", …) */
+export function planFor(info: SiteInfo, course: string | null | undefined): Plan | undefined {
+  const c = (course ?? '').toLowerCase(), ps = plansOf(info)
+  if (!c) return undefined
+  const exact = ps.find(p => p.name.toLowerCase() === c); if (exact) return exact
+  if (c.includes('hindi') && c.includes('english') || c.includes('both')) return ps.find(p => p.key === 'both')
+  if (c.includes('english')) return ps.find(p => p.key === 'en')
+  if (c.includes('hindi') || c.includes('kruti') || c.includes('remington') || c.includes('ctsp')) return ps.find(p => p.key === 'hi')
+  return undefined
+}
+export const rupees = (n: number) => '₹' + n.toLocaleString('en-IN')
 const SITE_KEY = 'tbk-site-info'
 let siteCache: SiteInfo | null = (() => { try { return JSON.parse(localStorage.getItem(SITE_KEY) || 'null') } catch { return null } })()
 const siteSubs = new Set<() => void>()

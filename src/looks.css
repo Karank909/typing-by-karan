@@ -564,3 +564,7 @@ html[data-theme='dark'] .alt-hint-t { color: #fbbf24; }
 .meter-bar { height: 9px; border-radius: 9px; background: var(--line); overflow: hidden; }
 .meter-bar i { display: block; height: 100%; background: var(--ok); border-radius: 9px; } .meter-bar i.warn { background: var(--warn); } .meter-bar i.bad { background: var(--bad); }
 @media (max-width: 720px) { .storage-meter { grid-template-columns: 1fr; } }
+.plan-rows { display: flex; flex-direction: column; gap: 8px; }
+.plan-row { display: grid; grid-template-columns: 150px 190px 1fr; gap: 10px; align-items: center; }
+.inp-pre { display: flex; align-items: center; gap: 6px; } .inp-pre .inp { width: 90px; }
+@media (max-width: 720px) { .plan-row { grid-template-columns: 1fr; } }

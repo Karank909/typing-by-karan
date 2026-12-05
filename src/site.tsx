@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSiteInfo, login, useCloud, takeLoginMessage, type SiteInfo } from './lib/cloud'
+import { useSiteInfo, login, useCloud, takeLoginMessage, plansOf, planFor, rupees, type SiteInfo } from './lib/cloud'
 import { Icon } from './components/ui'
 import { batchesOf, batchLabel, batchCounts } from './lib/safe'
 import './site.css'
@@ -116,6 +116,7 @@ function Gallery({ info }: { info: SiteInfo }) {
 
 function Home({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
   const courses = COURSES.filter(c => info.courses?.[c.key]?.show !== false)
+  const cardFee = (key: string) => { const p = planFor(info, key === 'english' ? 'english' : 'hindi'); return p ? `${rupees(p.fee)} / month` : '' }
   const services = (info.services ?? DEFAULT_SERVICES).split('\n').map(s => s.trim()).filter(Boolean)
   return <>
     <div className="s-hero-band" style={bg(ph(info, 'hero'))}>
@@ -176,7 +177,7 @@ function Home({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
             <div className="s-c-foot">
               <div className="s-c-meta">
                 <span><Icon name="clock" size={12} />{ci?.duration || 'Flexible batches'}</span>
-                <b>{ci?.fee || <em>Ask for fees</em>}</b>
+                <b>{ci?.fee || cardFee(c.key) || <em>Ask for fees</em>}</b>
               </div>
               {ask ? <a className="s-c-btn" href={ask} target="_blank" rel="noreferrer"><Icon name="whatsapp" size={14} />Enquire</a>
                 : <a className="s-c-btn" href="#contact" onClick={e => { e.preventDefault(); document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) }}><Icon name="arrow" size={12} />Enquire</a>}
@@ -199,6 +200,14 @@ function Home({ info, go }: { info: SiteInfo; go: (p: SitePage) => void }) {
                 : <a className="s-c-btn white" href="#contact" onClick={e => { e.preventDefault(); document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }) }}><Icon name="pin" size={13} />Visit us</a>}
           </div>
         </article>
+      </div>
+          <div className="s-fees" id="fees">
+        {plansOf(info).map(p => <div key={p.key} className={`s-fee ${p.key === 'both' ? 'best' : ''}`}>
+          {p.key === 'both' && <span className="s-fee-tag">Save {rupees(plansOf(info).filter(x => x.key !== 'both').reduce((a, x) => a + x.fee, 0) - p.fee)}</span>}
+          <span className="s-fee-name">{p.name}</span>
+          <b>{rupees(p.fee)}<small> / month</small></b>
+          <span className="s-fee-cov">{p.covers}</span>
+        </div>)}
       </div>
     </section>
 
@@ -270,7 +279,7 @@ I also built our own typing website so every student can practise at home and se
         <details><summary>I have never typed before. Can I join?</summary><p>Yes. Lessons start from the home keys (F and J) and go step by step.</p></details>
         <details><summary>Which Hindi typing should I learn — Kruti Dev or Remington Gail?</summary><p>For most Chhattisgarh government typing tests (including CTSP) learn Kruti Dev. For CPCT and Unicode office work, Remington Gail. Both use the same typewriter keyboard, so learning one helps the other.</p></details>
         <details><summary>How long does it take?</summary><p>With daily practice most students are comfortable in 2–3 months; reaching exam speed depends on regular practice.</p></details>
-        <details><summary>What are the fees and timings?</summary><p>Classes run {info.timings || DEFAULT_TIMINGS}, in batches of 1 to 2 hours. Contact us for the current fees and free seats.</p></details>
+        <details><summary>What are the fees and timings?</summary><p>Fees are {plansOf(info).map(p => `${p.name} ${rupees(p.fee)}`).join(', ')} a month. Classes run {info.timings || DEFAULT_TIMINGS}, in batches of 1 to 2 hours. Contact us for free seats.</p></details>
       </div>
     </section>
     <section className="s-sec" id="contact">

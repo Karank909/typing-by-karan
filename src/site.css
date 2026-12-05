@@ -407,3 +407,12 @@ html[data-theme='dark'] .s-b-seats { color: #86efac; } html[data-theme='dark'] .
 .lg-mini a { color: var(--brand); text-decoration: none; font-weight: 500; } .lg-mini a:hover { text-decoration: underline; }
 .adm-login > .adm-back { margin-top: 16px; font-size: 13px; }
 .lg-mini .lg-admin, .lg-mini > * { margin: 0; padding: 0; font-size: 13px; line-height: 1.4; }
+
+/* fees strip under the course cards */
+.s-fees { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 22px; }
+.s-fee { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 18px 20px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); }
+.s-fee.best { border-color: color-mix(in srgb, var(--brand) 55%, transparent); box-shadow: 0 8px 26px color-mix(in srgb, var(--brand) 14%, transparent); }
+.s-fee-name { font-weight: 600; } .s-fee b { font-size: 1.9rem; line-height: 1.1; color: var(--brand); } .s-fee b small { font-size: .9rem; color: var(--muted); font-weight: 500; }
+.s-fee-cov { font-size: 13.5px; color: var(--muted); }
+.s-fee-tag { position: absolute; top: -10px; right: 14px; background: var(--brand); color: #fff; font-size: 11.5px; font-weight: 700; padding: 3px 10px; border-radius: 99px; }
+@media (max-width: 760px) { .s-fees { grid-template-columns: 1fr; } }

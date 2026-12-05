@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { fetchSiteInfo, saveSiteInfo, type SiteInfo } from './lib/cloud'
+import { fetchSiteInfo, saveSiteInfo, plansOf, type SiteInfo, type Plan } from './lib/cloud'
 import { COURSES } from './site'
 import { Icon } from './components/ui'
 
@@ -13,6 +13,7 @@ export function SiteInfoPanel() {
   const set = (k: keyof SiteInfo, v: string) => setD({ ...d, [k]: v })
   const setCourse = (key: string, k: 'show' | 'fee' | 'duration', v: string | boolean) =>
     setD({ ...d, courses: { ...d.courses, [key]: { ...d.courses?.[key], [k]: v } } })
+  const setPlan = (key: Plan['key'], patch: Partial<Plan>) => setD({ ...d, plans: plansOf(d).map(p => p.key === key ? { ...p, ...patch } : p) })
   const save = async () => {
     setBusy(true); setMsg('')
     try { await saveSiteInfo(d); setMsg('✔ Saved. The public website shows it now.') } catch (e) { setMsg('✖ ' + (e as Error).message) }
@@ -38,13 +39,22 @@ export function SiteInfoPanel() {
         {F({ k: 'youtube', label: 'YouTube link (optional)', ph: 'https://youtube.com/@…' })}
       </div>
       {F({ k: 'notice', label: 'Top notice on Home page', ph: 'Admissions open · New batch from January 2027' })}
-      <h3 className="h-sub sm">Courses — fee and duration (optional)</h3>
+      <h3 className="h-sub sm">Monthly fees</h3>
+      <p className="muted small">Used everywhere: the public website, new admissions and when you record a payment (fee × months fills in by itself).</p>
+      <div className="plan-rows">
+        {plansOf(d).map(pl => <div key={pl.key} className="plan-row">
+          <b>{pl.name}</b>
+          <label className="inp-pre"><span>₹</span><input className="inp plan-fee" inputMode="numeric" value={pl.fee || ''} onChange={e => setPlan(pl.key, { fee: +e.target.value.replace(/\D/g, '') || 0 })} /><span className="muted small">/ month</span></label>
+          <input className="inp" value={pl.covers} onChange={e => setPlan(pl.key, { covers: e.target.value })} placeholder="What it includes" />
+        </div>)}
+      </div>
+      <h3 className="h-sub sm">Course cards — duration (optional; the fee comes from Monthly fees unless you type one)</h3>
       <div className="site-courses">
         {COURSES.map(c => { const ci = d.courses?.[c.key]; return (
           <div key={c.key} className="site-course-row">
             <label className="chk"><input type="checkbox" checked={ci?.show !== false} onChange={e => setCourse(c.key, 'show', e.target.checked)} /> <b>{c.title}</b></label>
             <input className="inp" placeholder="Duration e.g. 3 months" value={ci?.duration ?? ''} onChange={e => setCourse(c.key, 'duration', e.target.value)} />
-            <input className="inp" placeholder="Fee e.g. ₹800 / month" value={ci?.fee ?? ''} onChange={e => setCourse(c.key, 'fee', e.target.value)} />
+            <input className="inp" placeholder="Fee — leave empty to use Monthly fees" value={ci?.fee ?? ''} onChange={e => setCourse(c.key, 'fee', e.target.value)} />
           </div>) })}
       </div>
       <h3 className="h-sub sm">Online services (one per line)</h3>

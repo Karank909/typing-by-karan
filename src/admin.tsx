@@ -9,7 +9,7 @@ import { BackupPanel, BatchesPanel, PhotosPanel, PasswordBox, PinGate, useVault 
 import { batchesOf, batchLabel, storeSecret } from './lib/safe'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, uid, type Lang, type ProfileData, type ClassCfg, type Passage } from './lib/store'
-import { feeInfo, adminSetStay, adminAddPayment, todayIST, adminReset, adminList, adminState, adminCreate, adminUpdate, adminDelete, useSiteInfo, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
+import { feeInfo, planFor, rupees, adminSetStay, adminAddPayment, todayIST, adminReset, adminList, adminState, adminCreate, adminUpdate, adminDelete, useSiteInfo, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import { splitWords } from './lib/diff'
 import { activeWeak } from './lib/coach'
@@ -217,6 +217,10 @@ function AddStudent({ batches, onDone, from: from0 }: { batches: string[]; onDon
   const [err, setErr] = useState('')
   const [made, setMade] = useState<{ name: string; username: string; password: string } | null>(null)
   const [fee, setFee] = useState({ amount: '', months: 1 })
+  const [feeEdited, setFeeEdited] = useState(false)
+  const plan = planFor(info, adm.course)
+  // the fee follows the course and the months chosen (Hindi ₹700, English ₹700, both ₹1,200 a month) unless typed by hand
+  useEffect(() => { if (!feeEdited) setFee(x => ({ ...x, amount: plan && x.months ? String(plan.fee * x.months) : '' })) }, [plan?.fee, fee.months, feeEdited])
   const vaultOpen = useVault()
   const defined = defBatches
   const [savedCopy, setSavedCopy] = useState(true)
@@ -237,7 +241,7 @@ function AddStudent({ batches, onDone, from: from0 }: { batches: string[]; onDon
         } catch (x) { setErr('Login created, but the admission form was not saved: ' + (x as Error).message + ' — open the student and fill it there.') }
       }
       setF({ ...f, full_name: '', username: '', password: genPassword(), phone: '' }); setUserEdited(false)
-      setAdm({ ...EMPTY_ADMISSION, admission_date: todayIST() }); setPhoto(null)
+      setAdm({ ...EMPTY_ADMISSION, admission_date: todayIST() }); setPhoto(null); setFeeEdited(false)
       onDone()
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
@@ -254,7 +258,8 @@ function AddStudent({ batches, onDone, from: from0 }: { batches: string[]; onDon
         : <input className="inp" list="batches" value={f.batch} onChange={e => setF({ ...f, batch: e.target.value })} placeholder="Add batches in the Batches tab" />}<datalist id="batches">{batches.map(b => <option key={b} value={b} />)}</datalist></label>
       <label><span>Phone (optional)</span><input className="inp" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} /></label>
       {f.role === 'student' && <>
-        <label><span>Fees paid now (₹)</span><input className="inp" inputMode="numeric" placeholder="e.g. 700" value={fee.amount} onChange={e => setFee({ ...fee, amount: e.target.value.replace(/\D/g, '') })} /></label>
+        <label><span>Fees paid now (₹)</span><input className="inp fee-now" inputMode="numeric" placeholder={plan ? '' : 'choose the course below'} value={fee.amount} onChange={e => { setFeeEdited(true); setFee({ ...fee, amount: e.target.value.replace(/\D/g, '') }) }} />
+          <small className="muted">{plan ? `${plan.name}: ${rupees(plan.fee)} × ${fee.months || 0} month${fee.months === 1 ? '' : 's'}${feeEdited ? ' (changed by hand)' : ''}` : 'Pick the course in the admission form — the fee fills in.'}</small></label>
         <label><span>Access</span><select className="inp" value={fee.months} onChange={e => setFee({ ...fee, months: +e.target.value })}>
           {[1, 2, 3, 6, 12].map(m => <option key={m} value={m}>Active for {m} month{m > 1 ? 's' : ''}</option>)}<option value={0}>Not paid yet — activate later</option></select></label>
       </>}

@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Pager, usePaged } from './components/ui'
-import { useSiteInfo, todayIST, fmtDate, type SiteInfo } from './lib/cloud'
+import { useSiteInfo, todayIST, fmtDate, plansOf, rupees, type SiteInfo } from './lib/cloud'
 import { batchesOf, batchLabel, readSecret } from './lib/safe'
-import { COURSES, BRAND } from './site'
+import { BRAND } from './site'
 import {
   EMPTY_ADMISSION, listAdmissions, listEnquiries, saveAdmission, saveEnquiry, deleteEnquiry, deleteAdmission, admissionOf,
   shrinkPhoto, uploadStudentPhoto, photoUrl, photoData, type Admission, type AdmissionInput, type Enquiry, type EnqStatus,
@@ -10,7 +10,6 @@ import {
 import { useVault } from './adminSafe'
 
 export const SITE = 'https://typing-by-karan.vercel.app'
-export const COURSE_NAMES = [...COURSES.map(c => c.title), 'Basic computer course', 'Other']
 const ID_TYPES = ['Aadhaar card', 'School / college ID', 'Voter ID', 'PAN card', 'Driving licence', 'Other']
 const SOURCES = ['Walk-in', 'Phone call', 'WhatsApp', 'Friend / student', 'Instagram / Facebook', 'Google', 'Poster / pamphlet', 'Other']
 const esc = (s: unknown) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -65,7 +64,7 @@ export function AdmissionFields({ v, set, photo, setPhoto, withBasics = false }:
       <label><span>Other phone <small className="muted">(parent)</small></span><input className="inp" inputMode="tel" {...f('alt_phone')} /></label>
       <label className="wide"><span>Address</span><input className="inp" {...f('address')} placeholder="House, area, city" /></label>
       <label><span>Education</span><input className="inp" list="adm-edu" {...f('education')} placeholder="e.g. 12th, B.A., B.Sc." /><datalist id="adm-edu">{['10th', '12th', 'B.A.', 'B.Com', 'B.Sc.', 'BCA', 'Graduate', 'Post graduate', 'ITI', 'Diploma'].map(x => <option key={x} value={x} />)}</datalist></label>
-      <label><span>Course</span><select className="inp" {...f('course')}><option value="">—</option>{COURSE_NAMES.map(c => <option key={c}>{c}</option>)}</select></label>
+      <label><span>Course</span><select className="inp adm-course" {...f('course')}><option value="">—</option>{plansOf(info).map(c => <option key={c.key} value={c.name}>{c.name} — {rupees(c.fee)} / month</option>)}{v.course && !plansOf(info).some(c => c.name === v.course) && <option>{v.course}</option>}</select></label>
       {withBasics && <label><span>Batch</span>{batches.length ? <select className="inp" {...f('batch')}><option value="">—</option>{batches.map(b => <option key={b.id} value={b.name}>{b.name} · {batchLabel(b)}</option>)}</select> : <input className="inp" {...f('batch')} />}</label>}
       <label><span>Preparing for <small className="muted">(exam)</small></span><input className="inp" list="adm-exam" {...f('exam')} placeholder="e.g. CG Vyapam, CPCT, court" /><datalist id="adm-exam">{['CG Vyapam', 'CPCT', 'CTSP / court', 'SSC', 'Office job', 'Self'].map(x => <option key={x} value={x} />)}</datalist></label>
       <label><span>Admission date</span><input className="inp" type="date" max={todayIST()} value={v.admission_date ?? todayIST()} onChange={e => set({ ...v, admission_date: e.target.value })} /></label>
@@ -168,14 +167,14 @@ function Enquiries({ onAdmit }: { onAdmit: (e: Enquiry) => void }) {
     try { await saveEnquiry({ ...f, status: f.follow_up ? 'follow-up' : 'new' }); setF({ ...EMPTY_ENQ }); setMsg(`✔ Enquiry saved — ${f.name}.`); load() } catch (e) { setMsg('✖ ' + (e as Error).message) }
   }
   const setStatus = async (e: Enquiry, status: EnqStatus, follow_up = e.follow_up) => { await saveEnquiry({ ...e, status, follow_up }); load() }
-  const wa = (e: Enquiry) => `https://wa.me/${waNo(e.phone)}?text=${encodeURIComponent(`Namaste ${e.name}, this is Karan from ${BRAND}. You had asked about ${e.course || 'our typing classes'}. New batches are open — would you like to come for a free demo class?`)}`
+  const wa = (e: Enquiry) => `https://wa.me/${waNo(e.phone)}?text=${encodeURIComponent(`Namaste ${e.name}, this is Karan from ${BRAND}. You had asked about ${e.course || 'our typing classes'}. Fees: ${plansOf(info).map(p => `${p.name} ${rupees(p.fee)}`).join(', ')} a month. New batches are open — would you like to come for a free demo class?`)}`
   return <>
     <div className="panel">
       <h2 className="h-sub"><Icon name="phone" size={16} />New enquiry</h2>
       <div className="form-grid">
         <label><span>Name</span><input className="inp enq-name" value={f.name} onChange={e => setF({ ...f, name: e.target.value })} /></label>
         <label><span>Phone</span><input className="inp" inputMode="tel" value={f.phone} onChange={e => setF({ ...f, phone: e.target.value })} /></label>
-        <label><span>Course</span><select className="inp" value={f.course} onChange={e => setF({ ...f, course: e.target.value })}><option value="">—</option>{COURSE_NAMES.map(c => <option key={c}>{c}</option>)}</select></label>
+        <label><span>Course</span><select className="inp" value={f.course} onChange={e => setF({ ...f, course: e.target.value })}><option value="">—</option>{plansOf(info).map(c => <option key={c.key} value={c.name}>{c.name} — {rupees(c.fee)} / month</option>)}</select></label>
         <label><span>Batch wanted</span><select className="inp" value={f.batch_pref} onChange={e => setF({ ...f, batch_pref: e.target.value })}><option value="">Any</option>{batches.map(b => <option key={b.id} value={b.name}>{b.name} · {batchLabel(b)}</option>)}<option>Morning</option><option>Afternoon</option><option>Evening</option></select></label>
         <label><span>Came from</span><select className="inp" value={f.source} onChange={e => setF({ ...f, source: e.target.value })}>{SOURCES.map(s => <option key={s}>{s}</option>)}</select></label>
         <label><span>Call back on</span><input className="inp" type="date" min={today} value={f.follow_up ?? ''} onChange={e => setF({ ...f, follow_up: e.target.value })} /></label>
