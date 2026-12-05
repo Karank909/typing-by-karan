@@ -540,3 +540,27 @@ html[data-warm][data-theme='dark']::after { mix-blend-mode: soft-light; opacity:
 .alt-hint-k kbd { font-size: 12.5px; }
 .alt-hint-help { font-size: 12.5px; color: var(--muted); margin-left: auto; }
 html[data-theme='dark'] .alt-hint-t { color: #fbbf24; }
+
+/* ---------- admissions ---------- */
+.stu-photo { border-radius: 8px; object-fit: cover; border: 1px solid var(--line); background: var(--bg); flex: none; }
+.stu-photo.none { display: inline-grid; place-items: center; color: var(--muted); }
+.photo-pick { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 10px; }
+.photo-pick .col { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; max-width: 320px; }
+.form-grid label.wide { grid-column: 1 / -1; }
+.adm-details { border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.adm-details > summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
+.adm-details[open] > summary { margin-bottom: 10px; }
+.adm-seg { margin-bottom: 14px; }
+.adm-seg button { display: inline-flex; gap: 6px; align-items: center; }
+.enq-tbl tr.late td { background: color-mix(in srgb, var(--bad) 6%, transparent); }
+.inp.inp-sm { padding: 5px 8px; font-size: 13px; width: auto; }
+.enq-act .btn { white-space: nowrap; }
+.adm-view { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+.adm-view dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 0; flex: 1; min-width: 240px; }
+.adm-view dt { color: var(--muted); font-size: 13px; } .adm-view dd { margin: 0; }
+.tag.ok { background: var(--ok-soft); color: var(--ok); } .tag.bad { background: var(--bad-soft); color: var(--bad); }
+.storage-meter { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 4px 0 6px; }
+.meter { display: flex; flex-direction: column; gap: 5px; }
+.meter-bar { height: 9px; border-radius: 9px; background: var(--line); overflow: hidden; }
+.meter-bar i { display: block; height: 100%; background: var(--ok); border-radius: 9px; } .meter-bar i.warn { background: var(--warn); } .meter-bar i.bad { background: var(--bad); }
+@media (max-width: 720px) { .storage-meter { grid-template-columns: 1fr; } }

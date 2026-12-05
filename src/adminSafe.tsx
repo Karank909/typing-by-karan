@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { storageUsage, FREE_DB, FREE_FILES, mb, type Usage } from './lib/admit'
 import { useSiteInfo, fetchSiteInfo, saveSiteInfo, adminSetPassword, type SiteInfo } from './lib/cloud'
 import {
   adminBackup, adminSnapshot, listSnapshots, snapshotData, adminRestore, lastHeartbeat, downloadJson, lastDownload, type Snapshot, type RestorePart,
@@ -93,7 +94,7 @@ export function BackupPanel() {
   const [hb, setHb] = useState<{ last_at: string | null; pings: number } | null>(null)
   const [m, setM] = useMsg(); const [busy, setBusy] = useState(false)
   const [file, setFile] = useState<{ name: string; data: Record<string, unknown> } | null>(null)
-  const [parts, setParts] = useState<RestorePart[]>(['progress', 'fees', 'settings'])
+  const [parts, setParts] = useState<RestorePart[]>(['progress', 'fees', 'settings', 'admissions'])
   const [confirmTxt, setConfirmTxt] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   const load = () => { listSnapshots().then(setSnaps).catch(e => setM('✖ ' + (e as Error).message)); lastHeartbeat().then(setHb) }
@@ -120,6 +121,7 @@ export function BackupPanel() {
         <div className={`bk-card ${old ? 'warn' : ''}`}><Icon name="export" size={16} /><div><b>Copy on your computer</b><span className="muted small">{dl ? `Last downloaded ${ago(dl)} on this computer.` : 'Never downloaded on this computer.'} {old && 'Download one every week and keep it in Google Drive or a pen drive.'}</span></div></div>
         <div className="bk-card"><Icon name="heart" size={16} /><div><b>Database kept awake</b><span className="muted small">{hb?.last_at ? `Daily check-in — last ${ago(hb.last_at)}.` : 'Daily check-in starts after the next update is live.'} Free databases sleep after 7 quiet days; this stops it.</span></div></div>
       </div>
+      <StorageMeter />
 
       <div className="row gap wrap">
         <button className="btn primary" disabled={busy} onClick={() => act(async () => downloadJson(await adminBackup(), `karan-typing-backup_${stamp()}.json`), 'Backup downloaded — keep the file safe (it has student names, phones and fees).')}><Icon name="export" size={14} />Download full backup</button>
@@ -137,11 +139,12 @@ export function BackupPanel() {
           <label className="chk"><input type="checkbox" checked={parts.includes('progress')} onChange={() => togglePart('progress')} /> Students' practice &amp; progress</label>
           <label className="chk"><input type="checkbox" checked={parts.includes('fees')} onChange={() => togglePart('fees')} /> Fees &amp; payment history</label>
           <label className="chk"><input type="checkbox" checked={parts.includes('settings')} onChange={() => togglePart('settings')} /> Class rules, passages &amp; institute info</label>
+          <label className="chk"><input type="checkbox" checked={parts.includes('admissions')} onChange={() => togglePart('admissions')} /> Admission forms &amp; enquiries <span className="muted small">(photos stay where they are)</span></label>
         </div>
         <p className="small">Current data is replaced by the file for the ticked parts. A snapshot is saved first, so you can undo. Student logins are not re-created — progress is restored only for students who still exist. Test Series data is never changed.</p>
         <div className="row gap wrap">
           <input className="inp" style={{ maxWidth: 200 }} placeholder="Type RESTORE" value={confirmTxt} onChange={e => setConfirmTxt(e.target.value)} />
-          <button className="btn danger" disabled={busy || confirmTxt !== 'RESTORE' || !parts.length} onClick={() => act(async () => { const r = await adminRestore(file.data, parts); setFile(null); setM(`✔ Restored — progress of ${r.progress} student(s), ${r.fees} payment(s).${r.skipped ? ` ${r.skipped} student(s) in the file no longer exist and were skipped.` : ''}`) }, 'Restored.')}><Icon name="import" size={13} />Restore now</button>
+          <button className="btn danger" disabled={busy || confirmTxt !== 'RESTORE' || !parts.length} onClick={() => act(async () => { const r = await adminRestore(file.data, parts); setFile(null); setM(`✔ Restored — progress of ${r.progress} student(s), ${r.fees} payment(s)${r.admissions ? `, ${r.admissions} admission form(s)` : ''}.${r.skipped ? ` ${r.skipped} student(s) in the file no longer exist and were skipped.` : ''}`) }, 'Restored.')}><Icon name="import" size={13} />Restore now</button>
           <button className="btn ghost" onClick={() => setFile(null)}>Cancel</button>
         </div>
       </div>}
@@ -332,4 +335,20 @@ export function BatchesPanel({ counts: countsIn }: { counts?: Record<string, num
           <td><button className="btn ghost sm" onClick={() => { setF(b); setEditing(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }}><Icon name="edit" size={11} />Edit</button></td></tr> })}</tbody></table>}
     </div>
   )
+}
+
+/** How full the free plan is (database 500 MB, files 1 GB — shared with the Test Series website). */
+function StorageMeter() {
+  const [u, setU] = useState<Usage | null>(null)
+  useEffect(() => { storageUsage().then(setU).catch(() => {}) }, [])
+  if (!u) return null
+  const files = Object.values(u.files).reduce((a, x) => a + x.bytes, 0)
+  const photos = u.files['student-photos']
+  const bar = (used: number, max: number, label: string, note: string) => { const pc = Math.min(100, used / max * 100)
+    return <div className="meter"><div className="row between"><b>{label}</b><span className="small">{mb(used)} of {mb(max).replace('1024 MB', '1 GB')} · {pc < 1 ? '<1' : Math.round(pc)}%</span></div>
+      <div className="meter-bar"><i style={{ width: `${Math.max(1, pc)}%` }} className={pc > 80 ? 'bad' : pc > 60 ? 'warn' : ''} /></div><span className="muted small">{note}</span></div> }
+  return <div className="storage-meter">
+    {bar(u.db_bytes, FREE_DB, 'Database (free plan)', 'Students, results, fees, admission forms — and the Test Series website.')}
+    {bar(files, FREE_FILES, 'Photos & files (free plan)', `Student photos: ${photos?.count ?? 0} (${mb(photos?.bytes ?? 0)}) · website photos and Test Series files make up the rest.`)}
+  </div>
 }

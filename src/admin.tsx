@@ -1,10 +1,12 @@
 import { SiteInfoPanel } from './siteAdmin'
+import { AdmissionsPanel, AdmissionFields, AdmissionCard, storeAdmission, printAdmission, printLoginSlip } from './admissions'
+import { EMPTY_ADMISSION, saveEnquiry, type Enquiry, type AdmissionInput, type Admission } from './lib/admit'
 import { OnlinePanel, useOnlineIds } from './online'
 import { archivedTests } from './lib/archive'
 import { FeesPanel, FeeBadge } from './fees'
 import { FeesOverview } from './bills'
 import { BackupPanel, BatchesPanel, PhotosPanel, PasswordBox, PinGate, useVault } from './adminSafe'
-import { batchesOf, storeSecret } from './lib/safe'
+import { batchesOf, batchLabel, storeSecret } from './lib/safe'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, uid, type Lang, type ProfileData, type ClassCfg, type Passage } from './lib/store'
 import { feeInfo, adminSetStay, adminAddPayment, todayIST, adminReset, adminList, adminState, adminCreate, adminUpdate, adminDelete, useSiteInfo, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
@@ -32,11 +34,13 @@ const isToday = (iso?: string | null) => !!iso && new Date(iso).toDateString() =
 const genPassword = () => { const w = ['type', 'key', 'fast', 'star', 'desk', 'ink', 'book', 'page']; return w[Math.floor(Math.random() * w.length)] + (1000 + Math.floor(Math.random() * 9000)) }
 const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 14)
 
-type View = 'students' | 'online' | 'fees' | 'add' | 'batches' | 'class' | 'unlock' | 'words' | 'passages' | 'site' | 'photos' | 'backup' | 'reset'
+type View = 'students' | 'admissions' | 'online' | 'fees' | 'add' | 'batches' | 'class' | 'unlock' | 'words' | 'passages' | 'site' | 'photos' | 'backup' | 'reset'
 
 export function Admin() {
   const me = useCloud().me
   const [view, setView] = useState<View>('students')
+  const [fromEnq, setFromEnq] = useState<Enquiry | null>(null)
+  const [addKey, setAddKey] = useState(0)
   const [rows, setRows] = useState<StudentRow[] | null>(null)
   const [err, setErr] = useState('')
   const [open, setOpen] = useState<string | null>(null)
@@ -49,15 +53,16 @@ export function Admin() {
     <div className="page">
       <PageHead title="Admin panel" icon="admin" tone="grad" sub="Your class — students, their progress, and the rules everyone follows." />
       <div className="admin-tabs">
-        {([['students', 'Students', 'users'], ['online', 'Online & logins', 'online'], ['fees', 'Fees & bills', 'wallet'], ['add', 'Add student', 'adduser'], ['batches', 'Batches', 'clock'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage'], ['site', 'Institute info', 'building'], ['photos', 'Photos', 'image'], ['backup', 'Backup', 'export'], ['reset', 'Reset', 'eraser']] as [View, string, string][]).map(([k, n, ic]) =>
-          <button key={k} className={view === k ? 'on' : ''} onClick={() => { setView(k); setOpen(null) }}><Icon name={ic} size={14} />{n}</button>)}
+        {([['students', 'Students', 'users'], ['admissions', 'Admissions & enquiries', 'idcard'], ['online', 'Online & logins', 'online'], ['fees', 'Fees & bills', 'wallet'], ['add', 'Add student / admission', 'adduser'], ['batches', 'Batches', 'clock'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage'], ['site', 'Institute info', 'building'], ['photos', 'Photos', 'image'], ['backup', 'Backup', 'export'], ['reset', 'Reset', 'eraser']] as [View, string, string][]).map(([k, n, ic]) =>
+          <button key={k} className={view === k ? 'on' : ''} onClick={() => { setView(k); setOpen(null); if (k !== 'add') setFromEnq(null) }}><Icon name={ic} size={14} />{n}</button>)}
       </div>
       {err && <div className="banner"><span>✖ {err}</span><button className="btn sm" onClick={reload}>Try again</button></div>}
       {view === 'students' && (student ? <StudentDetail s={student} onBack={() => setOpen(null)} onChanged={reload} meId={me.id} /> :
         rows ? <StudentList rows={rows} onOpen={setOpen} onAdd={() => setView('add')} /> : !err && <p className="muted">Loading students…</p>)}
       {view === 'online' && <OnlinePanel onOpen={id => { setView('students'); setOpen(id) }} />}
       {view === 'fees' && <FeesOverview onOpen={id => { setView('students'); setOpen(id) }} />}
-      {view === 'add' && <AddStudent batches={[...new Set((rows ?? []).map(r => r.batch).filter(Boolean))]} onDone={reload} />}
+      {view === 'admissions' && <AdmissionsPanel onOpen={id => { setView('students'); setOpen(id) }} onAdmit={e => { setFromEnq(e); setAddKey(k => k + 1); setView('add') }} />}
+      {view === 'add' && <AddStudent key={addKey} from={fromEnq} batches={[...new Set((rows ?? []).map(r => r.batch).filter(Boolean))]} onDone={reload} />}
       {view === 'class' && <ClassRules />}
       {view === 'unlock' && <UnlockRules />}
       {view === 'words' && (rows ? <WordTargets rows={rows} /> : <p className="muted">Loading students…</p>)}
@@ -174,6 +179,7 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
       </div>
     </div>
 
+    {s.role !== 'admin' && <AdmissionCard userId={s.id} student={{ full_name: s.full_name, username: s.username, batch: s.batch, phone: s.phone }} />}
     {s.role !== 'admin' && <FeesPanel userId={s.id} name={s.full_name} until={s.fees_until ?? null} onChange={onChanged} student={{ full_name: s.full_name, username: s.username, batch: s.batch, phone: s.phone }} />}
 
     <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{LN[l]}</button>)}</div>
@@ -195,15 +201,24 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
 }
 
 // ---------------------------------------------------------------- add student
-function AddStudent({ batches, onDone }: { batches: string[]; onDone: () => void }) {
-  const [f, setF] = useState({ full_name: '', username: '', password: genPassword(), batch: batches[0] ?? '', phone: '', role: 'student' as 'student' | 'admin' })
+function AddStudent({ batches, onDone, from: from0 }: { batches: string[]; onDone: () => void; from?: Enquiry | null }) {
+  const [fromUsed, setFromUsed] = useState(false)
+  const from = fromUsed ? null : from0
+  const info = useSiteInfo()
+  const defBatches = batchesOf(info)
+  const [f, setF] = useState({ full_name: from?.name ?? '', username: from ? slug(from.name) : '', password: genPassword(),
+    batch: from?.batch_pref && defBatches.some(b => b.name === from.batch_pref) ? from.batch_pref : (batches[0] ?? ''), phone: from?.phone ?? '', role: 'student' as 'student' | 'admin' })
   const [userEdited, setUserEdited] = useState(false)
+  const [adm, setAdm] = useState<AdmissionInput>({ ...EMPTY_ADMISSION, course: from?.course ?? '', admission_date: todayIST() })
+  const [photo, setPhoto] = useState<Blob | null>(null)
+  const [admDone, setAdmDone] = useState<Admission | null>(null)
+  const [madeBatch, setMadeBatch] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [made, setMade] = useState<{ name: string; username: string; password: string } | null>(null)
   const [fee, setFee] = useState({ amount: '', months: 1 })
   const vaultOpen = useVault()
-  const defined = batchesOf(useSiteInfo())
+  const defined = defBatches
   const [savedCopy, setSavedCopy] = useState(true)
   const card = made ? `Karan Typing & Computer Institute — login\nWebsite: ${SITE}\nName: ${made.name}\nUsername: ${made.username}\nPassword: ${made.password}` : ''
   const submit = async () => {
@@ -212,14 +227,24 @@ function AddStudent({ batches, onDone }: { batches: string[]; onDone: () => void
       const id = await adminCreate({ ...f, username: f.username.trim().toLowerCase() }) as string
       if (f.role === 'student' && fee.months > 0 && id) await adminAddPayment(id, { amount: +fee.amount || 0, months: fee.months, note: 'At admission', paidOn: todayIST() })
       setSavedCopy(id ? await storeSecret(id, f.password) : false)
-      setMade({ name: f.full_name, username: f.username.trim().toLowerCase(), password: f.password })
+      setMade({ name: f.full_name, username: f.username.trim().toLowerCase(), password: f.password }); setMadeBatch(f.batch)
+      setAdmDone(null)
+      if (f.role === 'student' && id) {
+        try {
+          const saved = await storeAdmission({ ...adm, user_id: id, full_name: f.full_name.trim(), phone: f.phone, batch: f.batch, enquiry_id: from?.id ?? null }, photo)
+          setAdmDone(saved)
+          if (from) { await saveEnquiry({ ...from, status: 'joined', admission_id: saved.id }); setFromUsed(true) }
+        } catch (x) { setErr('Login created, but the admission form was not saved: ' + (x as Error).message + ' — open the student and fill it there.') }
+      }
       setF({ ...f, full_name: '', username: '', password: genPassword(), phone: '' }); setUserEdited(false)
+      setAdm({ ...EMPTY_ADMISSION, admission_date: todayIST() }); setPhoto(null)
       onDone()
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
   return <div className="panel setup">
-    <h2 className="h-sub"><Icon name="adduser" size={16} />Add a student</h2>
-    <p className="muted small">The student logs in with this username and password on any computer or phone. They can change the password later in Settings.</p>
+    <h2 className="h-sub"><Icon name="adduser" size={16} />New admission</h2>
+    {from && <p className="ok-txt small"><Icon name="phone" size={11} /> From the enquiry of {from.name}{from.course && ` (${from.course})`} — it will be marked as joined.</p>}
+    <p className="muted small">Makes the student's login (username and password for any computer or phone) and their admission form with photo.</p>
     <div className="form-grid">
       <label><span>Full name</span><input className="inp" value={f.full_name} autoFocus onChange={e => setF({ ...f, full_name: e.target.value, username: userEdited ? f.username : slug(e.target.value) })} placeholder="e.g. Priya Sahu" /></label>
       <label><span>Username</span><input className="inp" value={f.username} onChange={e => { setUserEdited(true); setF({ ...f, username: e.target.value.toLowerCase().replace(/[^a-z0-9._-]/g, '') }) }} placeholder="e.g. priya" /></label>
@@ -235,6 +260,10 @@ function AddStudent({ batches, onDone }: { batches: string[]; onDone: () => void
       </>}
       <label><span>Role</span><select className="inp" value={f.role} onChange={e => setF({ ...f, role: e.target.value as 'student' | 'admin' })}><option value="student">Student</option><option value="admin">Admin (another teacher)</option></select></label>
     </div>
+    {f.role === 'student' && <details className="adm-details" open>
+      <summary><Icon name="idcard" size={14} /> Admission form — father's name, photo, address, course</summary>
+      <AdmissionFields v={adm} set={setAdm} photo={photo} setPhoto={setPhoto} />
+    </details>}
     {!vaultOpen && <PinGate compact />}
     {err && <p className="bad-txt">✖ {err}</p>}
     <button className="btn primary lg" style={{ alignSelf: 'flex-start' }} disabled={busy || !f.full_name.trim() || f.username.length < 3 || f.password.length < 6} onClick={submit}><Icon name="adduser" size={14} />{busy ? 'Creating…' : 'Create login'}</button>
@@ -242,7 +271,11 @@ function AddStudent({ batches, onDone }: { batches: string[]; onDone: () => void
       <b>✔ Login created — give this to {made.name}:</b>
       {!savedCopy && <p className="bad-txt small">The password was not saved (passwords are locked). Copy or send it now — later you can only reset it.</p>}
       <pre>{card}</pre>
-      <div className="row gap"><button className="btn sm" onClick={() => navigator.clipboard?.writeText(card)}><Icon name="copy" size={12} />Copy</button>
+      {admDone && <p className="ok-txt small">Admission no. <b>{admDone.adm_no}</b> saved.</p>}
+      <div className="row gap wrap">
+        <button className="btn sm primary" onClick={() => { const b = defBatches.find(x => x.name === madeBatch); printLoginSlip({ name: made.name, username: made.username, password: made.password, batch: madeBatch, timing: b ? batchLabel(b) : '' }, info) }}><Icon name="print" size={12} />Print login slip</button>
+        {admDone && <button className="btn sm" onClick={() => printAdmission(admDone, info, { username: made.username })}><Icon name="print" size={12} />Print admission form</button>}
+        <button className="btn sm" onClick={() => navigator.clipboard?.writeText(card)}><Icon name="copy" size={12} />Copy</button>
         <a className="btn sm ghost" href={`https://wa.me/?text=${encodeURIComponent(card)}`} target="_blank" rel="noreferrer"><Icon name="whatsapp" size={14} />Send on WhatsApp</a></div>
     </div>}
   </div>

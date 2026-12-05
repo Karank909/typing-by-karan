@@ -15,9 +15,9 @@ export async function snapshotData(id: number): Promise<Record<string, unknown>>
   if (error || !data) throw new Error(friendlyError(error ?? 'Snapshot not found'))
   return data.data as Record<string, unknown>
 }
-export type RestorePart = 'progress' | 'fees' | 'settings'
+export type RestorePart = 'progress' | 'fees' | 'settings' | 'admissions'
 export const adminRestore = (data: unknown, parts: RestorePart[]) =>
-  rpc('admin_restore', { p_data: data, p_parts: parts }) as Promise<{ progress: number; fees: number; skipped: number }>
+  rpc('admin_restore', { p_data: data, p_parts: parts }) as Promise<{ progress: number; fees: number; skipped: number; admissions?: number }>
 export async function lastHeartbeat(): Promise<{ last_at: string | null; pings: number } | null> {
   const { data } = await sb.from('heartbeat').select('last_at, pings').eq('id', 1).maybeSingle()
   return data as { last_at: string | null; pings: number } | null
