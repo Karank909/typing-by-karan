@@ -50,25 +50,7 @@ export function sealSvg(size = 118) {
 
 /** Printable fee receipt: two copies on one A4 (student copy + office copy, cut along the line), each half a page —
  *  big enough to read, no wasted paper. Print it, or "Save as PDF" to send on WhatsApp. */
-export function receiptHtml(p: Payment, s: ReceiptStudent, info: SiteInfo) {
-  const period = p.until ? (p.months ? `${p.months} month${p.months > 1 ? 's' : ''} — valid till ${fmtDate(p.until)}` : `Access till ${fmtDate(p.until)}`) : '—'
-  const contact = [info.address, info.phone && `Ph: ${info.phone}`].filter(Boolean).join(' · ') || 'Bhilai, Chhattisgarh'
-  const copy = (label: string) => `<div class="r">
-<div class="copy">${label}</div>
-<div class="top"><div class="brand"><img src="${location.origin}/brand/key128.png" alt=""><div><b>${BRAND}</b><small>${esc(contact)}</small></div></div>
-<div class="title"><b>FEE RECEIPT</b><span>No. <b class="no">${esc(p.receipt_no ?? '—')}</b><br>Date: ${fmtDate(p.paid_on)}</span></div></div>
-<table>
-<tr><td class="k">Received from</td><td><b>${esc(s.full_name)}</b>${s.username ? ` <span class="m">(username: ${esc(s.username)})</span>` : ''}${s.phone ? ' · ' + esc(s.phone) : ''}</td></tr>
-${s.batch ? `<tr><td class="k">Batch</td><td>${esc(s.batch)}</td></tr>` : ''}
-<tr><td class="k">For</td><td>Typing class fees — ${esc(period)}</td></tr>
-<tr><td class="k">Paid by</td><td>${esc(p.mode || 'Cash')}${p.note ? ' — ' + esc(p.note) : ''}</td></tr>
-</table>
-<div class="amt"><span>Rupees <b class="w">${inWords(p.amount)}</b> Only</span><b>${inr(p.amount)}</b></div>
-<div class="foot"><span>Please keep this receipt safe.<br>Computer-generated receipt · typing-by-karan.vercel.app</span>
-<div class="sign"><div class="seal">${sealSvg()}</div><div class="line">Authorised signatory<br><small>${BRAND}</small></div></div></div>
-</div>`
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(p.receipt_no ?? '')}</title><style>
-@page { size: A4 portrait; margin: 9mm 11mm; }
+const RECEIPT_CSS = `@page { size: A4 portrait; margin: 9mm 11mm; }
 * { box-sizing: border-box; } body { font-family: Arial, sans-serif; color: #111; margin: 0; }
 .r { height: 134mm; border: 2.2px solid #312e81; border-radius: 12px; padding: 14px 20px 12px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
 .r::before { content: 'PAID'; position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%) rotate(-14deg); font: 800 78px Arial; color: rgba(22,163,74,.10); letter-spacing: 10px; }
@@ -85,7 +67,75 @@ td { padding: 8px 10px; border-bottom: 1px solid #ddd; vertical-align: top; } td
 .sign { position: relative; text-align: center; width: 230px; } .seal { position: absolute; left: 50%; bottom: 30px; transform: translateX(-60%); }
 .sign .line { border-top: 1px solid #333; padding-top: 4px; color: #111; font-size: 10pt; margin-top: 112px; } .sign small { color: #555; font-size: 8pt; }
 .cut { height: 10mm; display: flex; align-items: center; gap: 8px; color: #999; font-size: 8pt; } .cut::before, .cut::after { content: ''; flex: 1; border-top: 1px dashed #aaa; }
-</style></head><body>${copy('STUDENT COPY')}<div class="cut">✂ cut here</div>${copy('OFFICE COPY')}</body></html>`
+`
+function receiptCopy(p: Payment, s: ReceiptStudent, info: SiteInfo, label: string, logo = `${location.origin}/brand/key128.png`) {
+  const period = p.until ? (p.months ? `${p.months} month${p.months > 1 ? 's' : ''} — valid till ${fmtDate(p.until)}` : `Access till ${fmtDate(p.until)}`) : '—'
+  const contact = [info.address, info.phone && `Ph: ${info.phone}`].filter(Boolean).join(' · ') || 'Bhilai, Chhattisgarh'
+  return `<div class="r">
+<div class="copy">${label}</div>
+<div class="top"><div class="brand"><img src="${logo}" alt=""><div><b>${BRAND}</b><small>${esc(contact)}</small></div></div>
+<div class="title"><b>FEE RECEIPT</b><span>No. <b class="no">${esc(p.receipt_no ?? '—')}</b><br>Date: ${fmtDate(p.paid_on)}</span></div></div>
+<table>
+<tr><td class="k">Received from</td><td><b>${esc(s.full_name)}</b>${s.username ? ` <span class="m">(username: ${esc(s.username)})</span>` : ''}${s.phone ? ' · ' + esc(s.phone) : ''}</td></tr>
+${s.batch ? `<tr><td class="k">Batch</td><td>${esc(s.batch)}</td></tr>` : ''}
+<tr><td class="k">For</td><td>Typing class fees — ${esc(period)}</td></tr>
+<tr><td class="k">Paid by</td><td>${esc(p.mode || 'Cash')}${p.note ? ' — ' + esc(p.note) : ''}</td></tr>
+</table>
+<div class="amt"><span>Rupees <b class="w">${inWords(p.amount)}</b> Only</span><b>${inr(p.amount)}</b></div>
+<div class="foot"><span>Please keep this receipt safe.<br>Computer-generated receipt · typing-by-karan.vercel.app</span>
+<div class="sign"><div class="seal">${sealSvg()}</div><div class="line">Authorised signatory<br><small>${BRAND}</small></div></div></div>
+</div>`
+}
+export function receiptHtml(p: Payment, s: ReceiptStudent, info: SiteInfo) {
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Receipt ${esc(p.receipt_no ?? '')}</title><style>
+@page { size: A4 portrait; margin: 9mm 11mm; }${RECEIPT_CSS}</style></head><body>${receiptCopy(p, s, info, 'STUDENT COPY')}<div class="cut">✂ cut here</div>${receiptCopy(p, s, info, 'OFFICE COPY')}</body></html>`
+}
+
+/** The receipt (one copy) as a PNG picture — to send on WhatsApp when there is no printer. Same design as the printed one. */
+export async function receiptPng(p: Payment, s: ReceiptStudent, info: SiteInfo): Promise<Blob> {
+  const logo = await fetch('/brand/key128.png').then(r => r.blob()).then(b => new Promise<string>(res => { const f = new FileReader(); f.onload = () => res(String(f.result)); f.readAsDataURL(b) })).catch(() => '')
+  const W = 1000, H = 560, SCALE = 2
+  const doc = new DOMParser().parseFromString(`<div class="pngwrap" style="width:${W}px;height:${H}px;padding:14px;background:#fff;font-family:Arial,sans-serif;color:#111;box-sizing:border-box"><style>${RECEIPT_CSS} .r { height: ${H - 28}px; }</style>${receiptCopy(p, s, info, 'RECEIPT', logo)}</div>`, 'text/html')
+  const xhtml = new XMLSerializer().serializeToString(doc.body.firstElementChild!)
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W * SCALE}" height="${H * SCALE}" viewBox="0 0 ${W} ${H}"><foreignObject x="0" y="0" width="${W}" height="${H}">${xhtml}</foreignObject></svg>`
+  const img = new Image()
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+  await img.decode()
+  const c = document.createElement('canvas'); c.width = W * SCALE; c.height = H * SCALE
+  const g = c.getContext('2d')!; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height)
+  return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('Could not make the picture')), 'image/png'))
+}
+
+/** WhatsApp text for a receipt. */
+export function receiptText(p: Payment, s: ReceiptStudent) {
+  return [`*${BRAND}*`, `Fee receipt ${p.receipt_no ?? ''} — ${fmtDate(p.paid_on)}`, `Received from ${s.full_name}: *${inr(p.amount)}* (${p.mode || 'Cash'})`,
+    p.until ? `For ${p.months ? `${p.months} month${p.months > 1 ? 's' : ''}, ` : ''}valid till ${fmtDate(p.until)}` : '', 'Thank you!'].filter(Boolean).join('\n')
+}
+const waNum = (ph?: string) => { const d = (ph ?? '').replace(/\D/g, ''); return d.length === 10 ? '91' + d : d }
+
+/** Print · Picture · WhatsApp for one receipt. On a phone "Send" opens the share sheet with the picture (choose WhatsApp);
+ *  on a computer it saves the picture and opens WhatsApp with the receipt text, so the picture can be attached. */
+export function ReceiptActions({ p, s, info, compact = false, admin = true }: { p: Payment; s: ReceiptStudent; info: SiteInfo; compact?: boolean; admin?: boolean }) {
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState('')
+  const name = `Receipt ${p.receipt_no ?? p.id}.png`
+  const save = (b: Blob) => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000) }
+  const picture = async (send: boolean) => {
+    setBusy(true); setMsg('')
+    try {
+      const b = await receiptPng(p, s, info)
+      const file = new File([b], name, { type: 'image/png' })
+      if (send && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], text: receiptText(p, s) }).catch(() => {}); return }
+      save(b)
+      if (send) { window.open(`https://wa.me/${waNum(s.phone)}?text=${encodeURIComponent(receiptText(p, s))}`, '_blank'); setMsg('Picture saved — attach it in WhatsApp.') }
+    } catch (e) { setMsg('✖ ' + (e as Error).message) } finally { setBusy(false) }
+  }
+  return <span className={`rc-act ${compact ? 'compact' : ''}`}>
+    <button className="btn sm ghost" title="Print (two copies on A4)" onClick={() => printReceipt(p, s, info)}><Icon name="print" size={12} />{!compact && 'Print'}</button>
+    <button className="btn sm ghost rc-img" title="Save as picture" disabled={busy} onClick={() => picture(false)}><Icon name="image" size={12} />{!compact && 'Picture'}</button>
+    {admin && <button className="btn sm ghost rc-wa" title={s.phone ? `Send to ${s.phone} on WhatsApp` : 'Send on WhatsApp'} disabled={busy} onClick={() => picture(true)}><Icon name="whatsapp" size={13} />{!compact && 'Send'}</button>}
+    {msg && <span className={msg.startsWith('✖') ? 'bad-txt small' : 'muted small'}>{msg}</span>}
+  </span>
 }
 export const printReceipt = (p: Payment, s: ReceiptStudent, info: SiteInfo) => printHtml(receiptHtml(p, s, info))
 
@@ -188,7 +238,7 @@ export function FeesOverview({ onOpen }: { onOpen: (id: string) => void }) {
             <td><code>{p.receipt_no ?? '—'}</code></td><td>{fmtDate(p.paid_on)}</td>
             <td>{p.full_name ? <button className="link" onClick={() => onOpen(p.user_id)}>{p.full_name}</button> : <span className="muted">deleted student</span>}</td>
             <td><b>{inr(p.amount)}</b></td><td>{p.mode}</td><td>{p.until ? fmtDate(p.until) : '—'}</td>
-            <td>{p.full_name && <button className="btn ghost sm" onClick={() => printReceipt(p, { full_name: p.full_name!, username: p.username ?? '', batch: p.batch ?? '', phone: p.phone ?? '' }, info)}><Icon name="print" size={12} />Receipt</button>}</td></tr>)}</tbody></table>
+            <td>{p.full_name && <ReceiptActions compact p={p} s={{ full_name: p.full_name!, username: p.username ?? '', batch: p.batch ?? '', phone: p.phone ?? '' }} info={info} />}</td></tr>)}</tbody></table>
         <Pager page={page} pages={pages} total={data.count} onPage={setPage} label="receipts" /></>}
       <button className="link small" disabled={busy} onClick={async () => downloadJson({ app: 'karan-typing-fees', exported: new Date().toISOString(), payments: await adminFeeAll({}) }, `fees_all_${todayIST()}.json`)}>Download all fee records (backup)</button>
     </div>
@@ -210,7 +260,7 @@ export function MyFees() {
       {list === null ? <p className="muted small">Loading…</p> : !list.length ? <p className="muted small">No payments recorded yet.</p> :
         <table className="tbl fee-tbl"><thead><tr><th>Receipt</th><th>Date</th><th>Amount</th><th>Valid till</th><th /></tr></thead>
           <tbody>{list.map(p => <tr key={p.id}><td><code>{p.receipt_no ?? '—'}</code></td><td>{fmtDate(p.paid_on)}</td><td><b>{inr(p.amount)}</b> <span className="muted small">{p.mode}</span></td><td>{p.until ? fmtDate(p.until) : '—'}</td>
-            <td><button className="btn ghost sm" onClick={() => printReceipt(p, { full_name: me.full_name, username: me.username, batch: me.batch, phone: me.phone }, info)}><Icon name="print" size={12} />Receipt</button></td></tr>)}</tbody></table>}
+            <td><ReceiptActions compact admin={false} p={p} s={{ full_name: me.full_name, username: me.username, batch: me.batch, phone: me.phone }} info={info} /></td></tr>)}</tbody></table>}
     </div>
   )
 }

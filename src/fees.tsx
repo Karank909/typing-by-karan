@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useCloud, logout, recheckAccess, feeInfo, planFor, rupees, fmtDate, todayIST, useSiteInfo, adminPayments, adminAddPayment, adminSetFeesUntil, adminDeletePayment, type Payment, type FeeInfo, type PayMode } from './lib/cloud'
-import { printReceipt, type ReceiptStudent } from './bills'
+import { ReceiptActions, type ReceiptStudent } from './bills'
 import { admissionOf } from './lib/admit'
 import { Icon } from './components/ui'
 
@@ -123,7 +123,7 @@ export function FeesPanel({ userId, name, until, onChange, student }: { userId: 
       </div>
       {msg && <p className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</p>}
       {last && <div className="receipt-ready"><Icon name="ok" size={15} /><span>Receipt <b>{last.receipt_no}</b> is ready — ₹{last.amount.toLocaleString('en-IN')} ({last.mode}).</span>
-        <button className="btn sm primary" onClick={() => printReceipt(last, stu, info)}><Icon name="print" size={12} />Print receipt</button>
+        <ReceiptActions p={last} s={stu} info={info} />
         <button className="link small" onClick={() => setLast(null)}>Close</button></div>}
 
       <h4 className="h-sub sm">Payment history {list && list.length > 0 && <span className="muted small">· total ₹{total.toLocaleString('en-IN')}</span>}</h4>
@@ -132,7 +132,7 @@ export function FeesPanel({ userId, name, until, onChange, student }: { userId: 
           <tbody>{list.map(p => <tr key={p.id}>
             <td><code>{p.receipt_no ?? '—'}</code></td><td>{fmtDate(p.paid_on)}</td><td><b>₹{p.amount.toLocaleString('en-IN')}</b> <span className="muted small">{p.mode}</span></td><td>{p.months ? `${p.months} month${p.months > 1 ? 's' : ''}` : '—'}</td>
             <td>{p.until ? fmtDate(p.until) : '—'}</td><td className="muted">{p.note}</td>
-            <td className="nowrap"><button className="btn ghost sm" title="Print this receipt" onClick={() => printReceipt(p, stu, info)}><Icon name="print" size={12} /></button> <button className="link danger" title="Delete this entry (does not change the access date)" onClick={() => confirm('Delete this payment entry? The access date stays as it is — change it by hand if needed.') && act(() => adminDeletePayment(p.id), 'Entry deleted.')}><Icon name="trash" size={12} /></button></td>
+            <td className="nowrap"><ReceiptActions compact p={p} s={stu} info={info} /> <button className="link danger" title="Delete this entry (does not change the access date)" onClick={() => confirm('Delete this payment entry? The access date stays as it is — change it by hand if needed.') && act(() => adminDeletePayment(p.id), 'Entry deleted.')}><Icon name="trash" size={12} /></button></td>
           </tr>)}</tbody></table>}
     </div>
   )

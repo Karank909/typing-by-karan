@@ -568,3 +568,6 @@ html[data-theme='dark'] .alt-hint-t { color: #fbbf24; }
 .plan-row { display: grid; grid-template-columns: 150px 190px 1fr; gap: 10px; align-items: center; }
 .inp-pre { display: flex; align-items: center; gap: 6px; } .inp-pre .inp { width: 90px; }
 @media (max-width: 720px) { .plan-row { grid-template-columns: 1fr; } }
+.rc-act { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.rc-act.compact .btn { padding-left: 8px; padding-right: 8px; }
+.rc-act .rc-wa { color: #16a34a; }
