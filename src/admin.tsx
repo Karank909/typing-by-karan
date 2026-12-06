@@ -1,4 +1,6 @@
 import { SiteInfoPanel } from './siteAdmin'
+import { TodayPanel, StudentFinder, useAdminCounts } from './adminHome'
+import { BRAND } from './site'
 import { AdmissionsPanel, AdmissionFields, AdmissionCard, storeAdmission, printAdmission, printLoginSlip } from './admissions'
 import { EMPTY_ADMISSION, saveEnquiry, type Enquiry, type AdmissionInput, type Admission } from './lib/admit'
 import { OnlinePanel, useOnlineIds } from './online'
@@ -13,7 +15,7 @@ import { feeInfo, planFor, rupees, adminSetStay, adminAddPayment, todayIST, admi
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import { splitWords } from './lib/diff'
 import { activeWeak } from './lib/coach'
-import { PageHead, Icon, Pager, usePaged } from './components/ui'
+import { Icon, Pager, usePaged } from './components/ui'
 import { ResultTable, Chart, download, usePassages, groupsOf } from './pages'
 import { courseFor } from './lib/coach'
 import { DailyLog } from './daily'
@@ -34,11 +36,20 @@ const isToday = (iso?: string | null) => !!iso && new Date(iso).toDateString() =
 const genPassword = () => { const w = ['type', 'key', 'fast', 'star', 'desk', 'ink', 'book', 'page']; return w[Math.floor(Math.random() * w.length)] + (1000 + Math.floor(Math.random() * 9000)) }
 const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 14)
 
-type View = 'students' | 'admissions' | 'online' | 'fees' | 'add' | 'batches' | 'class' | 'unlock' | 'words' | 'passages' | 'site' | 'photos' | 'backup' | 'reset'
+type View = 'today' | 'students' | 'admissions' | 'online' | 'fees' | 'add' | 'batches' | 'class' | 'unlock' | 'words' | 'passages' | 'site' | 'photos' | 'backup' | 'reset'
+
+
+const NAV: [string, [View, string, string][]][] = [
+  ['Daily', [['today', 'Today', 'home'], ['students', 'Students', 'users'], ['add', 'New admission', 'adduser'], ['admissions', 'Admissions', 'idcard'], ['fees', 'Fees & bills', 'wallet'], ['online', 'Online & logins', 'online']]],
+  ['Teaching', [['batches', 'Batches', 'clock'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage']]],
+  ['Website', [['site', 'Institute info', 'building'], ['photos', 'Photos', 'image']]],
+  ['Safety', [['backup', 'Backup', 'export'], ['reset', 'Reset', 'eraser']]],
+]
 
 export function Admin() {
   const me = useCloud().me
-  const [view, setView] = useState<View>('students')
+  const [view, setViewRaw] = useState<View>(() => { try { return (sessionStorage.getItem('tbk-admin-view') as View) || 'today' } catch { return 'today' } })
+  const setView = (v: View) => { setViewRaw(v); try { sessionStorage.setItem('tbk-admin-view', v) } catch { /* ignore */ } }
   const [fromEnq, setFromEnq] = useState<Enquiry | null>(null)
   const [addKey, setAddKey] = useState(0)
   const [rows, setRows] = useState<StudentRow[] | null>(null)
@@ -46,17 +57,29 @@ export function Admin() {
   const [open, setOpen] = useState<string | null>(null)
   const reload = () => adminList().then(r => { setRows(r); setErr('') }).catch(e => setErr((e as Error).message))
   useEffect(() => { reload() }, [])
+  const counts = useAdminCounts(rows)
   if (me?.role !== 'admin') return <div className="empty">Only the admin can open this page.</div>
   const student = rows?.find(r => r.id === open)
 
   return (
     <div className="page">
-      <PageHead title="Admin panel" icon="admin" tone="grad" sub="Your class — students, their progress, and the rules everyone follows." />
-      <div className="admin-tabs">
-        {([['students', 'Students', 'users'], ['admissions', 'Admissions & enquiries', 'idcard'], ['online', 'Online & logins', 'online'], ['fees', 'Fees & bills', 'wallet'], ['add', 'Add student / admission', 'adduser'], ['batches', 'Batches', 'clock'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage'], ['site', 'Institute info', 'building'], ['photos', 'Photos', 'image'], ['backup', 'Backup', 'export'], ['reset', 'Reset', 'eraser']] as [View, string, string][]).map(([k, n, ic]) =>
-          <button key={k} className={view === k ? 'on' : ''} onClick={() => { setView(k); setOpen(null); if (k !== 'add') setFromEnq(null) }}><Icon name={ic} size={14} />{n}</button>)}
+      <div className="admin-top">
+        <div className="admin-title"><span className="admin-ic"><Icon name="admin" size={18} /></span><div><h1>Admin</h1><small className="muted">{BRAND}</small></div></div>
+        <StudentFinder rows={rows} onOpen={id => { setView('students'); setOpen(id) }} />
+        <button className="btn primary admin-new" onClick={() => { setFromEnq(null); setAddKey(k => k + 1); setView('add'); setOpen(null) }}><Icon name="adduser" size={14} /><span>New admission</span></button>
       </div>
+      <div className="admin-shell">
+      <nav className="admin-tabs" aria-label="Admin sections">
+        {NAV.map(([group, items]) => <div key={group} className="an-group">
+          <span className="an-label">{group}</span>
+          {items.map(([k, n, ic]) => { const badge = k === 'fees' ? counts.due : k === 'admissions' ? counts.calls : k === 'online' ? counts.online : 0
+            return <button key={k} className={view === k ? 'on' : ''} aria-current={view === k ? 'page' : undefined} onClick={() => { setView(k); setOpen(null); if (k !== 'add') setFromEnq(null) }}>
+              <Icon name={ic} size={15} /><span className="an-t">{n}</span>{badge > 0 && <span className={`an-badge ${k === 'online' ? 'live' : k === 'fees' ? 'bad' : 'warn'}`}>{badge}</span>}</button> })}
+        </div>)}
+      </nav>
+      <div className="admin-main">
       {err && <div className="banner"><span>✖ {err}</span><button className="btn sm" onClick={reload}>Try again</button></div>}
+      {view === 'today' && <TodayPanel rows={rows} go={v => { setView(v as View); setOpen(null) }} openStudent={id => { setView('students'); setOpen(id) }} admit={e => { setFromEnq(e); setAddKey(k => k + 1); setView('add') }} />}
       {view === 'students' && (student ? <StudentDetail s={student} onBack={() => setOpen(null)} onChanged={reload} meId={me.id} /> :
         rows ? <StudentList rows={rows} onOpen={setOpen} onAdd={() => setView('add')} /> : !err && <p className="muted">Loading students…</p>)}
       {view === 'online' && <OnlinePanel onOpen={id => { setView('students'); setOpen(id) }} />}
@@ -72,6 +95,8 @@ export function Admin() {
       {view === 'photos' && <PhotosPanel />}
       {view === 'backup' && <BackupPanel />}
       {view === 'reset' && <ResetPanel rows={rows ?? []} onDone={reload} />}
+      </div>
+      </div>
     </div>
   )
 }
