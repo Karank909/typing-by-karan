@@ -662,3 +662,27 @@ html[data-style='neu'] nav.admin-tabs button.on { box-shadow: var(--neu-in); }
   nav.admin-tabs button { flex: none; padding: 7px 11px; font-size: 13.5px; }
   .admin-top { margin-bottom: 10px; }
 }
+/* tablets & phones in "desktop site" mode (~760–1000px): show the whole menu, wrapped — nothing hidden off the edge */
+@media (min-width: 761px) and (max-width: 1000px) and (min-height: 561px) {
+  nav.admin-tabs { flex-wrap: wrap; overflow: visible; gap: 4px; padding: 8px; }
+  .an-group { display: contents; }
+}
+@media (min-width: 761px) and (max-width: 1000px) {
+  .finder { order: 0; flex: 1 1 280px; }
+  .admin-top { flex-wrap: nowrap; }
+  .admin-title small { display: none; }
+}
+/* real phones: sideways-scrolling menu with a fade at the right edge so it's clear there is more */
+@media (max-width: 760px), (max-height: 560px) {
+  nav.admin-tabs { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); padding-right: 28px; }
+}
+/* short screens (phone held sideways): keep the header small and don't pin Save over the form */
+@media (max-height: 560px) {
+  .sticky-save { position: static; }
+  .admin-top { margin-bottom: 8px; gap: 10px; }
+  .admin-title small { display: none; }
+  .admin-ic { width: 32px; height: 32px; }
+  .admin-title h1 { font-size: 1.2rem; }
+  .finder, .admin-new { height: 38px; }
+}
+.admin-top, .admin-top + .admin-shell { margin-bottom: 0 !important; margin-top: 0; }
