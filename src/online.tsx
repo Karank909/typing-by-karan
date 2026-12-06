@@ -26,6 +26,24 @@ const howEnded = (p: Presence) => p.online ? 'Online now'
   : 'Browser closed / left'
 const icFor = (device: string) => /phone|iPhone/.test(device) ? 'phone' : /tablet|iPad/.test(device) ? 'phone' : 'laptop'
 
+const PER = 25
+const clock = (iso: string | null | undefined) => iso ? new Date(iso).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }) : '—'
+function mins(a: string, b: string | null | undefined) {
+  const m = Math.max(1, Math.round(((b ? Date.parse(b) : Date.now()) - Date.parse(a)) / 60000))
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60 ? (m % 60) + ' min' : ''}`.trim()
+}
+const shortDevice = (d: string) => (d || 'Unknown').replace(/ phone$/, '').replace('Chrome · ', 'Chrome, ').replace(/ · /g, ', ')
+const endShort = (p: Presence) => p.end_reason === 'logout' ? 'Logged out' : p.end_reason === 'replaced' ? 'Other device' : p.end_reason === 'admin' ? 'You logged out' : 'Closed'
+function byDay<T extends { started_at: string }>(rows: T[]): [string, T[]][] {
+  const out: [string, T[]][] = [], t = new Date(), y = new Date(); y.setDate(t.getDate() - 1)
+  for (const r of rows) {
+    const d = new Date(r.started_at)
+    const k = d.toDateString() === t.toDateString() ? 'Today' : d.toDateString() === y.toDateString() ? 'Yesterday' : d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+    const last = out[out.length - 1]; if (last && last[0] === k) last[1].push(r); else out.push([k, [r]])
+  }
+  return out
+}
+
 /** Who is online now (seen in the last 2½ minutes), last login of everyone, and the full login history. */
 export function OnlinePanel({ onOpen }: { onOpen: (id: string) => void }) {
   const [list, setList] = useState<Presence[] | null>(null)
@@ -35,10 +53,11 @@ export function OnlinePanel({ onOpen }: { onOpen: (id: string) => void }) {
   const [page, setPage] = useState(1)
   const [log, setLog] = useState<{ count: number; rows: (Presence & { id: string })[] } | null>(null)
   const [tick, setTick] = useState(0)
+  const [mine, setMine] = useState(false)
   const load = () => adminOnline().then(l => { setList(l); setErr(''); setNow(Date.now()) }).catch(e => setErr((e as Error).message))
   useEffect(() => { load(); const t = setInterval(() => { load(); setTick(x => x + 1) }, 30000); return () => clearInterval(t) }, [])
-  useEffect(() => { setPage(1) }, [who])
-  useEffect(() => { adminLoginLog({ user: who || null, limit: 50, offset: (page - 1) * 50 }).then(setLog).catch(e => setErr((e as Error).message)) }, [who, page, tick])
+  useEffect(() => { setPage(1) }, [who, mine])
+  useEffect(() => { adminLoginLog({ user: who || null, limit: PER, offset: (page - 1) * PER, students: !who && !mine }).then(setLog).catch(e => setErr((e as Error).message)) }, [who, page, tick, mine])
   const online = (list ?? []).filter(p => p.online)
   const rest = useMemo(() => (list ?? []).filter(p => !p.online), [list])
   const restPg = usePaged(rest, 20)
@@ -76,16 +95,23 @@ export function OnlinePanel({ onOpen }: { onOpen: (id: string) => void }) {
 
     <div className="panel">
       <div className="row between wrap gap"><h2 className="h-sub"><Icon name="list" size={16} />Login history</h2>
-        <select className="inp log-who" style={{ width: 'auto' }} value={who} onChange={e => setWho(e.target.value)}>
-          <option value="">Everyone</option>{[...list].sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => <option key={p.user_id} value={p.user_id}>{p.full_name} ({p.username})</option>)}</select></div>
+        <div className="row gap wrap">
+          {!who && <label className="chk small"><input type="checkbox" checked={mine} onChange={e => setMine(e.target.checked)} /> Show my own logins</label>}
+          <select className="inp log-who" style={{ width: 'auto' }} value={who} onChange={e => setWho(e.target.value)}>
+            <option value="">All students</option>{[...list].sort((a, b) => a.full_name.localeCompare(b.full_name)).map(p => <option key={p.user_id} value={p.user_id}>{p.full_name} ({p.username})</option>)}</select></div></div>
       {!log ? <p className="muted">Loading…</p> : !log.rows.length ? <p className="muted">No logins yet.</p> : <>
-        <table className="tbl log-tbl"><thead><tr><th>Student</th><th>Logged in</th><th>Last active</th><th>Device</th><th>Ended</th></tr></thead>
-          <tbody>{log.rows.map(r => <tr key={r.id}>
-            <td><b>{r.full_name ?? 'deleted student'}</b><div className="muted small">{r.username}</div></td>
-            <td>{when(r.started_at)}</td><td>{ago(r.last_seen, now)}</td><td>{r.device || '—'}</td>
-            <td className={r.online ? 'ok-txt' : 'muted'}>{r.online ? '● Online now' : `${howEnded(r)}${r.ended_at ? ' · ' + when(r.ended_at) : ''}`}</td></tr>)}</tbody></table>
-        <Pager page={page} pages={Math.max(1, Math.ceil(log.count / 50))} total={log.count} onPage={setPage} label="logins" /></>}
-      <p className="muted small">Kept for 180 days.</p>
+        {byDay(log.rows).map(([day, rows]) => <div key={day} className="log-day">
+          <div className="log-date">{day}<span>{rows.length} login{rows.length > 1 ? 's' : ''}</span></div>
+          {rows.map(r => <div key={r.id} className="log-row">
+            <span className="stu-av sm">{(r.full_name ?? '?').trim()[0]?.toUpperCase()}</span>
+            <div className="log-who-c"><b>{r.full_name ?? 'deleted student'}</b>{r.role === 'admin' && <span className="tag">you</span>}</div>
+            <div className="log-time">{clock(r.started_at)} – {r.online ? 'now' : clock(r.ended_at ?? r.last_seen)}<span className="muted"> · {mins(r.started_at, r.online ? null : (r.ended_at ?? r.last_seen))}</span></div>
+            <div className="log-dev muted"><Icon name={icFor(r.device)} size={12} /> {shortDevice(r.device)}</div>
+            <div className={'log-end ' + (r.online ? 'on' : r.end_reason === 'replaced' ? 'warn' : '')}>{r.online ? '● Online' : endShort(r)}</div>
+          </div>)}
+        </div>)}
+        <Pager page={page} pages={Math.max(1, Math.ceil(log.count / PER))} total={log.count} onPage={setPage} label="logins" /></>}
+      <p className="muted small">Newest first, {PER} per page · kept for 180 days.{!who && !mine && ' Your own admin logins are hidden.'}</p>
     </div>
   </>
 }

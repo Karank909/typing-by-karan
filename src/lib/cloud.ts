@@ -288,8 +288,8 @@ export function takeLoginMessage(): string {
 }
 export interface Presence { user_id: string; full_name: string; username: string; batch: string; role: string; device: string; started_at: string; last_seen: string; ended_at: string | null; end_reason: string | null; online: boolean }
 export const adminOnline = () => rpc('admin_online', {}) as Promise<Presence[]>
-export const adminLoginLog = (o: { user?: string | null; limit?: number; offset?: number }) =>
-  rpc('admin_login_log', { p_user: o.user ?? null, p_limit: o.limit ?? 50, p_offset: o.offset ?? 0 }) as Promise<{ count: number; rows: (Presence & { id: string })[] }>
+export const adminLoginLog = (o: { user?: string | null; limit?: number; offset?: number; students?: boolean }) =>
+  rpc('admin_login_log', { p_user: o.user ?? null, p_limit: o.limit ?? 50, p_offset: o.offset ?? 0, p_students: !!o.students }) as Promise<{ count: number; rows: (Presence & { id: string })[] }>
 export const adminSetStay = (userId: string, on: boolean) => rpc('admin_set_stay_signed_in', { p_user: userId, p_on: on })
 export const adminEndSessions = (userId: string) => rpc('admin_end_sessions', { p_user: userId }) as Promise<number>
 
