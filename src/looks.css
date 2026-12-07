@@ -708,3 +708,9 @@ html[data-style='neu'] nav.admin-tabs button.on { box-shadow: var(--neu-in); }
 .warn-txt { color: var(--warn); }
 .nag-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; background: var(--warn-soft); border: 1px solid var(--warn); color: var(--ink); font-size: 13.5px; }
 .nag-bar > span { flex: 1; min-width: 200px; } .nag-bar > svg { color: var(--warn); flex: none; }
+.crash { max-width: 560px; margin: 12vh auto; padding: 28px; border-radius: 16px; background: var(--panel); border: 1px solid var(--line); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; }
+.err-list { display: flex; flex-direction: column; }
+.err-row { padding: 10px 2px; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; }
+.err-row:last-child { border-bottom: 0; }
+.err-top { display: flex; gap: 8px; align-items: flex-start; } .err-msg { flex: 1; word-break: break-word; font-size: 14px; }
+.err-stack { font-size: 11.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; overflow: auto; max-height: 220px; white-space: pre-wrap; margin: 4px 0 0; }

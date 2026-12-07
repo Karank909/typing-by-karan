@@ -123,6 +123,14 @@ def handle(route):
         rs = [x for x in DB['pay'] if admin or x['user_id'] == me]
         if 'user_id' in q: rs = [x for x in rs if x['user_id'] == q['user_id'][0][3:]]
         return rows(sorted(rs, key=lambda x: (x['paid_on'], x['id']), reverse=True))
+    if t == 'error_reports':
+        E_ = DB.setdefault('errors', [])
+        if not admin: return rows([])
+        if req.method == 'GET': return rows(sorted(E_, key=lambda r: r['last_at'], reverse=True))
+        if req.method == 'DELETE':
+            if 'id' in q and q['id'][0].startswith('eq.'): DB['errors'] = [r for r in E_ if str(r['id']) != q['id'][0][3:]]
+            else: DB['errors'] = []
+            return rows([])
     if t in ('admissions', 'enquiries'):
         if not admin: return rows([]) if req.method == 'GET' else J({'code': '42501', 'message': 'new row violates row-level security policy'}, 403)
         T_ = DB.setdefault(t, [])
@@ -168,6 +176,13 @@ def handle(route):
             for p in DB['profiles']:
                 if p['role'] == 'student' and p['active'] and p.get('batch'): c[p['batch']] = c.get(p['batch'], 0) + 1
             return J([{'batch': k, 'students': v} for k, v in c.items()])
+        if fn == 'report_error':
+            E_ = DB.setdefault('errors', []); nowi = _dt.datetime.now(_dt.timezone.utc).isoformat()
+            un = next((x['username'] for x in DB['profiles'] if x['id'] == me), None)
+            hit = next((r for r in E_ if r['message'] == a['p_message'] and r['username'] == un), None)
+            if hit: hit['times'] += 1; hit['last_at'] = nowi
+            else: E_.append({'id': len(E_) + 1, 'first_at': nowi, 'last_at': nowi, 'times': 1, 'username': un, 'message': a['p_message'], 'stack': a.get('p_stack', ''), 'page': a.get('p_page', ''), 'device': a.get('p_device', ''), 'version': a.get('p_version', '')})
+            return J(None)
         if fn in ('typing_start_session', 'typing_ping', 'typing_end_session', 'admin_online', 'admin_login_log', 'admin_end_sessions'):
 
             S_ = DB.setdefault('sess', []); nowi = _dt.datetime.now(_dt.timezone.utc).isoformat()

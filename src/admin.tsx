@@ -1,4 +1,5 @@
 import { SiteInfoPanel } from './siteAdmin'
+import { ErrorsPanel } from './errorsPanel'
 import { TodayPanel, StudentFinder, useAdminCounts, BackupNag } from './adminHome'
 import { BRAND } from './site'
 import { AdmissionsPanel, AdmissionFields, AdmissionCard, storeAdmission, printAdmission, printLoginSlip, consentOk } from './admissions'
@@ -36,14 +37,14 @@ const isToday = (iso?: string | null) => !!iso && new Date(iso).toDateString() =
 const genPassword = () => { const w = ['type', 'key', 'fast', 'star', 'desk', 'ink', 'book', 'page']; return w[Math.floor(Math.random() * w.length)] + (1000 + Math.floor(Math.random() * 9000)) }
 const slug = (name: string) => name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '').slice(0, 14)
 
-type View = 'today' | 'students' | 'admissions' | 'online' | 'fees' | 'add' | 'batches' | 'class' | 'unlock' | 'words' | 'passages' | 'site' | 'photos' | 'backup' | 'reset'
+type View = 'today' | 'students' | 'admissions' | 'online' | 'fees' | 'add' | 'batches' | 'class' | 'unlock' | 'words' | 'passages' | 'site' | 'photos' | 'backup' | 'reset' | 'errors'
 
 
 const NAV: [string, [View, string, string][]][] = [
   ['Daily', [['today', 'Today', 'home'], ['students', 'Students', 'users'], ['add', 'New admission', 'adduser'], ['admissions', 'Admissions', 'idcard'], ['fees', 'Fees & bills', 'wallet'], ['online', 'Online & logins', 'online']]],
   ['Teaching', [['batches', 'Batches', 'clock'], ['class', 'Class rules & notice', 'notice'], ['unlock', 'Lesson unlock rules', 'unlock'], ['words', 'Word targets', 'keyboard'], ['passages', 'Class passages', 'passage']]],
   ['Website', [['site', 'Institute info', 'building'], ['photos', 'Photos', 'image']]],
-  ['Safety', [['backup', 'Backup', 'export'], ['reset', 'Reset', 'eraser']]],
+  ['Safety', [['backup', 'Backup', 'export'], ['errors', 'Error reports', 'bug'], ['reset', 'Reset', 'eraser']]],
 ]
 
 export function Admin() {
@@ -95,6 +96,7 @@ export function Admin() {
       {view === 'batches' && <BatchesPanel />}
       {view === 'photos' && <PhotosPanel />}
       {view === 'backup' && <BackupPanel />}
+      {view === 'errors' && <ErrorsPanel />}
       {view === 'reset' && <ResetPanel rows={rows ?? []} onDone={reload} />}
       </div>
       </div>

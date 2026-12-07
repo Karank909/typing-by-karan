@@ -10,7 +10,7 @@ import {
   faFont, faLanguage, faListCheck, faCircleCheck, faCircleXmark, faCrosshairs, faStopwatch, faFlagCheckered, faXmark, faPaperPlane,
   faHighlighter, faBook, faClipboardCheck, faRepeat, faWandMagicSparkles, faChalkboardUser, faKey, faUserSlash, faEraser, faCirclePlus,
   faArrowsRotate, faRoute, faWifi, faCamera, faGauge, faPercent, faListOl, faCalendarDay, faMedal, faSpellCheck, faFileExport, faBars, faCircleInfo, faPrint, faClipboardList,
-  faPhone, faLocationDot, faEnvelope, faLaptop, faIdCard, faUserGraduate, faMapLocationDot, faAward, faHouseLaptop, faQuoteLeft, faBuilding, faWallet, faCalendarDays, faHeartPulse, faImage,
+  faPhone, faLocationDot, faEnvelope, faLaptop, faIdCard, faUserGraduate, faMapLocationDot, faAward, faHouseLaptop, faQuoteLeft, faBuilding, faWallet, faCalendarDays, faHeartPulse, faImage, faBug,
 } from '@fortawesome/free-solid-svg-icons'
 import { faWhatsapp, faInstagram, faYoutube } from '@fortawesome/free-brands-svg-icons'
 
@@ -27,7 +27,7 @@ const ICONS: Record<string, IconDefinition> = {
   submit: faClipboardCheck, repeat: faRepeat, magic: faWandMagicSparkles, teacher: faChalkboardUser, key: faKey, disable: faUserSlash,
   eraser: faEraser, add: faCirclePlus, sync: faArrowsRotate, gauge: faGauge, percent: faPercent, list: faListOl, today: faCalendarDay,
   whatsapp: faWhatsapp, instagram: faInstagram, youtube: faYoutube, medal: faMedal, spell: faSpellCheck, export: faFileExport, menu: faBars, info: faCircleInfo, print: faPrint, ctsp: faClipboardList,
-  phone: faPhone, pin: faLocationDot, mail: faEnvelope, laptop: faLaptop, form: faFileLines, idcard: faIdCard, grad: faUserGraduate, teach: faChalkboardUser, map: faMapLocationDot, award: faAward, homepc: faHouseLaptop, tick: faCircleCheck, quote: faQuoteLeft, building: faBuilding, wallet: faWallet, calendar: faCalendarDays, heart: faHeartPulse, image: faImage, arrow: faArrowRight,
+  phone: faPhone, pin: faLocationDot, mail: faEnvelope, laptop: faLaptop, form: faFileLines, idcard: faIdCard, grad: faUserGraduate, teach: faChalkboardUser, map: faMapLocationDot, award: faAward, homepc: faHouseLaptop, tick: faCircleCheck, bug: faBug, quote: faQuoteLeft, building: faBuilding, wallet: faWallet, calendar: faCalendarDays, heart: faHeartPulse, image: faImage, arrow: faArrowRight,
 }
 
 
