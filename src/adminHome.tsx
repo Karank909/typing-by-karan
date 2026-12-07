@@ -3,6 +3,22 @@ import { Icon } from './components/ui'
 import { adminFeeList, adminOnline, feeInfo, fmtDate, todayIST, useSiteInfo, rupees, type FeePage, type Presence, type StudentRow } from './lib/cloud'
 import { listEnquiries, listAdmissions, type Enquiry, type Admission } from './lib/admit'
 import { batchesOf, lastDownload, vaultInfo } from './lib/safe'
+import { getState } from './lib/store'
+
+/** Latest full backup: this device's download or the one saved for the class (downloads on another device count too). */
+export function backupAt(): string | null {
+  const a = lastDownload(), b = getState().cls?.lastBackup ?? null
+  return !a ? b : !b ? a : (a > b ? a : b)
+}
+
+/** Yellow bar on every admin page when no backup was downloaded in the last 7 days. */
+export function BackupNag({ go, students }: { go: () => void; students: number }) {
+  const at = backupAt(), days = at ? Math.floor((Date.now() - Date.parse(at)) / 86400000) : null
+  if (!students || (days !== null && days < 7)) return null
+  return <div className="nag-bar"><Icon name="info" size={15} />
+    <span>{days === null ? 'No backup has been downloaded yet.' : `Last backup was ${days} days ago.`} Download one every week and keep it on your PC and Google Drive.</span>
+    <button className="btn sm" onClick={go}><Icon name="export" size={12} />Backup now</button></div>
+}
 import { FeeBadge } from './fees'
 import { BRAND } from './site'
 
@@ -87,7 +103,7 @@ export function TodayPanel({ rows, go, openStudent, admit }: { rows: StudentRow[
   const newAdm = adm.filter(a => a.admission_date >= monthStart()).length
   const live = online.filter(p => p.online && p.role !== 'admin')
   const practisedToday = active.filter(r => (r.summary.last ?? '').slice(0, 10) === t).length
-  const bk = lastDownload(), bkDays = bk ? Math.floor((Date.now() - Date.parse(bk)) / 86400000) : null
+  const bk = backupAt(), bkDays = bk ? Math.floor((Date.now() - Date.parse(bk)) / 86400000) : null
   const setup: [boolean, string, string, string][] = [
     [!!info.phone && !/^9{1}0{9}$/.test(info.phone.replace(/\D/g, '')), 'Phone & WhatsApp number', 'Institute info', 'site'],
     [!!info.address, 'Address and map', 'Institute info', 'site'],

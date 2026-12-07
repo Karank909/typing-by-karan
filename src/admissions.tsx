@@ -4,7 +4,7 @@ import { useSiteInfo, todayIST, fmtDate, plansOf, rupees, type SiteInfo } from '
 import { batchesOf, batchLabel, readSecret } from './lib/safe'
 import { BRAND } from './site'
 import {
-  EMPTY_ADMISSION, listAdmissions, listEnquiries, saveAdmission, saveEnquiry, deleteEnquiry, deleteAdmission, admissionOf,
+  EMPTY_ADMISSION, isMinor, CONSENT_TEXT, listAdmissions, listEnquiries, saveAdmission, saveEnquiry, deleteEnquiry, deleteAdmission, admissionOf,
   shrinkPhoto, uploadStudentPhoto, photoUrl, photoData, type Admission, type AdmissionInput, type Enquiry, type EnqStatus,
 } from './lib/admit'
 import { useVault } from './adminSafe'
@@ -79,8 +79,23 @@ export function AdmissionFields({ v, set, photo, setPhoto, withBasics = false }:
       <label className="wide"><span>Notes <small className="muted">(optional)</small></span><input className="inp" {...f('notes')} /></label>
     </div>
     <p className="muted small"><Icon name="lock" size={11} /> Keep the photocopy of the ID in your paper file. The website stores only the ID type and its last 4 digits — never the full Aadhaar number or a scan.</p>
+    <Consent v={v} set={set} />
   </div>
 }
+
+/** Consent: the student agrees (a parent, if the student is under 18). Needed before the form is saved. */
+export function Consent({ v, set }: { v: AdmissionInput; set: (v: AdmissionInput) => void }) {
+  const minor = isMinor(v.dob)
+  const by = minor ? 'parent' : 'student'
+  const on = !!v.consent_at && v.consent_by === by
+  return <label className={'consent' + (on ? ' on' : '')}>
+    <input type="checkbox" className="consent-ck" checked={on} onChange={e => set({ ...v, consent_at: e.target.checked ? new Date().toISOString() : null, consent_by: e.target.checked ? by : null })} />
+    <span><b>{minor ? 'Parent / guardian agrees' : 'Student agrees'}</b> — {CONSENT_TEXT}
+      {minor && <small className="warn-txt"> Student is under 18: a parent must agree and sign the printed form.</small>}
+      {!on && v.consent_at && <small className="warn-txt"> Date of birth changed — please tick again.</small>}</span>
+  </label>
+}
+export const consentOk = (v: AdmissionInput) => !!v.consent_at && v.consent_by === (isMinor(v.dob) ? 'parent' : 'student')
 
 /** Save the admission form (and upload the photo) for a student. */
 export async function storeAdmission(v: AdmissionInput & { id?: number }, photo: Blob | null): Promise<Admission> {
@@ -120,7 +135,8 @@ ${row('Course', a.course)}${row('Batch', a.batch)}${row('Preparing for', a.exam)
 ${login ? row('Website username', login.username) : ''}${a.notes ? row('Notes', a.notes) : ''}
 </table><div class="ph">${img ? `<img src="${img}" alt="">` : 'Paste<br>passport<br>photo'}</div></div>
 <p class="decl">I will follow the rules of the institute, attend my batch on time and pay the fees on time. The details above are correct.</p>
-<div class="sign"><div>Student</div><div>Parent / guardian</div><div>For ${BRAND}</div></div>
+<p class="decl"><b>Consent${isMinor(a.dob) ? ' (student under 18 — parent / guardian)' : ''}:</b> ${esc(CONSENT_TEXT)}${a.consent_at ? ` <i>Agreed by the ${a.consent_by === 'parent' ? 'parent' : 'student'} on ${fmtDate(a.consent_at.slice(0, 10))}.</i>` : ''}</p>
+<div class="sign"><div>Student</div><div>${isMinor(a.dob) ? '<b>Parent / guardian (required)</b>' : 'Parent / guardian'}</div><div>For ${BRAND}</div></div>
 <div class="office">For office use: ID photocopy kept ☐ &nbsp; Fees receipt no. ____________ &nbsp; Login given ☐</div>
 </body></html>`)
 }
@@ -272,7 +288,7 @@ export function AdmissionCard({ userId, student }: { userId: string; student: { 
     {!vaultOpen && <p className="muted small"><Icon name="lock" size={11} /> To print the login slip, unlock passwords (PIN) in the Password box above.</p>}
     {edit ? <>
       <AdmissionFields v={edit} set={v => setEdit({ ...edit, ...v })} photo={photo} setPhoto={setPhoto} />
-      <div className="row gap"><button className="btn primary" disabled={busy} onClick={save}><Icon name="check" size={13} />{busy ? 'Saving…' : 'Save admission form'}</button><button className="btn ghost" onClick={() => { setEdit(null); setPhoto(null) }}>Cancel</button>
+      <div className="row gap"><button className="btn primary" disabled={busy || !consentOk(edit)} title={consentOk(edit) ? '' : 'Tick the consent box first'} onClick={save}><Icon name="check" size={13} />{busy ? 'Saving…' : 'Save admission form'}</button><button className="btn ghost" onClick={() => { setEdit(null); setPhoto(null) }}>Cancel</button>
         {a && <button className="btn ghost danger" onClick={async () => { if (confirm('Delete this admission form and photo? The login stays.')) { await deleteAdmission(a); setA(null); setEdit(null) } }}><Icon name="trash" size={12} />Delete form</button>}</div>
     </> : a ? <div className="adm-view">
       <StudentPhoto path={a.photo} size={84} name={a.full_name} />
@@ -285,6 +301,7 @@ export function AdmissionCard({ userId, student }: { userId: string; student: { 
         {(a.course || a.exam) && <><dt>Course</dt><dd>{a.course}{a.exam && ` · for ${a.exam}`}</dd></>}
         {a.education && <><dt>Education</dt><dd>{a.education}</dd></>}
         {a.id_type && <><dt>ID seen</dt><dd>{a.id_type}{a.id_last4 && ` — ending ${a.id_last4}`}</dd></>}
+        <dt>Consent</dt><dd>{a.consent_at ? <span className="ok-txt">✔ by the {a.consent_by} · {fmtDate(a.consent_at.slice(0, 10))}</span> : <span className="warn-txt">Not recorded — press Edit and tick it</span>}</dd>
       </dl>
     </div> : <p className="muted">No admission form yet for this student.</p>}
     {msg && <p className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</p>}

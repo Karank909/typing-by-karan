@@ -701,3 +701,10 @@ html[data-style='neu'] nav.admin-tabs button.on { box-shadow: var(--neu-in); }
   .log-row .stu-av { grid-area: av; align-self: start; } .log-who-c { grid-area: who; } .log-end { grid-area: end; }
   .log-time { grid-area: time; } .log-dev { grid-area: dev; font-size: 12.5px; }
 }
+.consent { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--warn); background: var(--warn-soft); font-size: 13.5px; line-height: 1.5; cursor: pointer; }
+.consent.on { border-color: var(--ok); background: var(--ok-soft); }
+.consent input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: var(--ok); }
+.consent small { display: block; margin-top: 3px; }
+.warn-txt { color: var(--warn); }
+.nag-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; background: var(--warn-soft); border: 1px solid var(--warn); color: var(--ink); font-size: 13.5px; }
+.nag-bar > span { flex: 1; min-width: 200px; } .nag-bar > svg { color: var(--warn); flex: none; }

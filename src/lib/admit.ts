@@ -6,9 +6,11 @@ export interface Admission {
   dob: string | null; gender: string; phone: string; alt_phone: string; address: string; education: string
   course: string; batch: string; exam: string; admission_date: string; id_type: string; id_last4: string
   photo: string | null; notes: string; enquiry_id: number | null; created_at: string
+  /** when the student (or a parent, if under 18) agreed to the data being kept */
+  consent_at: string | null; consent_by: 'student' | 'parent' | null
 }
 export type AdmissionInput = Partial<Omit<Admission, 'id' | 'adm_no' | 'created_at'>> & { full_name: string }
-export const EMPTY_ADMISSION: AdmissionInput = { full_name: '', father_name: '', mother_name: '', dob: null, gender: '', phone: '', alt_phone: '', address: '', education: '', course: '', batch: '', exam: '', id_type: '', id_last4: '', notes: '' }
+export const EMPTY_ADMISSION: AdmissionInput = { full_name: '', father_name: '', mother_name: '', dob: null, gender: '', phone: '', alt_phone: '', address: '', education: '', course: '', batch: '', exam: '', id_type: '', id_last4: '', notes: '', consent_at: null, consent_by: null }
 const err = (e: { message: string } | null) => { if (e) throw new Error(friendlyError(e as never)) }
 
 export async function listAdmissions(): Promise<Admission[]> {
@@ -27,6 +29,22 @@ export async function deleteAdmission(a: Admission) {
   if (a.photo) await sb.storage.from('student-photos').remove([a.photo])
   const { error } = await sb.from('admissions').delete().eq('id', a.id); err(error)
 }
+/** "Delete all data" on request: the admission form, its photo and the enquiry it came from. (The login, results and fees go with the account.) */
+export async function eraseAdmissionData(userId: string) {
+  const a = await admissionOf(userId)
+  if (!a) return
+  const enq = a.enquiry_id
+  await deleteAdmission(a)
+  if (enq) await sb.from('enquiries').delete().eq('id', enq)
+  await sb.from('enquiries').delete().eq('admission_id', a.id)
+}
+export const isMinor = (dob: string | null | undefined) => {
+  if (!dob) return false
+  const d = new Date(dob), t = new Date(); let y = t.getFullYear() - d.getFullYear()
+  if (t < new Date(t.getFullYear(), d.getMonth(), d.getDate())) y--
+  return y >= 0 && y < 18
+}
+export const CONSENT_TEXT = 'The details and photo on this form are kept by the institute only for admission, fees, attendance and progress reports. They are not shared with anyone else. I can ask for them to be deleted at any time.'
 
 // ---------------------------------------------------------------- student photos: private bucket, small JPEGs
 /** Passport-style photo: cropped to 3:4 around the middle, 300 × 400 px, about 25–40 KB. */

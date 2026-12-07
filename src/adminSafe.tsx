@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { storageUsage, FREE_DB, FREE_FILES, mb, type Usage } from './lib/admit'
-import { useSiteInfo, fetchSiteInfo, saveSiteInfo, adminSetPassword, type SiteInfo } from './lib/cloud'
+import { useSiteInfo, fetchSiteInfo, saveSiteInfo, adminSetPassword, saveClass, type SiteInfo } from './lib/cloud'
 import {
   adminBackup, adminSnapshot, listSnapshots, snapshotData, adminRestore, lastHeartbeat, downloadJson, lastDownload, type Snapshot, type RestorePart,
   vaultInfo, vaultUnlocked, onVault, createVault, unlockVault, changePin, lockVault, storeSecret, readSecret,
@@ -124,7 +124,7 @@ export function BackupPanel() {
       <StorageMeter />
 
       <div className="row gap wrap">
-        <button className="btn primary" disabled={busy} onClick={() => act(async () => downloadJson(await adminBackup(), `karan-typing-backup_${stamp()}.json`), 'Backup downloaded — keep the file safe (it has student names, phones and fees).')}><Icon name="export" size={14} />Download full backup</button>
+        <button className="btn primary" disabled={busy} onClick={() => act(async () => { downloadJson(await adminBackup(), `karan-typing-backup_${stamp()}.json`); await saveClass({ lastBackup: new Date().toISOString() }).catch(() => {}) }, 'Backup downloaded — keep the file safe (it has student names, phones and fees).')}><Icon name="export" size={14} />Download full backup</button>
         <button className="btn" disabled={busy} onClick={() => act(() => adminSnapshot(), 'Snapshot saved online.')}><Icon name="check" size={13} />Save a snapshot now</button>
         <button className="btn ghost" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="import" size={13} />Restore from a file…</button>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={e => { pick(e.target.files?.[0]); e.target.value = '' }} />

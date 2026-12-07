@@ -1,8 +1,8 @@
 import { SiteInfoPanel } from './siteAdmin'
-import { TodayPanel, StudentFinder, useAdminCounts } from './adminHome'
+import { TodayPanel, StudentFinder, useAdminCounts, BackupNag } from './adminHome'
 import { BRAND } from './site'
-import { AdmissionsPanel, AdmissionFields, AdmissionCard, storeAdmission, printAdmission, printLoginSlip } from './admissions'
-import { EMPTY_ADMISSION, saveEnquiry, type Enquiry, type AdmissionInput, type Admission } from './lib/admit'
+import { AdmissionsPanel, AdmissionFields, AdmissionCard, storeAdmission, printAdmission, printLoginSlip, consentOk } from './admissions'
+import { EMPTY_ADMISSION, saveEnquiry, eraseAdmissionData, type Enquiry, type AdmissionInput, type Admission } from './lib/admit'
 import { OnlinePanel, useOnlineIds } from './online'
 import { archivedTests } from './lib/archive'
 import { FeesPanel, FeeBadge } from './fees'
@@ -68,6 +68,7 @@ export function Admin() {
         <StudentFinder rows={rows} onOpen={id => { setView('students'); setOpen(id) }} />
         <button className="btn primary admin-new" onClick={() => { setFromEnq(null); setAddKey(k => k + 1); setView('add'); setOpen(null) }}><Icon name="adduser" size={14} /><span>New admission</span></button>
       </div>
+      <BackupNag go={() => { setView('backup'); setOpen(null) }} students={(rows ?? []).filter(r => r.role !== 'admin').length} />
       <div className="admin-shell">
       <nav className="admin-tabs" aria-label="Admin sections">
         {NAV.map(([group, items]) => <div key={group} className="an-group">
@@ -200,7 +201,7 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
         Can stay signed in after closing the browser <span className="muted small">— only for a student's own phone or computer. {cls?.staySignedIn ? 'Now ON for all students in Class rules.' : 'Off = logged out when the browser closes (safe on class computers).'}</span></label>}
       <div className="row gap wrap danger-row">
         <button className="btn ghost" onClick={() => confirm(`Delete all practice results and mistakes of ${s.full_name}? The login stays.`) && act(async () => { await adminResetProgress(s.id); setData(await adminState(s.id)) }, 'Progress cleared.')}><Icon name="eraser" size={13} />Clear progress</button>
-        {!self && <button className="btn ghost danger" onClick={() => confirm(`Delete ${s.full_name}'s account and ALL their results? This cannot be undone.`) && act(async () => { const r = await adminDelete(s.id); if (r === 'typing_only') { alert(`${s.full_name} also uses the Test Series website, so the login was kept. Only the typing-class data (progress, fees, saved password) was removed.`) } onBack() }, 'Deleted.')}><Icon name="trash" size={13} />Delete account</button>}
+        {!self && <button className="btn ghost danger" onClick={() => confirm(`Delete ALL data of ${s.full_name}?\n\nThis removes the login, results, fee records, admission form, photo and enquiry. Use it when the student or a parent asks for their data to be deleted. It cannot be undone — download a backup first if you need the fee records for your accounts.`) && act(async () => { await eraseAdmissionData(s.id); const r = await adminDelete(s.id); if (r === 'typing_only') { alert(`${s.full_name} also uses the Test Series website, so the login was kept. Only the typing-class data (progress, fees, saved password) was removed.`) } onBack() }, 'Deleted.')}><Icon name="trash" size={13} />Delete all data</button>}
       </div>
     </div>
 
@@ -296,7 +297,8 @@ function AddStudent({ batches, onDone, from: from0 }: { batches: string[]; onDon
     </details>}
     {!vaultOpen && <PinGate compact />}
     {err && <p className="bad-txt">✖ {err}</p>}
-    <button className="btn primary lg" style={{ alignSelf: 'flex-start' }} disabled={busy || !f.full_name.trim() || f.username.length < 3 || f.password.length < 6} onClick={submit}><Icon name="adduser" size={14} />{busy ? 'Creating…' : 'Create login'}</button>
+    {f.role === 'student' && !consentOk(adm) && <p className="warn-txt small"><Icon name="info" size={11} /> Tick the consent box at the end of the admission form to create the login.</p>}
+    <button className="btn primary lg" style={{ alignSelf: 'flex-start' }} disabled={busy || !f.full_name.trim() || f.username.length < 3 || f.password.length < 6 || (f.role === 'student' && !consentOk(adm))} onClick={submit}><Icon name="adduser" size={14} />{busy ? 'Creating…' : 'Create login'}</button>
     {made && <div className="cred">
       <b>✔ Login created — give this to {made.name}:</b>
       {!savedCopy && <p className="bad-txt small">The password was not saved (passwords are locked). Copy or send it now — later you can only reset it.</p>}
