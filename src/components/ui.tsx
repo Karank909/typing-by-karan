@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
+import { t, useUiLang } from '../lib/i18n'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import {
@@ -38,9 +39,10 @@ export function Icon({ name, size = 18, className }: { name: string; size?: numb
 }
 
 export function PageHead({ title, sub, icon, tone = 'blue', children }: { title: string; sub?: string; icon?: string; tone?: string; children?: ReactNode }) {
+  const lang = useUiLang()
   return (
     <div className="page-head">
-      <div className="ph-left">{icon && <span className={`ph-ic tone-${tone}`}><Icon name={icon} size={22} /></span>}<div><h1>{title}</h1>{sub && <p>{sub}</p>}</div></div>
+      <div className="ph-left">{icon && <span className={`ph-ic tone-${tone}`}><Icon name={icon} size={22} /></span>}<div><h1>{t(title, lang)}</h1>{sub && <p>{t(sub, lang)}</p>}</div></div>
       {children && <div className="page-actions">{children}</div>}
     </div>
   )

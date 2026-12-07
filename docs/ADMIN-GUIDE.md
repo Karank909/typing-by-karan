@@ -14,12 +14,12 @@ Karan Typing & Computer Institute: a short guide for the admin.
 
 - **Backup.** Go to **Backup → Download backup** and keep the file on your PC and in Google Drive. A yellow bar reminds you if 7 days pass without one.
 - **Fees due.** On Today, use **Fees due** and send WhatsApp reminders.
-- **Errors.** Look at **Error reports**. If anything is listed, send a screenshot to Claude.
+- **Errors.** Look at **Error reports** (Safety group). If anything is listed, send a screenshot to Claude.
 - **Online & logins.** Check for anyone sharing their login, for example two devices in a row or "Other device" often.
 
 ## Every month
 
-- **Progress reports.** Open each student, then **Monthly report → Send**, so parents see speed and accuracy on WhatsApp.
+- **Progress reports.** Open each student; at the bottom choose the month in **Monthly report for parents** and press **Send** (WhatsApp) or **Print**.
 - **Fees list.** In **Fees & bills**, choose the month to see who paid and the total.
 - **Storage.** In **Backup**, check the storage meter. The free plan has 500 MB of data and 1 GB of photos.
 - **Passages and notice.** Add new class passages and update the top notice if a new batch is starting.
@@ -32,7 +32,7 @@ Karan Typing & Computer Institute: a short guide for the admin.
 ## Security
 
 - The admin password is long and used only here. The **PIN** protects backups and the reset page.
-- Turn on **Two-step login** in **Admin → Settings → Two-step login**. You will need a code from an authenticator app on your phone.
+- Turn on **Two-step login** (Admin → Two-step login). After your password you type a 6-digit code from Google Authenticator on your phone. Lost the phone? Ask Claude to switch it off from the database.
 - Students are logged out when the browser closes, and only one device can be logged in at a time. You can allow "stay signed in" per student or for the whole class.
 - Never share the Supabase or Vercel login. Use the **Reset** page only with a fresh backup in hand.
 
@@ -44,6 +44,7 @@ Karan Typing & Computer Institute: a short guide for the admin.
 | A student says "logged out by itself" | They logged in on another device. Check **Online & logins**. |
 | A page is blank or broken | Refresh the page. If it still happens, see **Error reports** and send a screenshot to Claude. |
 | Hindi shows boxes | That PC needs the Kruti Dev font installed. |
+| A student wants Hindi menus | Settings → **Menu language → हिंदी**, or the switch at the bottom of the menu. |
 | Data deleted by mistake | Backup → **Restore** from your latest backup file. |
 
 ## For a future Claude session

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSiteInfo, login, useCloud, takeLoginMessage, plansOf, planFor, rupees, type SiteInfo } from './lib/cloud'
+import { useSiteInfo, login, useCloud, CodeNeeded, verifyCode, cancelCode, takeLoginMessage, plansOf, planFor, rupees, type SiteInfo } from './lib/cloud'
 import { Icon } from './components/ui'
 import { batchesOf, batchLabel, batchCounts } from './lib/safe'
 import './site.css'
@@ -341,12 +341,32 @@ function AdminLogin({ onDone, go }: { onDone: () => void; go: (p: SitePage) => v
   const [u, setU] = useState(''), [p, setP] = useState(''), [keep, setKeep] = useState(false)
   const [show, setShow] = useState(false), [busy, setBusy] = useState(false)
   const [err, setErr] = useState(() => takeLoginMessage())
+  const [codeFor, setCodeFor] = useState<string | null>(null), [code, setCode] = useState('')
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('')
     if (!u.trim() || !p) { setErr('Enter the admin username and password.'); return }
     setBusy(true)
-    try { await login(u, p, 'admin', keep); onDone() } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
+    try { await login(u, p, 'admin', keep); onDone() } catch (x) { if (x instanceof CodeNeeded) setCodeFor(x.userId); else setErr((x as Error).message) } finally { setBusy(false) }
   }
+  const check = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr('')
+    if (code.replace(/\D/g, '').length !== 6) { setErr('Type the 6-digit code from the authenticator app.'); return }
+    setBusy(true)
+    try { await verifyCode(codeFor!, code); onDone() } catch (x) { setErr((x as Error).message) } finally { setBusy(false) }
+  }
+  if (codeFor) return (
+    <section className="adm-login">
+      <form className="adm-card min" onSubmit={check} noValidate>
+        <div className="adm-top"><span className="adm-shield"><Icon name="lock" size={20} /></span><div><b>Two-step login</b><small>{BRAND}</small></div></div>
+        <p className="muted small">Open the authenticator app on your phone and type the 6-digit code for <b>Typing by Karan</b>.</p>
+        <label className="lg-field" htmlFor="adm-code"><span>Code</span></label>
+        <div className="lg-inp"><Icon name="key" size={15} /><input id="adm-code" className="adm-code" value={code} onChange={e => setCode(e.target.value.replace(/[^0-9 ]/g, '').slice(0, 7))} inputMode="numeric" autoComplete="one-time-code" autoFocus placeholder="123 456" /></div>
+        {err && <p className="lg-err" role="alert"><Icon name="bad" size={14} />{err}</p>}
+        <button className="lg-btn" disabled={busy}>{busy ? <><span className="lg-spin" />Checking…</> : <>Verify<Icon name="arrow" size={14} /></>}</button>
+        <button type="button" className="link small" onClick={async () => { await cancelCode(); setCodeFor(null); setCode(''); setP('') }}>Cancel</button>
+      </form>
+    </section>
+  )
   return (
     <section className="adm-login">
       <form className="adm-card min" onSubmit={submit} noValidate>

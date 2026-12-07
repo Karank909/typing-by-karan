@@ -1,3 +1,4 @@
+import { t, useUiLang, LangSwitch } from './lib/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { compact, bestExam, archivedDays, archivedSeconds, archivedTests } from './lib/archive'
 import { MyFees } from './bills'
@@ -104,7 +105,8 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
   }
   const weakHi = activeWeak(p, 'hi').length + activeWeak(p, 'rg').length, weakEn = activeWeak(p, 'en').length
   const hour = new Date().getHours()
-  const greet = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const ui = useUiLang()
+  const greet = t(hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening', ui)
   const R = 46, C = 2 * Math.PI * R
   // ring: daily words if the teacher set a target, else minutes
   const ringPct = daily ? Math.min(100, Math.round(wordsToday / daily * 100)) : pct
@@ -127,7 +129,7 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
       <div className="hero">
         <div className="hero-text">
           <span className="hero-kicker"><Icon name={hour < 17 ? 'sun' : 'moon'} size={13} />{greet}{name ? `, ${name}` : ''}</span>
-          <h1>{done ? 'Target done for today — great work!' : daily ? `${daily - wordsToday} more words to reach today's target` : `${Math.max(0, goal - mins)} minutes of practice left today`}</h1>
+          <h1>{t(done ? 'Target done for today — great work!' : daily ? `${daily - wordsToday} more words to reach today's target` : `${Math.max(0, goal - mins)} minutes of practice left today`, ui)}</h1>
           <p>Accuracy first, speed later. Keep your eyes on the passage, not on the keys.</p>
           <div className="hero-actions">
             <button className="btn primary lg" onClick={() => quick('hi')}><Icon name="play" size={15} /> Kruti Dev test</button>
@@ -703,6 +705,7 @@ export function SettingsPage({ fontOk, onFont }: { fontOk: boolean; onFont: () =
   return (
     <div className="page setup">
       <PageHead title="Settings" icon="settings" tone="violet" sub="Appearance, font, test defaults, account and backup." />
+      <div className="panel ui-lang-panel"><div className="row between wrap gap"><div><b>Menu language / मेनू की भाषा</b><p className="muted small">Menus, buttons and page headings. Typing passages do not change.</p></div><LangSwitch /></div></div>
       <Appearance />
       <div className="panel"><h2 className="h-sub"><Icon name="font" size={16} />Kruti Dev font</h2>
       <p className={fontOk ? 'ok-txt' : 'bad-txt'}><Icon name={fontOk ? 'ok' : 'bad'} size={15} /> {fontOk ? 'Kruti Dev font is working on this computer.' : 'Kruti Dev font not found. Kruti Dev Hindi will show as English letters.'}</p>

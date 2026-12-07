@@ -35,7 +35,18 @@ def access(uid):
     fu = p.setdefault('fees_until', '2099-12-31')
     return bool(p['active'] and fu and fu >= today_ist().isoformat())
 def b64(d): return base64.urlsafe_b64encode(json.dumps(d).encode()).decode().rstrip('=')
-def tok(uid): return b64({'alg': 'HS256', 'typ': 'JWT'}) + '.' + b64({'sub': uid, 'role': 'authenticated', 'exp': int(time.time()) + 3600, 'aud': 'authenticated'}) + '.sig'
+def tok(uid, aal='aal1'): return b64({'alg': 'HS256', 'typ': 'JWT'}) + '.' + b64({'sub': uid, 'role': 'authenticated', 'exp': int(time.time()) + 3600, 'aud': 'authenticated', 'aal': aal, 'amr': [{'method': 'password', 'timestamp': int(time.time())}] + ([{'method': 'totp', 'timestamp': int(time.time())}] if aal == 'aal2' else [])}) + '.sig'
+import hmac, hashlib, struct
+def totp(secret, t=None):
+    k = base64.b32decode(secret + '=' * (-len(secret) % 8)); c = struct.pack('>Q', int((t or time.time()) // 30))
+    h = hmac.new(k, c, hashlib.sha1).digest(); o = h[-1] & 15
+    return '%06d' % ((struct.unpack('>I', h[o:o + 4])[0] & 0x7fffffff) % 1000000)
+def factors_of(uid): return [{k: v for k, v in f.items() if k != 'secret'} for f in DB.setdefault('factors', {}).get(uid, [])]
+def user_obj(uid, email='x@y'): return {'id': uid, 'aud': 'authenticated', 'role': 'authenticated', 'email': email, 'app_metadata': {}, 'user_metadata': {}, 'created_at': '2026-12-01T10:00:00Z', 'factors': [f for f in factors_of(uid) if f['status'] == 'verified']}
+def aal_of(req):
+    a = req.headers.get('authorization', '')
+    try: return json.loads(base64.urlsafe_b64decode(a.split('.')[1] + '==='))
+    except Exception: return {}
 def uid_of(req):
     a = req.headers.get('authorization', '')
     try: return json.loads(base64.urlsafe_b64decode(a.split('.')[1] + '==='))['sub']
@@ -53,10 +64,26 @@ def handle(route):
         b = json.loads(req.post_data or '{}'); name = b.get('email', '').split('@')[0]
         if name in DB['users'] and DB['users'][name][1] == b.get('password'):
             i = DB['users'][name][0]
-            return J({'access_token': tok(i), 'token_type': 'bearer', 'expires_in': 3600, 'expires_at': int(time.time()) + 3600, 'refresh_token': 'r' + i,
-                      'user': {'id': i, 'aud': 'authenticated', 'role': 'authenticated', 'email': b['email'], 'app_metadata': {}, 'user_metadata': {}, 'created_at': '2026-12-01T10:00:00Z'}})
+            return J({'access_token': tok(i), 'token_type': 'bearer', 'expires_in': 3600, 'expires_at': int(time.time()) + 3600, 'refresh_token': 'r' + i, 'user': user_obj(i, b['email'])})
         return J({'error': 'invalid_grant', 'error_description': 'Invalid login credentials', 'msg': 'Invalid login credentials', 'code': 'invalid_credentials'}, 400)
     if path == '/auth/v1/logout': return route.fulfill(status=204, body='')
+    if path.startswith('/auth/v1/factors'):
+        FS = DB.setdefault('factors', {}).setdefault(me, []); parts = path.split('/')[4:]; nowi = _dt.datetime.now(_dt.timezone.utc).isoformat()
+        if not parts and req.method == 'POST':
+            sec = base64.b32encode(os.urandom(10)).decode().rstrip('='); fid = str(uuid.uuid4())
+            FS.append({'id': fid, 'factor_type': 'totp', 'status': 'unverified', 'friendly_name': json.loads(req.post_data or '{}').get('friendly_name', ''), 'created_at': nowi, 'updated_at': nowi, 'secret': sec})
+            return J({'id': fid, 'type': 'totp', 'friendly_name': '', 'totp': {'qr_code': 'data:image/svg+xml;utf-8,<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>', 'secret': sec, 'uri': 'otpauth://totp/x?secret=' + sec}})
+        f = next((x for x in FS if parts and x['id'] == parts[0]), None)
+        if not f: return J({'code': 'mfa_factor_not_found', 'msg': 'Factor not found'}, 404)
+        if len(parts) == 1 and req.method == 'DELETE':
+            if any(x['status'] == 'verified' for x in FS) and aal_of(req).get('aal') != 'aal2': return J({'code': 'insufficient_aal', 'msg': 'AAL2 required'}, 403)
+            FS.remove(f); return J({'id': f['id']})
+        if parts[1:] == ['challenge']: return J({'id': str(uuid.uuid4()), 'type': 'totp', 'expires_at': int(time.time()) + 300})
+        if parts[1:] == ['verify']:
+            code = json.loads(req.post_data or '{}').get('code', '')
+            if code not in (totp(f['secret']), totp(f['secret'], time.time() - 30)): return J({'code': 'mfa_verification_failed', 'msg': 'Invalid TOTP code entered'}, 422)
+            f['status'] = 'verified'
+            return J({'access_token': tok(me, 'aal2'), 'token_type': 'bearer', 'expires_in': 3600, 'expires_at': int(time.time()) + 3600, 'refresh_token': 'r' + me, 'user': user_obj(me)})
     if path.startswith('/storage/v1/object/public/site/'):
         return route.fulfill(status=200, body=STANDIN_BYTES, headers={'content-type': 'image/jpeg'})
     if path.startswith('/storage/v1/object/site/') and req.method == 'POST':
@@ -87,9 +114,9 @@ def handle(route):
     if path == '/auth/v1/user':
         if req.method == 'PUT':
             DB['rpc'].append(('pw', me)); return J({'id': me, 'aud': 'authenticated', 'role': 'authenticated', 'email': 'x@y', 'app_metadata': {}, 'user_metadata': {}, 'created_at': ''})
-        return J({'id': me, 'aud': 'authenticated', 'role': 'authenticated', 'email': 'x@y', 'app_metadata': {}, 'user_metadata': {}, 'created_at': ''})
+        return J({**user_obj(me), 'factors': factors_of(me)})
     m = re.match(r'/rest/v1/(\w+)', path); t = m and m.group(1)
-    admin = any(p['id'] == me and p['role'] == 'admin' for p in DB['profiles'])
+    admin = any(p['id'] == me and p['role'] == 'admin' for p in DB['profiles']) and (aal_of(req).get('aal') == 'aal2' or not any(f['status'] == 'verified' for f in DB.get('factors', {}).get(me, [])))
     if t == 'profiles':
         for p in DB['profiles']: p.setdefault('fees_until', '2099-12-31')  # seeded test students count as paid
         rs = [p for p in DB['profiles'] if (admin or p['id'] == me)]

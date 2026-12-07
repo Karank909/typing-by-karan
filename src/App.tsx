@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { Guide } from './guide'
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { Home, Practice, Lessons, Mistakes, Library, Progress, SettingsPage, AltCodes, PAGE_NAMES, applyTheme, applyWarm, useWarm, applyLook, initialTheme, useTheme, type Starter } from './pages'
-import { Admin } from './admin'
 import { PublicSite, type SitePage } from './site'
 import { initCloud, useCloud, logout, guestChosen, hasAccess, recheckAccess } from './lib/cloud'
 import { LockScreen, FeeReminder } from './fees'
 import type { TestConfig } from './components/Runner'
 import { Icon } from './components/ui'
+import { t, useUiLang, LangSwitch } from './lib/i18n'
 import { LogoMark, Wordmark } from './components/Logo'
 import './extra.css'
 import './theme.css'
@@ -16,7 +15,6 @@ import './looks.css'
 applyTheme(initialTheme())
 applyLook()
 applyWarm()
-import { Ctsp } from './ctsp'
 import { useProfile, useStore, setState, loadSavedFont, loadExtraFonts, saveFontFile, krutidevInstalled } from './lib/store'
 
 const GROUP_START: Record<string, string> = { home: 'Practice', progress: 'Track', settings: 'Account' }
@@ -27,6 +25,17 @@ const TABS = [
 ] as const
 type Tab = typeof TABS[number][0] | 'login'
 const isTab = (s: string): s is Tab => s === 'login' || TABS.some(([k]) => k === s)
+// loaded only when opened: students never download the admin pages, visitors never download CTSP
+// after a new version is published the old page's file names are gone: reload once to get the new version
+const fresh = <T,>(load: () => Promise<T>) => load().catch(e => {
+  try { if (!sessionStorage.getItem('tbk-reloaded')) { sessionStorage.setItem('tbk-reloaded', '1'); location.reload(); return new Promise<T>(() => {}) } } catch { /* ignore */ }
+  throw e
+})
+const Admin = lazy(() => fresh(() => import('./admin')).then(m => ({ default: m.Admin })))
+const Ctsp = lazy(() => fresh(() => import('./ctsp')).then(m => ({ default: m.Ctsp })))
+const Guide = lazy(() => fresh(() => import('./guide')).then(m => ({ default: m.Guide })))
+try { setTimeout(() => sessionStorage.removeItem('tbk-reloaded'), 10000) } catch { /* ignore */ }
+const Loading = () => <div className="empty muted">Loading…</div>
 const ALLOW_GUEST = import.meta.env.VITE_ALLOW_GUEST === '1'
 const siteHash = (): SitePage => { const h = location.hash.replace('#', ''); return h === 'about' ? 'about' : h === 'login' ? 'login' : h === 'admin-login' ? 'admin' : 'home' }
 const hashTab = (): Tab => { const h = location.hash.replace('#', ''); return isTab(h) ? h : 'home' }
@@ -76,6 +85,7 @@ export default function App() {
     return () => { clearInterval(t); removeEventListener('focus', f) }
   }, [isStudent])
   const admin = me?.role === 'admin'
+  const ui = useUiLang()
   const tabs = TABS.filter(([k]) => k !== 'admin' || admin)
 
   const setBusy = useCallback((b: boolean) => { busy.current = b }, [])
@@ -152,26 +162,28 @@ export default function App() {
           <LogoMark size={42} /><div><Wordmark /><span className="logo-sub">Typing &amp; Computer Institute</span></div>
         </button>
         <nav aria-label="Main">{tabs.map(([k, n]) => (<span key={k} style={{ display: 'contents' }}>
-          {GROUP_START[k] && <div className="nav-label">{GROUP_START[k]}</div>}
-          <button className={highlighted === k ? 'on' : ''} aria-current={highlighted === k ? 'page' : undefined} title={n} onClick={() => navTo(k)}>
-            <Icon name={k} size={18} /><span className="lbl-long">{n}</span><span className="lbl-short">{SHORT[k] ?? n}</span>
+          {GROUP_START[k] && <div className="nav-label">{t(GROUP_START[k], ui)}</div>}
+          <button className={highlighted === k ? 'on' : ''} aria-current={highlighted === k ? 'page' : undefined} title={t(n, ui)} onClick={() => navTo(k)}>
+            <Icon name={k} size={18} /><span className="lbl-long">{t(n, ui)}</span><span className="lbl-short">{t(SHORT[k] ?? n, ui)}</span>
           </button></span>
         ))}</nav>
         <div className="side-foot">
           {me ? <>
             <div className="who"><span className="av">{me.full_name.trim()[0]?.toUpperCase()}</span><div><b>{me.full_name}</b>
-              <span><i className={`sync-dot ${cloud.sync}`} />{cloud.sync === 'saving' ? 'Saving…' : cloud.sync === 'offline' ? 'Offline — saves later' : 'Saved online'} · {admin ? 'Admin' : me.batch || 'Student'}</span></div></div>
-            <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />{theme === 'dark' ? 'Day' : 'Night'}</button>
+              <span><i className={`sync-dot ${cloud.sync}`} />{t(cloud.sync === 'saving' ? 'Saving…' : cloud.sync === 'offline' ? 'Offline — saves later' : 'Saved online', ui)} · {admin ? 'Admin' : me.batch || t('Student', ui)}</span></div></div>
+            <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />{t(theme === 'dark' ? 'Day' : 'Night', ui)}</button>
               <button className={`theme-btn warm-btn ${warm !== 'off' ? 'on' : ''}`} onClick={toggleWarm} title={warm !== 'off' ? 'Eye comfort (warm colours): on — click to turn off' : 'Eye comfort (warm colours): off — click to turn on'} aria-pressed={warm !== 'off'}><Icon name="eye" size={14} /><span className="sr">Eye comfort</span></button>
-              <button className="theme-btn" onClick={async () => { if (busy.current && !confirm(LEAVE_MSG)) return; busy.current = false; await logout(); go('login', { force: true }) }}><Icon name="logout" size={14} />Log out</button></div>
+              <button className="theme-btn" onClick={async () => { if (busy.current && !confirm(LEAVE_MSG)) return; busy.current = false; await logout(); go('login', { force: true }) }}><Icon name="logout" size={14} />{t('Log out', ui)}</button></div>
+            {!admin && <LangSwitch className="side-lang" />}
           </> : <>
             {profiles.filter(pr => !pr.cloud).length > 1 && <><label className="muted small" htmlFor="profile-select">Practising as (offline)</label>
             <select id="profile-select" className="profile" value={current} onChange={e => setState(s => ({ ...s, current: e.target.value }))}>
               {profiles.filter(pr => !pr.cloud).map(pr => <option key={pr.id} value={pr.id}>{pr.name}</option>)}
             </select></>}
-            <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />{theme === 'dark' ? 'Day' : 'Night'}</button>
+            <div className="row"><button className="theme-btn" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} title="Day / night mode"><Icon name={theme === 'dark' ? 'sun' : 'moon'} size={14} />{t(theme === 'dark' ? 'Day' : 'Night', ui)}</button>
               <button className={`theme-btn warm-btn ${warm !== 'off' ? 'on' : ''}`} onClick={toggleWarm} title={warm !== 'off' ? 'Eye comfort (warm colours): on — click to turn off' : 'Eye comfort (warm colours): off — click to turn on'} aria-pressed={warm !== 'off'}><Icon name="eye" size={14} /><span className="sr">Eye comfort</span></button>
-              <button className="theme-btn login-btn" onClick={() => navTo('login')}><Icon name="login" size={14} />Log in</button></div>
+              <button className="theme-btn login-btn" onClick={() => navTo('login')}><Icon name="login" size={14} />{t('Log in', ui)}</button></div>
+            <LangSwitch className="side-lang" />
           </>}
         </div>
       </aside>
@@ -191,17 +203,17 @@ export default function App() {
         <main>
           <FeeReminder />
           {tab === 'home' && <Home start={start} go={t => navTo(t as Tab)} />}
-          {tab === 'guide' && <Guide start={start} go={t => navTo(t as Tab)} />}
+          {tab === 'guide' && <Suspense fallback={<Loading />}><Guide start={start} go={t => navTo(t as Tab)} /></Suspense>}
           {tab === 'practice' && <Practice initial={pending} clearInitial={() => setPending(null)} origin={origin}
             goBack={() => { const o = origin; setOrigin('practice'); go(o, { force: true }) }} setBusy={setBusy} />}
-          {tab === 'ctsp' && <Ctsp setBusy={setBusy} />}
+          {tab === 'ctsp' && <Suspense fallback={<Loading />}><Ctsp setBusy={setBusy} /></Suspense>}
           {tab === 'lessons' && <Lessons start={start} />}
           {tab === 'mistakes' && <Mistakes start={start} />}
           {tab === 'library' && <Library start={start} />}
           {tab === 'progress' && <Progress />}
           {tab === 'altcodes' && <AltCodes />}
           {tab === 'settings' && <SettingsPage fontOk={fontOk} onFont={checkFont} />}
-          {tab === 'admin' && (admin ? <Admin /> : <div className="empty">Only the admin can open this page. <button className="link" onClick={() => navTo('login')}>Log in</button></div>)}
+          {tab === 'admin' && (admin ? <Suspense fallback={<Loading />}><Admin /></Suspense> : <div className="empty">Only the admin can open this page. <button className="link" onClick={() => navTo('login')}>Log in</button></div>)}
           {tab === 'login' && <div className="empty">You are logged in as <b>{me?.full_name}</b>. <button className="link" onClick={() => navTo('home')}>Go to Home</button></div>}
         </main>
       </div>

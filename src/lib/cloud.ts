@@ -206,6 +206,7 @@ async function enter(userId: string, fresh = false) {
     await sb.auth.signOut(); setCs({ status: 'guest', me: null, error: friendlyError(error ?? 'Account not found') }); return
   }
   if (!me.active) { await sb.auth.signOut(); setCs({ status: 'guest', me: null, error: 'This account is disabled. Please contact Karan.' }); return }
+  if (me.role === 'admin' && await needsCode().catch(() => false)) { await sb.auth.signOut(); setCs({ status: 'guest', me: null, error: 'Please log in again and type the two-step code.' }); return }
   // fees not paid: stay logged in but show the "access paused" screen; nothing is loaded or saved
   if (!hasAccess(me as Me)) { setCs({ status: 'in', me: me as Me, error: '', sync: 'idle', locked: true }); startSession(fresh); return }
 
@@ -305,7 +306,47 @@ export async function login(username: string, password: string, mode: 'student' 
   const role = (p as { role?: string } | null)?.role
   if (mode === 'student' && role === 'admin') { await sb.auth.signOut(); throw new Error('This is an admin account. Please use the Admin login page.') }
   if (mode === 'admin' && role !== 'admin') { await sb.auth.signOut(); throw new Error('This page is only for the admin. Students log in on the Student login page.') }
+  if (role === 'admin' && await needsCode()) throw new CodeNeeded(data.user.id)
   await enter(data.user.id, true)
+}
+
+// ---------- two-step login for the admin (code from an authenticator app) ----------
+export class CodeNeeded extends Error { userId: string; constructor(userId: string) { super('code'); this.userId = userId } }
+/** true when this account has two-step login on and this login has not given the code yet */
+export async function needsCode() {
+  const { data } = await sb.auth.mfa.getAuthenticatorAssuranceLevel()
+  return !!data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2'
+}
+export async function verifyCode(userId: string, code: string) {
+  const { data: f, error: e1 } = await sb.auth.mfa.listFactors()
+  if (e1) throw new Error(friendlyError(e1))
+  const factor = f?.totp?.find(x => x.status === 'verified')
+  if (!factor) throw new Error('Two-step login is not set up on this account.')
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId: factor.id, code: code.replace(/\s/g, '') })
+  if (error) throw new Error(/invalid|expired/i.test(error.message) ? 'Wrong or old code. Type the 6 digits shown in the app now.' : friendlyError(error))
+  await enter(userId, true)
+}
+export async function cancelCode() { await sb.auth.signOut().catch(() => {}) }
+export async function twoStepStatus() {
+  const { data, error } = await sb.auth.mfa.listFactors()
+  if (error) throw new Error(friendlyError(error))
+  return { on: !!data?.totp?.some(x => x.status === 'verified'), factors: data?.all ?? [] }
+}
+export async function startTwoStep() {
+  // remove half-finished setups first
+  const { data } = await sb.auth.mfa.listFactors()
+  for (const f of data?.all ?? []) if (f.status !== 'verified') await sb.auth.mfa.unenroll({ factorId: f.id })
+  const { data: en, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Admin phone ' + new Date().toISOString().slice(0, 10) })
+  if (error) throw new Error(friendlyError(error))
+  return { factorId: en.id, qr: en.totp.qr_code, secret: en.totp.secret }
+}
+export async function finishTwoStep(factorId: string, code: string) {
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code: code.replace(/\s/g, '') })
+  if (error) throw new Error(/invalid|expired/i.test(error.message) ? 'Wrong code. Type the 6 digits shown in the app now.' : friendlyError(error))
+}
+export async function stopTwoStep() {
+  const { data } = await sb.auth.mfa.listFactors()
+  for (const f of data?.all ?? []) { const { error } = await sb.auth.mfa.unenroll({ factorId: f.id }); if (error) throw new Error(friendlyError(error)) }
 }
 
 export async function logout(force = false) {

@@ -716,3 +716,12 @@ html[data-style='neu'] nav.admin-tabs button.on { box-shadow: var(--neu-in); }
 .err-stack { font-size: 11.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; overflow: auto; max-height: 220px; white-space: pre-wrap; margin: 4px 0 0; }
 .report-prev { overflow-x: auto; padding: 6px 0; } .report-prev > div { width: 820px; margin: 0 auto; }
 @media (max-width: 900px) { .report-prev > div { zoom: .55; } }
+.ts-steps { margin: 0; padding-left: 20px; line-height: 1.7; }
+.ts-setup { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+.ts-qr { width: 190px; height: 190px; background: #fff; padding: 8px; border-radius: 12px; border: 1px solid var(--line); }
+.ts-right { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 10px; }
+.ts-secret { font-size: 13px; word-break: break-all; } .ts-code, .adm-code { letter-spacing: .3em; font-size: 18px; }
+.ui-lang { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
+.ui-lang button { border: 0; background: transparent; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--muted); }
+.ui-lang button.on { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); font-weight: 650; }
+.side-lang { margin-top: 8px; width: 100%; } .side-lang button { flex: 1; }
