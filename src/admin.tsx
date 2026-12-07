@@ -1,5 +1,6 @@
 import { SiteInfoPanel } from './siteAdmin'
 import { ErrorsPanel } from './errorsPanel'
+import { MonthlyReport } from './report'
 import { TodayPanel, StudentFinder, useAdminCounts, BackupNag } from './adminHome'
 import { BRAND } from './site'
 import { AdmissionsPanel, AdmissionFields, AdmissionCard, storeAdmission, printAdmission, printLoginSlip, consentOk } from './admissions'
@@ -209,6 +210,7 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
 
     {s.role !== 'admin' && <AdmissionCard userId={s.id} student={{ full_name: s.full_name, username: s.username, batch: s.batch, phone: s.phone }} />}
     {s.role !== 'admin' && <FeesPanel userId={s.id} name={s.full_name} until={s.fees_until ?? null} onChange={onChanged} student={{ full_name: s.full_name, username: s.username, batch: s.batch, phone: s.phone }} />}
+    {s.role !== 'admin' && data && <MonthlyReport data={data} s={{ full_name: s.full_name, batch: s.batch, username: s.username, phone: s.phone }} />}
 
     <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{LN[l]}</button>)}</div>
     {!data ? <p className="muted">Loading results…</p> : <>

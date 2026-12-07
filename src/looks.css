@@ -714,3 +714,5 @@ html[data-style='neu'] nav.admin-tabs button.on { box-shadow: var(--neu-in); }
 .err-row:last-child { border-bottom: 0; }
 .err-top { display: flex; gap: 8px; align-items: flex-start; } .err-msg { flex: 1; word-break: break-word; font-size: 14px; }
 .err-stack { font-size: 11.5px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; overflow: auto; max-height: 220px; white-space: pre-wrap; margin: 4px 0 0; }
+.report-prev { overflow-x: auto; padding: 6px 0; } .report-prev > div { width: 820px; margin: 0 auto; }
+@media (max-width: 900px) { .report-prev > div { zoom: .55; } }
