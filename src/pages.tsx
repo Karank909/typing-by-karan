@@ -11,7 +11,7 @@ import {
 import { isAdmin, saveClass, useCloud, changeMyPassword } from './lib/cloud'
 import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
 import { settle, lessonStatus, ruleText, shortfall, lessonsNeedingPassage, firstOpenLesson, complete, wordTargets, wordsOn, dayKey } from './lib/unlock'
-import { activeWeak, buildDrill, describeKey, learnFromOps, courseFor, repeatDrill, lessonText, MASTERED_STREAK, randomWordsTest, similarWords, topProblemKeys } from './lib/coach'
+import { activeWeak, buildDrill, describeKey, learnFromOps, courseFor, repeatDrill, lessonText, freshLessonText, MASTERED_STREAK, randomWordsTest, similarWords, topProblemKeys } from './lib/coach'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import Runner, { normFor, type TestConfig } from './components/Runner'
 import { DailyLog } from './daily'
@@ -300,7 +300,7 @@ export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
     const dayNote = daily ? (today >= daily ? `✔ Daily target done: ${today} / ${daily} words today` : `Today: ${today} / ${daily} words — ${daily - today} more to reach your daily target`) : ''
     return <ResultView next={next} nextLabel={nextLabel} lockNote={lockNote} goodNote={goodNote} dayNote={dayNote} onFixWord={fixWord} r={phase.r} ops={phase.ops} notReached={phase.notReached}
       target={cfg.lang === 'en' ? p.settings.targetEn : p.settings.targetHi}
-      onRetry={() => run(cfg)}
+      onRetry={() => { const t2 = cfg.source ? freshLessonText(cfg.source, buildBank(cfg.lang, getPassages())) : null; run(t2 ? { ...cfg, text: t2 } : cfg) }}
       onNew={() => setPhase({ k: 'setup' })}
       backLabel={fromElsewhere ? `Back to ${PAGE_NAMES[origin] ?? 'previous page'}` : undefined}
       onBack={goBack}

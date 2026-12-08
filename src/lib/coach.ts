@@ -1,5 +1,5 @@
 import { charDiff, type Op } from './diff'
-import type { Lang, ProfileData, WeakWord } from './store'
+import { getState, type Lang, type ProfileData, type WeakWord } from './store'
 import { kdKeyLabel, uniKeyLabel, unicodeToKrutidev, krutidevToUnicode } from './krutidev'
 
 /** Update weak words and per-key mistake counts after a test. */
@@ -128,7 +128,26 @@ export const UNLOCK_ACCURACY = 90
 
 /** Words in one lesson run — long enough that a student does not have to restart again and again. */
 export const LESSON_WORDS = 200
+/** Lesson word order: shuffled every time (default) or the same for everyone — the admin chooses (Lesson unlock rules). */
+export const shuffleLessons = () => getState().cls?.lessonShuffle !== false
+/** Random numbers for a lesson: truly random when shuffling, else always the same sequence for that lesson. */
+function lessonRandom(seedText: string): () => number {
+  if (shuffleLessons()) return Math.random
+  let h = 2166136261
+  for (const c of seedText) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) }
+  let a = h >>> 0
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+}
+/** New words for "Type again" on a lesson (only when shuffling). */
+export function freshLessonText(source: string, bank: string[]): string | null {
+  const m = /^course-(.+)-(hi|rg|en)$/.exec(source)
+  if (!m || !shuffleLessons()) return null
+  const l = courseFor(m[2] as Lang).find(x => x.id === m[1])
+  return l ? lessonText(l, m[2] as Lang, bank) : null
+}
+
 export function lessonText(lesson: Lesson, lang: Lang, bank: string[], count = LESSON_WORDS): string {
+  const R = lessonRandom(`${lesson.id}|${lang}`)
   const allowed = new Set(lesson.keys)
   const keysOf = (w: string) => lang === 'rg' ? unicodeToKrutidev(w) : w
   const fits = bank.filter(w => [...keysOf(w)].every(ch => allowed.has(ch)))
@@ -138,26 +157,27 @@ export function lessonText(lesson: Lesson, lang: Lang, bank: string[], count = L
   if (lesson.keys.length <= 10 && fits.length < 15) {
     const pat = (k: string) => [k.repeat(3), k + k, k]
     for (let i = 0; words.length < count; i++) {
-      const k = nk[i % nk.length], other = [...lesson.keys][Math.floor(Math.random() * lesson.keys.length)]
+      const k = nk[i % nk.length], other = [...lesson.keys][Math.floor(R() * lesson.keys.length)]
       const pick = [...pat(k), k + other, other + k][i % 5]
       words.push(pick)
     }
     const out = words.slice(0, count)
+    if (shuffleLessons()) for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [out[i], out[j]] = [out[j], out[i]] }
     return lang === 'rg' ? out.map(w => krutidevToUnicode(w)).join(' ') : out.join(' ')
   }
   if (lang !== 'en') {
     // Hindi: only real words (random key mixes make broken letters), those using the lesson's keys the most
     const ranked = bank.map(w => { const k = keysOf(w); return [w, [...k].filter(c => allowed.has(c)).length / k.length] as const })
       .sort((a, b) => b[1] - a[1]).slice(0, Math.max(30, fits.length)).map(x => x[0])
-    for (let i = 0; i < count; i++) words.push(ranked[Math.floor(Math.random() * ranked.length)])
+    for (let i = 0; i < count; i++) words.push(ranked[Math.floor(R() * ranked.length)])
     return words.join(' ')
   }
   const keys = [...lesson.keys]
   for (let i = 0; i < count; i++) {
-    if (fits.length >= 15 && i % 2 === 0) { words.push(fits[Math.floor(Math.random() * fits.length)]); continue }
-    const len = 2 + Math.floor(Math.random() * 4)
+    if (fits.length >= 15 && i % 2 === 0) { words.push(fits[Math.floor(R() * fits.length)]); continue }
+    const len = 2 + Math.floor(R() * 4)
     let w = ''
-    for (let k = 0; k < len; k++) w += keys[Math.floor(Math.random() * keys.length)]
+    for (let k = 0; k < len; k++) w += keys[Math.floor(R() * keys.length)]
     words.push(w)
   }
   return words.join(' ')

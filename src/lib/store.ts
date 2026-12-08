@@ -16,6 +16,8 @@ export interface ClassCfg {
   words?: WordCfg
   /** all students stay signed in after the browser closes (admin's choice) */
   staySignedIn?: boolean
+  /** lesson words in a new random order every time (default true) */
+  lessonShuffle?: boolean
   /** when the admin last downloaded a full backup (any device) */
   lastBackup?: string
   unlockAll?: boolean; noBackspaceInExam?: boolean; targetHi?: number; targetEn?: number; dailyGoalMin?: number; examDuration?: number

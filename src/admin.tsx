@@ -396,6 +396,7 @@ function UnlockRules() {
   const [wpm, setWpm] = useState<number | undefined>(cls.unlock?.wpm)
   const [rules, setRules] = useState<Record<string, RuleEdit>>(cls.unlock?.rules ?? {})
   const [msg, setMsg] = useState('')
+  const [shuf, setShuf] = useState(cls.lessonShuffle !== false)
   const course = courseFor(lang)
   const list = passages.filter(p => p.lang === lang)
   const num = (v: string) => v === '' ? undefined : Math.min(100000, Math.max(0, +v))
@@ -411,6 +412,8 @@ function UnlockRules() {
   const dAcc = acc ?? 90, dWpm = wpm ?? 0
   return <div className="panel">
     <h2 className="h-sub"><Icon name="unlock" size={16} />Lesson unlock rules</h2>
+    <label className="chk lesson-shuffle"><input type="checkbox" checked={shuf} onChange={async e => { const on = e.target.checked; setShuf(on); try { await saveClass({ lessonShuffle: on }); setMsg(on ? '✔ Lesson words now come in a new order every time.' : '✔ Every student now gets the same words, in the same order, for each lesson.') } catch (x) { setMsg('✖ ' + (x as Error).message); setShuf(!on) } }} />
+      <span><b>Shuffle lesson words every time</b> — each attempt (and "Type again") gives the same practice keys in a new order, so students can't type from memory. Turn off to give everyone the same text (useful when you read it aloud or compare students).</span></label>
     <p className="muted small">A student opens the next lesson only after one attempt of this lesson reaches <b>both</b> the accuracy and the speed. If you pick a passage (for example a book page), they must also type that passage at the same accuracy and speed. Empty boxes use the default.</p>
     <div className="row gap wrap">
       <label className="row gap"><b>Default for every lesson:</b></label>
