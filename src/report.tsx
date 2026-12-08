@@ -3,7 +3,7 @@ import { Icon } from './components/ui'
 import { sealSvg } from './bills'
 import { BRAND } from './site'
 import { useSiteInfo, type SiteInfo } from './lib/cloud'
-import { dayKey } from './lib/unlock'
+import { dayKey, countsForSpeed } from './lib/unlock'
 import type { Lang, ProfileData } from './lib/store'
 
 /** Monthly progress report for parents: speed, accuracy and practice of one month, as a picture for WhatsApp or a print. */
@@ -17,12 +17,12 @@ export interface MonthReport { month: string; days: number; minutes: number; tes
 
 /** Totals per day and language for a month, from full results and from archived day summaries. */
 function dayRows(p: ProfileData, ym: string) {
-  const rows: { d: string; l: Lang; t: number; s: number; sn: number; sa: number; b: number }[] = []
+  const rows: { d: string; l: Lang; t: number; s: number; sn: number; sa: number; b: number; x: number }[] = []
   for (const r of p.results) {
     const d = dayKey(r.date); if (!d.startsWith(ym)) continue
-    rows.push({ d, l: r.lang, t: 1, s: r.stats.seconds, sn: r.stats.netWpm, sa: r.stats.accuracy, b: r.stats.netWpm })
+    { const f = countsForSpeed(r); rows.push({ d, l: r.lang, t: 1, s: r.stats.seconds, sn: f ? r.stats.netWpm : 0, sa: r.stats.accuracy, b: f ? r.stats.netWpm : 0, x: f ? 0 : 1 }) }
   }
-  for (const a of p.archive ?? []) if (a.d.startsWith(ym)) rows.push({ d: a.d, l: a.l, t: a.t, s: a.s, sn: a.sn, sa: a.sa, b: a.b })
+  for (const a of p.archive ?? []) if (a.d.startsWith(ym)) rows.push({ d: a.d, l: a.l, t: a.t, s: a.s, sn: a.sn, sa: a.sa, b: a.b, x: 0 })
   return rows
 }
 export function monthReport(p: ProfileData, ym: string): MonthReport {
@@ -31,7 +31,7 @@ export function monthReport(p: ProfileData, ym: string): MonthReport {
   for (const lang of ['hi', 'rg', 'en'] as Lang[]) {
     const rs = rows.filter(r => r.l === lang).sort((a, b) => a.d.localeCompare(b.d))
     const t = rs.reduce((n, r) => n + r.t, 0); if (!t) continue
-    const avg = (xs: typeof rs) => { const n = xs.reduce((a, r) => a + r.t, 0); return n ? Math.round(xs.reduce((a, r) => a + r.sn, 0) / n) : 0 }
+    const avg = (xs: typeof rs) => { const n = xs.reduce((a, r) => a + r.t - r.x, 0); return n > 0 ? Math.round(xs.reduce((a, r) => a + r.sn, 0) / n) : 0 }
     const days = [...new Set(rs.map(r => r.d))], k = Math.max(1, Math.min(3, Math.floor(days.length / 3)))
     const pv = prev.filter(r => r.l === lang)
     langs.push({ lang, tests: t, minutes: Math.round(rs.reduce((n, r) => n + r.s, 0) / 60), avgWpm: avg(rs), bestWpm: Math.round(Math.max(...rs.map(r => r.b))),

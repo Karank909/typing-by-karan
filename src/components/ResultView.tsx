@@ -1,3 +1,4 @@
+import { complete } from '../lib/unlock'
 import { kdNoBreak } from '../lib/krutidev'
 import type { ReactNode } from 'react'
 import type { Op } from '../lib/diff'
@@ -13,7 +14,9 @@ export default function ResultView({ r, ops, notReached, target, onRetry, onDril
   lockNote?: string; goodNote?: string; dayNote?: string
 }) {
   const s = r.stats
-  const pass = s.netWpm >= target && s.accuracy >= 90
+  // untimed tests and lessons stopped early: speed from a few words is not a real result
+  const unfinished = !s.notReached && !complete(r)
+  const pass = !unfinished && s.netWpm >= target && s.accuracy >= 90
   // position of each op in the passage (index of the expected word it belongs to)
   let pos = 0
   const indexed = ops.map(o => { const at = pos; if (o.type !== 'extra') pos++; return { o, at } })
@@ -25,11 +28,11 @@ export default function ResultView({ r, ops, notReached, target, onRetry, onDril
         <div className="score-ring">
           <svg viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="var(--g1)" /><stop offset="1" stopColor="var(--g2)" /></linearGradient></defs>
             <circle cx="60" cy="60" r="50" className="bg" /><circle cx="60" cy="60" r="50" className="fg" strokeDasharray={C} strokeDashoffset={C * (1 - Math.min(1, s.netWpm / Math.max(1, target)))} /></svg>
-          <div className="lbl"><b>{s.netWpm}</b><span>net WPM</span></div>
+          <div className="lbl"><b>{s.netWpm}</b><span>{unfinished ? `net WPM · ${s.typedWords} words` : 'net WPM'}</span></div>
         </div>
         <div className="rh-text">
-          <h2><Icon name={pass ? 'trophy' : 'target'} size={20} /> {pass ? `Target passed — ${target} WPM!` : s.accuracy >= 90 ? 'Good accuracy — now build speed' : 'Keep practising — accuracy first'}</h2>
-          <p>Target {target} WPM with 90%+ accuracy · {r.title}</p>
+          <h2><Icon name={pass ? 'trophy' : unfinished ? 'info' : 'target'} size={20} /> {unfinished ? `Stopped early — ${s.typedWords} of ${s.totalWords} words typed` : pass ? `Target passed — ${target} WPM!` : s.accuracy >= 90 ? 'Good accuracy — now build speed' : 'Keep practising — accuracy first'}</h2>
+          <p>{unfinished ? 'Type the whole text to pass the target and count for speed.' : `Target ${target} WPM with 90%+ accuracy`} · {r.title}</p>
           <div className="rh-chips">
             <span className="stat-pill"><Icon name="target" size={13} /><b>{s.accuracy}%</b> accuracy</span>
             <span className="stat-pill"><Icon name="bad" size={13} /><b>{s.mistakes}</b> mistakes</span>

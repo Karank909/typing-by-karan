@@ -111,7 +111,7 @@ with sync_playwright() as p:
     pg.screenshot(path=S+'library.png', full_page=True)
     # 11 progress
     pg.click('.side nav >> text="Progress"'); pg.click('.seg >> text=Speed'); pg.click('.seg >> text=English'); pg.click('.seg >> text=All')
-    check(pg.locator('.chart').count()==1, 'chart visible'); 
+    check(pg.locator('.chart, .chart-empty').count()==1, 'chart (or why it is empty) visible'); 
     with pg.expect_download() as d: pg.click('text=Export CSV')
     check(d.value.suggested_filename=='typing-results.csv', 'csv download')
     n0=pg.locator('.tbl tbody tr').count(); pg.click('.tbl >> text=delete >> nth=0'); check(pg.locator('.tbl tbody tr').count()==n0-1, 'delete result')

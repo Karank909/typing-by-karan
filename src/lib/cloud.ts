@@ -3,7 +3,7 @@ import { bestExam, archivedTests, archivedSeconds } from './archive'
 import { createClient } from '@supabase/supabase-js'
 import { getState, setState, subscribe, normalizeProfile, emptyProfile, type ProfileData, type ClassCfg, type Lang } from './store'
 import { courseFor } from './coach'
-import { lessonStatus, dayKey, wordsOn, settle } from './unlock'
+import { lessonStatus, dayKey, wordsOn, settle, countsForSpeed } from './unlock'
 
 // Public project keys (safe in the browser — every table is protected by row-level security).
 const URL = 'https://sqvkswfvcqbjggchiixw.supabase.co'
@@ -86,7 +86,7 @@ export function summarize(p: ProfileData): Summary {
     tests: p.results.length + archivedTests(p), last: p.results.length ? p.results[p.results.length - 1].date : null,
     minutes: Math.round((p.results.reduce((a, r) => a + r.stats.seconds, 0) + archivedSeconds(p)) / 60),
     minutes7: Math.round(wk.reduce((a, r) => a + r.stats.seconds, 0) / 60), tests7: wk.length,
-    acc7: avg(wk.map(r => r.stats.accuracy)), wpm7: avg(wk.filter(r => r.mode === 'exam').map(r => r.stats.netWpm)),
+    acc7: avg(wk.map(r => r.stats.accuracy)), wpm7: avg(wk.filter(r => r.mode === 'exam' && countsForSpeed(r)).map(r => r.stats.netWpm)),
     best: { hi: best('hi'), rg: best('rg'), en: best('en') }, lessons: { hi: lessons('hi'), rg: lessons('rg'), en: lessons('en') },
     weak: Object.values(p.weak).filter(w => w.streak < 3).length, days,
   }

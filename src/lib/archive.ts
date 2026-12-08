@@ -1,5 +1,5 @@
 import type { ClassCfg, DayArc, Lang, ProfileData, Result } from './store'
-import { dayKey } from './unlock'
+import { dayKey, countsForSpeed } from './unlock'
 
 /** Keep every test in full until there are more than KEEP_MAX; then the oldest whole days are summarised so about
  *  KEEP tests remain in full. A test is ~350 bytes, so this caps the saved results at ~350 KB per student. */
@@ -25,7 +25,7 @@ export function compact(p: ProfileData, cls: ClassCfg | undefined, keepMax = KEE
   if (!move.length) return p
   const arc = new Map<string, DayArc>((p.archive ?? []).map(a => [a.d + '|' + a.l, { ...a }]))
   for (const r of move) {
-    const k = dayKey(r.date) + '|' + r.lang, ex = r.mode === 'exam', n = r.stats.netWpm
+    const k = dayKey(r.date) + '|' + r.lang, ex = r.mode === 'exam', n = countsForSpeed(r) ? r.stats.netWpm : 0
     const a = arc.get(k) ?? { d: dayKey(r.date), l: r.lang, t: 0, e: 0, w: 0, s: 0, b: 0, be: 0, sn: 0, sne: 0, sa: 0 }
     a.t++; a.w += r.stats.correct ?? 0; a.s += r.stats.seconds; a.b = Math.max(a.b, n); a.sn += n; a.sa += r.stats.accuracy
     if (ex) { a.e++; a.be = Math.max(a.be, n); a.sne += n }
@@ -38,7 +38,7 @@ export function compact(p: ProfileData, cls: ClassCfg | undefined, keepMax = KEE
 /** Best exam speed in a language, counting summarised days too. */
 export function bestExam(p: ProfileData, l: Lang): number {
   let b = 0
-  for (const r of p.results) if (r.lang === l && r.mode === 'exam' && r.stats.netWpm > b) b = r.stats.netWpm
+  for (const r of p.results) if (r.lang === l && r.mode === 'exam' && countsForSpeed(r) && r.stats.netWpm > b) b = r.stats.netWpm
   for (const a of p.archive ?? []) if (a.l === l && a.be > b) b = a.be
   return b
 }

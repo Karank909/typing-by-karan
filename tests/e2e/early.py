@@ -1,0 +1,30 @@
+"""Lessons / untimed tests stopped early: no "Target passed", marks cut for untyped words, not counted for best speed."""
+import os, re
+os.environ.setdefault('PLAYWRIGHT_BROWSERS_PATH','/opt/pw-browsers')
+from playwright.sync_api import sync_playwright
+fails = []
+def ck(c, m): print(('PASS ' if c else 'FAIL ') + m); c or fails.append(m)
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    c = b.new_context(viewport={'width': 1280, 'height': 900}); c.add_init_script("localStorage.setItem('tbk-guest-ok','1')")
+    pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
+    pg.goto('http://localhost:8766/'); pg.wait_for_timeout(600)
+    pg.click('.side nav >> text="Lessons"'); pg.wait_for_timeout(400)
+    pg.locator('button.step').first.click(); pg.wait_for_timeout(700)
+    words = pg.inner_text('.passage').split()
+    total = len(words)
+    pg.click('.typebox'); pg.keyboard.insert_text(' '.join(words[:10]) + ' '); pg.wait_for_timeout(200)
+    pg.click('.runner-bar >> text=Submit'); pg.wait_for_timeout(700)
+    h = pg.inner_text('.result-hero')
+    ck('Stopped early' in h and 'Target passed' not in h, f'headline says stopped early ({h[:60]!r})')
+    t = pg.inner_text('.result')
+    m = re.search(r'(\d+)\s*/\s*(\d+)', t[t.find('Court-style'):])
+    ck(m and int(m.group(1)) == 10 and int(m.group(2)) == total, f'marks = 10 / {total} ({m.group(0) if m else None})')
+    pg.click('.side nav >> text="Home"'); pg.wait_for_timeout(500)
+    ck(pg.locator('.kpi-val').nth(2).inner_text().strip() in ('0',), 'best speed not raised by the early stop')
+    pg.click('.side nav >> text="Progress"'); pg.wait_for_timeout(500)
+    pg.locator('.seg button', has_text='Speed').click(); pg.wait_for_timeout(300); pg.locator('.seg button', has_text='All').click(); pg.wait_for_timeout(300)
+    ck('(early)' in pg.inner_text('.page'), 'history marks the attempt as early')
+    ck(not errs, f'no page errors {errs}')
+    b.close()
+print('FAILS', fails)

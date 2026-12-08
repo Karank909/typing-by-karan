@@ -10,7 +10,7 @@ import {
 } from './lib/store'
 import { isAdmin, saveClass, useCloud, changeMyPassword } from './lib/cloud'
 import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
-import { settle, lessonStatus, ruleText, shortfall, lessonsNeedingPassage, firstOpenLesson, complete, wordTargets, wordsOn, dayKey } from './lib/unlock'
+import { settle, lessonStatus, ruleText, shortfall, lessonsNeedingPassage, firstOpenLesson, complete, countsForSpeed, wordTargets, wordsOn, dayKey } from './lib/unlock'
 import { activeWeak, buildDrill, describeKey, learnFromOps, courseFor, repeatDrill, lessonText, freshLessonText, MASTERED_STREAK, randomWordsTest, similarWords, topProblemKeys } from './lib/coach'
 import { kdNoBreak, unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import Runner, { normFor, type TestConfig } from './components/Runner'
@@ -208,7 +208,7 @@ export function ResultTable({ results, onDelete, reset, size = 25 }: { results: 
           <td>{new Date(r.date).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
           <td><span className={`tag lang-${r.lang}`}>{r.lang === 'hi' ? 'Kruti Dev' : r.lang === 'rg' ? 'Remington' : 'English'}</span></td><td><span className="muted"><Icon name={r.mode === 'exam' ? 'timer' : 'lessons'} size={12} /> {r.mode === 'exam' ? 'Exam' : 'Learn'}</span></td>
           <td>{r.title}</td>
-          <td><b>{r.stats.netWpm}</b></td><td><span className={r.stats.accuracy >= 90 ? 'ok-txt' : r.stats.accuracy < 75 ? 'bad-txt' : ''}>{r.stats.accuracy}%</span></td><td>{r.stats.mistakes}</td>
+          <td>{countsForSpeed(r) ? <b>{r.stats.netWpm}</b> : <span className="muted" title="Stopped early — not counted for speed">{r.stats.netWpm} <small>(early)</small></span>}</td><td><span className={r.stats.accuracy >= 90 ? 'ok-txt' : r.stats.accuracy < 75 ? 'bad-txt' : ''}>{r.stats.accuracy}%</span></td><td>{r.stats.mistakes}</td>
           {onDelete && <td><button className="btn sm ghost icon-btn" title="Delete this result" onClick={() => onDelete(r.id)}><Icon name="trash" size={13} /><span className="sr">delete</span></button></td>}
         </tr>))}</tbody>
     </table>
@@ -629,7 +629,7 @@ export function Progress() {
   const [lang, setLang] = useLang()
   const [mode, setMode] = useState<Mode | 'all'>('exam')
   const rs = p.results.filter(r => r.lang === lang && (mode === 'all' || r.mode === mode))
-  const last = rs.slice(-40)
+  const last = rs.filter(countsForSpeed).slice(-40)
   const avg = (xs: number[]) => xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length * 10) / 10 : 0
   const week = rs.filter(r => Date.now() - new Date(r.date).getTime() < 7 * 864e5)
   const totalMin = Math.round((p.results.reduce((a, r) => a + r.stats.seconds, 0) + archivedSeconds(p)) / 60)
@@ -650,11 +650,11 @@ export function Progress() {
         <div className="seg">{(['exam', 'learn', 'all'] as const).map(m => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{m === 'exam' ? 'Exam tests' : m === 'learn' ? 'Learning' : 'All'}</button>)}</div></div>
       <div className="cards">
         <div className="card"><div className="lbl"><Icon name="list" size={13} />Tests</div><div className="val">{rs.length}</div>{olderTests > 0 && <div className="muted small" title="Older tests are kept as day-by-day totals in the Daily log">+ {olderTests.toLocaleString('en-IN')} older ({langName(lang)}, all modes) in Daily log</div>}</div>
-        <div className="card"><div className="lbl"><Icon name="gauge" size={13} />This week avg</div><div className="val">{avg(week.map(r => r.stats.netWpm))}<small> WPM</small></div></div>
+        <div className="card"><div className="lbl"><Icon name="gauge" size={13} />This week avg</div><div className="val">{avg(week.filter(countsForSpeed).map(r => r.stats.netWpm))}<small> WPM</small></div></div>
         <div className="card"><div className="lbl"><Icon name="target" size={13} />This week accuracy</div><div className="val">{avg(week.map(r => r.stats.accuracy))}%</div></div>
         <div className="card"><div className="lbl"><Icon name="clock" size={13} />Total practice (all)</div><div className="val">{totalMin}<small> min</small></div></div>
       </div>
-      {last.length >= 2 ? <Chart data={last} target={lang === 'en' ? p.settings.targetEn : p.settings.targetHi} /> : <p className="muted">Take at least 2 tests to see your graph.</p>}
+      {last.length >= 2 ? <Chart data={last} target={lang === 'en' ? p.settings.targetEn : p.settings.targetHi} /> : <p className="muted chart-empty">Take at least 2 tests to see your graph. (Tests stopped early are not counted for speed.)</p>}
       <div className="row between"><h2 className="h-sub"><Icon name="list" size={16} />History</h2><button className="btn sm" onClick={exportCsv}><Icon name="export" size={12} />Export CSV</button></div>
       <ResultTable reset={lang + mode} results={rs.slice().reverse()} onDelete={id => updateProfile(pr => ({ ...pr, results: pr.results.filter(r => r.id !== id) }))} />
       </>}
