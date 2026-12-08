@@ -5,6 +5,7 @@ import { initCloud, useCloud, logout, guestChosen, hasAccess, recheckAccess } fr
 import { LockScreen, FeeReminder } from './fees'
 import type { TestConfig } from './components/Runner'
 import { Icon } from './components/ui'
+import { ClockBanner } from './components/ClockBanner'
 import { t, useUiLang, LangSwitch } from './lib/i18n'
 import { LogoMark, Wordmark } from './components/Logo'
 import './extra.css'
@@ -63,12 +64,13 @@ export default function App() {
   const isAdminUser = me?.role === 'admin'
   useEffect(() => {
     if (!isAdminUser) return
-    let last = Date.now()
-    const bump = () => { last = Date.now() }
+    // performance.now: real elapsed time, not affected by clock corrections
+    let last = performance.now()
+    const bump = () => { last = performance.now() }
     const evs = ['mousemove', 'keydown', 'mousedown', 'touchstart', 'scroll']
     evs.forEach(e => addEventListener(e, bump, { passive: true }))
     const t = setInterval(async () => {
-      if (Date.now() - last > 30 * 60 * 1000) {
+      if (performance.now() - last > 30 * 60 * 1000) {
         try { sessionStorage.setItem('tbk-admin-msg', 'You were logged out after 30 minutes without activity.') } catch { /* ignore */ }
         await logout(); location.hash = 'admin-login'
       }
@@ -189,6 +191,7 @@ export default function App() {
       </aside>
 
       <div className="main">
+        <ClockBanner />
         {!fontOk && !bannerHidden && (
           <div className="banner">
             <div><b>Kruti Dev font not found.</b> Kruti Dev Hindi will look like English letters until you load <code>K010.TTF</code> once on this computer. (Remington Gail and English work without it.)</div>

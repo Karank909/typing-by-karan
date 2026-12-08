@@ -46,7 +46,7 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
   const rg = cfg.lang === 'rg'
   const typed = rg ? krutidevToUnicode(raw) : plain
   const [startedAt, setStartedAt] = useState<number | null>(null)
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(performance.now())
   const doneRef = useRef(false)
   const taRef = useRef<HTMLTextAreaElement>(null)
   const curRef = useRef<HTMLSpanElement>(null)
@@ -57,7 +57,7 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
   useEffect(() => { taRef.current?.focus() }, [])
   useEffect(() => {
     if (!startedAt) return
-    const t = setInterval(() => setNow(Date.now()), 250)
+    const t = setInterval(() => setNow(performance.now()), 250)
     return () => clearInterval(t)
   }, [startedAt])
 
@@ -68,7 +68,7 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
   const finish = () => {
     if (doneRef.current) return
     doneRef.current = true
-    const secs = startedAt ? Math.max(1, (Date.now() - startedAt) / 1000) : 1
+    const secs = startedAt ? Math.max(1, (performance.now() - startedAt) / 1000) : 1
     onDone(typed, limit ? Math.min(secs, limit) : secs)
   }
   useEffect(() => { if (limit && startedAt && left <= 0) finish() })
@@ -101,8 +101,8 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
       else if (t === 'insertLineBreak' || t === 'insertParagraph') delta = r => r + ' '
       else if (t.startsWith('delete') && cfg.allowBackspace) delta = r => r.slice(0, -1)
       if (!delta) return
-      setStartedAt(s => s ?? Date.now())
-      setNow(Date.now())
+      setStartedAt(s => s ?? performance.now())
+      setNow(performance.now())
       setRaw(delta)
     }
     ta.addEventListener('beforeinput', onBefore)
@@ -215,7 +215,7 @@ export default function Runner({ cfg, onDone, onCancel }: { cfg: TestConfig; onD
         }}
         onChange={e => {
           if (doneRef.current) return
-          if (!startedAt) { setStartedAt(Date.now()); setNow(Date.now()) }
+          if (!startedAt) { setStartedAt(performance.now()); setNow(performance.now()) }
           if (!rg) setPlain(e.target.value)
         }}
       />

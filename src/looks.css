@@ -737,3 +737,5 @@ input[type='checkbox'], input[type='radio'] { flex: none; accent-color: var(--br
 .lesson-shuffle input { margin-top: 1px; }
 /* one word never splits over two lines (Kruti Dev uses ? / ! inside words) */
 .passage > span { white-space: nowrap; }
+.clock-banner { justify-content: flex-start; align-items: flex-start; } .clock-banner > svg { color: var(--warn); margin-top: 2px; flex: none; } .clock-banner .small { display: block; margin-top: 3px; }
+.clock-banner { flex-wrap: nowrap; } .clock-banner > div { flex: 1; min-width: 0; }
