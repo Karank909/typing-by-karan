@@ -12,7 +12,7 @@ import { isAdmin, saveClass, useCloud, changeMyPassword } from './lib/cloud'
 import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
 import { settle, lessonStatus, ruleText, shortfall, lessonsNeedingPassage, firstOpenLesson, complete, wordTargets, wordsOn, dayKey } from './lib/unlock'
 import { activeWeak, buildDrill, describeKey, learnFromOps, courseFor, repeatDrill, lessonText, freshLessonText, MASTERED_STREAK, randomWordsTest, similarWords, topProblemKeys } from './lib/coach'
-import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
+import { kdNoBreak, unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import Runner, { normFor, type TestConfig } from './components/Runner'
 import { DailyLog } from './daily'
 import ResultView from './components/ResultView'
@@ -582,7 +582,7 @@ export function Library({ start }: { start: Starter }) {
                 {p.custom && <button className="btn sm ghost icon-btn danger" title="Delete" onClick={() => setState(s => ({ ...s, customPassages: s.customPassages.filter(x => x.id !== p.id) }))}><Icon name="trash" size={13} /><span className="sr">delete</span></button>}
               </div>
             </div>
-            {open === p.id && editing?.id !== p.id && <div className={`passage small-pass ${kd}`}>{p.text}</div>}
+            {open === p.id && editing?.id !== p.id && <div className={`passage small-pass ${kd}`}>{kd ? kdNoBreak(p.text) : p.text}</div>}
             {editing?.id === p.id && <div className="edit-box">
               <textarea className={`inp area ${kd}`} rows={10} value={editing.text} onChange={e => setEditing({ id: p.id, text: e.target.value })} />
               <div className="row gap wrap">

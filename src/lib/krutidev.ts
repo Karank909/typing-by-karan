@@ -84,7 +84,7 @@ const REV: [string, string][] = (() => {
   // number keys give normal digits (as in the printed passages and the exam)
   for (let d = 0; d <= 9; d++) seen.set(String(d), String(d))
   // extra Alt-code glyphs of Kruti Dev 010 (from the class book)
-  const extra: [string, string][] = [['Ù', 'त्त'], ['|', 'द्य'], ['Ì', 'द्द'], ['í', 'द्द'], ['Í', 'ट्ट'], ['Î', 'ट्ठ'], ['Ï', 'ड्ड'], ['Ô', 'ड्ढ'],
+  const extra: [string, string][] = [['Ù', 'त्त्'], ['ç', 'प्र'], ['Á', 'प्र'], ['Ñ', 'कृ'], ['—', 'कृ'], ['–', 'दृ'], ['™', 'न्न'], ['ô', 'क्क'], ['|', 'द्य'], ['Ì', 'द्द'], ['í', 'द्द'], ['Í', 'ट्ट'], ['Î', 'ट्ठ'], ['Ï', 'ड्ड'], ['Ô', 'ड्ढ'],
     ['Ý', 'फ्र'], ['à', 'ह्न'], ['á', 'ह्य'], ['â', 'हृ'], ['ã', 'ह्म'], ['ä', 'क्त'], ['é', 'न्न'], ['ó', 'स्त्र'], ['·', 'ऽ'], ['Ö', 'झ्'], ['Þ', '”'], ['ß', '“'], ['¾', '='],
     ['W', 'ॅ'], ['‚', 'ॉ'], ['v‚', 'ऑ'], ['$', '+'], ['@', '/'], ['^', '‘'], ['*', '’'], ['(', ';'], ['G', 'ळ'], ['Œ', '॰']]
   for (const [k, u] of extra) seen.set(k, u)
@@ -127,3 +127,7 @@ const UNI_LABELS: Record<string, string> = {
   '़': '़ nukta (key +)', '।': '। purn viram (key A)', 'र': 'र (key j / reph Z / rakar z)',
 }
 export function uniKeyLabel(ch: string): string { return UNI_LABELS[ch] ?? `letter ${ch}` }
+
+/** Kruti Dev words contain ? / ! - ) and similar letters (?k = घ, /k = ध). Browsers may break a line after them,
+ *  splitting one Hindi word over two lines. For display only: glue them to the next letter with a zero-width word joiner. */
+export const kdNoBreak = (s: string) => s.replace(/([?/!\-)}\]|%])(?=[^\s])/g, '$1\u2060')

@@ -1,3 +1,4 @@
+import { kdNoBreak } from '../lib/krutidev'
 import type { ReactNode } from 'react'
 import type { Op } from '../lib/diff'
 import type { Lang, Result } from '../lib/store'
@@ -89,11 +90,11 @@ export function CheckedWords({ ops, notReached, lang, onFixWord }: { ops: Op[]; 
       <h3 className="h-sub"><Icon name="spell" size={16} />Your text checked word by word</h3>
       <WordTally ops={ops} notReached={notReached} />
       <div className={`checked ${kd}`}>
-        {ops.map((o, i) => o.type === 'ok' ? <span key={i} className="w-ok">{o.expected} </span>
-          : o.type === 'wrong' ? <span key={i} className="d-wrong" title="you typed / correct"><s>{o.typed}</s> <b>{o.expected}</b> </span>
-          : o.type === 'missed' ? <span key={i} className="d-missed">{o.expected} </span>
-          : <span key={i} className="d-extra"><s>{o.typed}</s> </span>)}
-        {notReached.length > 0 && <span className="d-nr">{notReached.join(' ')}</span>}
+        {ops.map((o, i) => { const n = (x?: string) => kd ? kdNoBreak(x ?? '') : x; return o.type === 'ok' ? <span key={i} className="w-ok">{n(o.expected)} </span>
+          : o.type === 'wrong' ? <span key={i} className="d-wrong" title="you typed / correct"><s>{n(o.typed)}</s> <b>{n(o.expected)}</b> </span>
+          : o.type === 'missed' ? <span key={i} className="d-missed">{n(o.expected)} </span>
+          : <span key={i} className="d-extra"><s>{n(o.typed)}</s> </span> })}
+        {notReached.length > 0 && <span className="d-nr">{kd ? kdNoBreak(notReached.join(' ')) : notReached.join(' ')}</span>}
       </div>
 
       {mistakes.length > 0 && <>

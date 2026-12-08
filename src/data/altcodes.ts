@@ -9,7 +9,7 @@ const BOOK_ALT: [number, string, string][] = [
   [206, 'ट्ठ', 'as in the book'], [216, 'क्र', 'क्रम'], [217, 'त्त', 'बत्ती'], [221, 'फ्र', 'फ्रांस'], [224, 'ह्न', 'चिह्न'],
   [225, 'ह्य', 'ब्रह्य'], [226, 'हृ', 'हृदय'], [227, 'ह्म', 'ब्रह्म'], [228, 'क्त', 'भक्त'], [233, 'न्न', 'अन्ना हजारे'],
   [243, 'स्त्र', 'स्त्री'], [183, 'ऽ', 'avagraha'], [207, 'ड्ड', 'गड्डा'], [212, 'ड्ढ', 'गड्ढ'], [214, 'झ्', 'आधा झ'],
-  [222, '”', 'double comma'], [190, '=', 'as in the book'], [237, 'द्द', 'उद्देश्य'],
+  [231, 'प्र', 'प्रेम — same as i + z'], [222, '”', 'double comma'], [190, '=', 'as in the book'], [237, 'द्द', 'उद्देश्य'],
 ]
 export const KD_ALT: { ch: string; hindi: string; note: string; code: number }[] =
   BOOK_ALT.map(([code, hindi, note]) => ({ ch: String.fromCharCode(code), hindi, note, code }))
