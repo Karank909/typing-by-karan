@@ -239,7 +239,7 @@ export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
     clearInitial()
     const exp = splitWords(cfg.text), got = splitWords(typed)
     const { ops, notReached } = compareWords(exp, got, normFor(cfg.lang))
-    const stats = computeStats(ops, cfg.duration ? notReached.length : 0, exp.length, seconds, got.length)
+    const stats = computeStats(ops, cfg.duration ? notReached.length : 0, exp.length, seconds, got.length, notReached.length)
     const r: Result = { id: uid(), date: new Date().toISOString(), lang: cfg.lang, mode: cfg.mode, source: cfg.source, title: cfg.title, stats }
     if (got.length > 0) updateProfile(pr => compact(settle({ ...learnFromOps(pr, cfg.lang, ops), results: [...pr.results, r] }, getState().cls), getState().cls))
     setPhase({ k: 'result', cfg, r, ops, notReached, typed })
@@ -291,7 +291,7 @@ export function Practice({ initial, clearInitial, origin, goBack, setBusy }: {
       fixPassage(passage.id, text)
       const exp = splitWords(text), got = splitWords(phase.typed)
       const { ops, notReached } = compareWords(exp, got, normFor(cfg.lang))
-      const stats = computeStats(ops, cfg.duration ? notReached.length : 0, exp.length, phase.r.stats.seconds, got.length)
+      const stats = computeStats(ops, cfg.duration ? notReached.length : 0, exp.length, phase.r.stats.seconds, got.length, notReached.length)
       const r = { ...phase.r, stats }
       updateProfile(pr => ({ ...pr, results: pr.results.map(x => x.id === r.id ? r : x) }))
       setPhase({ ...phase, cfg: { ...cfg, text }, r, ops, notReached })

@@ -104,7 +104,8 @@ export interface Stats {
   totalWords: number; marks: number
 }
 
-export function computeStats(ops: Op[], notReached: number, totalWords: number, seconds: number, typedWords: number): Stats {
+/** untyped = passage words never typed (for the marks); defaults to notReached. Untimed tests pass notReached 0 but still lose marks for words left. */
+export function computeStats(ops: Op[], notReached: number, totalWords: number, seconds: number, typedWords: number, untyped = notReached): Stats {
   const c = { ok: 0, wrong: 0, missed: 0, extra: 0 }
   for (const o of ops) c[o.type]++
   const minutes = Math.max(seconds, 1) / 60
@@ -114,7 +115,7 @@ export function computeStats(ops: Op[], notReached: number, totalWords: number, 
   const denom = c.ok + mistakes
   const accuracy = denom ? (c.ok / denom) * 100 : 0
   // court-style marks: 1 mark per passage word, minus 1 per mistake or word left untyped
-  const marks = Math.max(0, totalWords - mistakes - notReached)
+  const marks = Math.max(0, totalWords - mistakes - untyped)
   return {
     seconds, typedWords, correct: c.ok, wrong: c.wrong, missed: c.missed, extra: c.extra, notReached, mistakes,
     grossWpm: round1(grossWpm), netWpm: round1(netWpm), accuracy: round1(accuracy), totalWords, marks,
