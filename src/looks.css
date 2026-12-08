@@ -114,6 +114,7 @@ html[data-theme='dark'] .hero .btn.primary { color: #1e2550; }
 :root, body, .btn, .seg button, .side nav button, .pill, .choice, .admin-tabs button, .theme-btn, .inp, select, textarea { font-family: var(--app-font); }
 .passage:not(.kd):not(.dev), .typebox:not(.kd):not(.dev), .passage.big-pass:not(.kd):not(.dev), .checked:not(.kd):not(.dev) { font-family: var(--en-type) !important; }
 .dev, .passage.dev, .typebox.dev, .checked.dev, td.dev, .inp.dev { font-family: var(--hi-type) !important; }
+.kd.inp, textarea.kd, input.kd { font-family: 'KrutiDevUser', 'KrutiDevWeb', 'Kruti Dev 010', 'KrutiDev010', 'Kruti Dev 10', monospace !important; font-size: 21px; line-height: 1.6; }
 .font-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
 .font-sample { background: var(--bg); border-radius: 12px; padding: 12px 14px; font-size: 19px; color: var(--ink); }
 .dev-sample { font-size: 22px; }
