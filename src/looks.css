@@ -725,3 +725,12 @@ html[data-style='neu'] nav.admin-tabs button.on { box-shadow: var(--neu-in); }
 .ui-lang button { border: 0; background: transparent; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; color: var(--muted); }
 .ui-lang button.on { background: color-mix(in srgb, var(--brand) 14%, transparent); color: var(--brand); font-weight: 650; }
 .side-lang { margin-top: 8px; width: 100%; } .side-lang button { flex: 1; }
+/* checkboxes: never squeezed by long text, bigger on phones / touch screens */
+input[type='checkbox'], input[type='radio'] { flex: none; accent-color: var(--brand); cursor: pointer; }
+.chk input[type='checkbox'], .chk input[type='radio'] { width: 20px; height: 20px; }
+@media (pointer: coarse), (max-width: 760px) {
+  input[type='checkbox'], input[type='radio'], .chk input[type='checkbox'], .chk input[type='radio'] { width: 22px; height: 22px; }
+  .chk { gap: 12px; min-height: 40px; }
+}
+.lesson-shuffle { align-items: flex-start; padding: 12px 14px; margin: 4px 0 10px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--brand) 5%, var(--panel)); line-height: 1.45; }
+.lesson-shuffle input { margin-top: 1px; }
