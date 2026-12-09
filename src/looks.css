@@ -746,3 +746,7 @@ input[type='checkbox'], input[type='radio'] { flex: none; accent-color: var(--br
   .pin-gate .pin-txt { min-width: 0; }
   .pin-gate .pin-inp, .pin-gate > .btn { grid-column: 1 / -1; width: 100%; justify-content: center; }
 }
+/* languages not in the student's paid course */
+.seg button.locked-lang, .choice.locked-lang { opacity: .5; cursor: not-allowed; }
+.choice.locked-lang .badge-ic { background: var(--line); color: var(--muted); }
+.course-pick { display: flex; flex-direction: column; gap: 6px; max-width: 460px; font-size: 13.5px; }

@@ -84,3 +84,8 @@ details.tools > summary::-webkit-details-marker { display: none; }
   .mob-sheet button.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, var(--panel)); color: var(--brand); }
   .main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
 }
+@media (max-width: 900px) {
+  /* leave room under the last item so nothing sits behind the bottom bar */
+  .shell .main { padding-bottom: calc(112px + env(safe-area-inset-bottom)) !important; }
+  .side .mob-nav { box-shadow: 0 -1px 0 var(--line), 0 -6px 14px rgba(0,0,0,.06); }
+}

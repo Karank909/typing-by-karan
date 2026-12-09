@@ -307,6 +307,10 @@ def handle(route):
         if fn == 'admin_storage_usage':
             ph = DB.get('photos', {})
             return J({'db_bytes': 14 * 1024 * 1024, 'files': ({'student-photos': {'count': len(ph), 'bytes': sum(len(v) for v in ph.values())}} if ph else {})})
+        if fn == 'admin_set_course':
+            for x in DB['profiles']:
+                if x['id'] == a['p_user']: x['course'] = a['p_course']
+            return J(None)
         if fn == 'admin_set_stay_signed_in':
             next(x for x in DB['profiles'] if x['id'] == a['p_user'])['stay_signed_in'] = bool(a['p_on']); return route.fulfill(status=204, body='')
         if fn == 'admin_fee_months': return J(sorted({x['paid_on'][:7] for x in DB['pay']}, reverse=True))

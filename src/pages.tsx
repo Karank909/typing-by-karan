@@ -4,7 +4,7 @@ import { compact, bestExam, archivedDays, archivedSeconds, archivedTests } from 
 import { MyFees } from './bills'
 import { BUILTIN, buildBank } from './data'
 import {
-  useProfile, useLang, useStore, updateProfile, editPassage, resetPassage, setState, getState, replaceState, addProfile, deleteProfile, uid, saveFontFile, saveExtraFont,
+  useProfile, useLang, useAllowedLangs, useStore, updateProfile, editPassage, resetPassage, setState, getState, replaceState, addProfile, deleteProfile, uid, saveFontFile, saveExtraFont,
   type Lang, type Mode, type Passage, type Result, type Settings, type ClassCfg,
   type ProfileData,
 } from './lib/store'
@@ -73,8 +73,12 @@ export function useBank(lang: Lang) {
   return useMemo(() => buildBank(lang, all), [lang, all])
 }
 
+export const NOT_IN_COURSE = 'Not in your course — ask sir to add it'
 export function LangToggle({ lang, set }: { lang: Lang; set: (l: Lang) => void }) {
-  return <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => set(l)}><Icon name={l === 'en' ? 'font' : 'keyboard'} size={13} />{langName(l)}</button>)}</div>
+  const ok = useAllowedLangs()
+  return <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => ok.includes(l)
+    ? <button key={l} className={lang === l ? 'on' : ''} onClick={() => set(l)}><Icon name={l === 'en' ? 'font' : 'keyboard'} size={13} />{langName(l)}</button>
+    : <button key={l} className="locked-lang" disabled title={NOT_IN_COURSE}><Icon name="lock" size={12} />{langName(l)}</button>)}</div>
 }
 
 export function streakDays(p: ProfileData): number {
@@ -106,6 +110,7 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
   const weakHi = activeWeak(p, 'hi').length + activeWeak(p, 'rg').length, weakEn = activeWeak(p, 'en').length
   const hour = new Date().getHours()
   const ui = useUiLang()
+  const okLangs = useAllowedLangs()
   const greet = t(hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening', ui)
   const R = 46, C = 2 * Math.PI * R
   // ring: daily words if the teacher set a target, else minutes
@@ -132,9 +137,7 @@ export function Home({ start, go }: { start: Starter; go: (t: string) => void })
           <h1>{t(done ? 'Target done for today — great work!' : daily ? `${daily - wordsToday} more words to reach today's target` : `${Math.max(0, goal - mins)} minutes of practice left today`, ui)}</h1>
           <p>Accuracy first, speed later. Keep your eyes on the passage, not on the keys.</p>
           <div className="hero-actions">
-            <button className="btn primary lg" onClick={() => quick('hi')}><Icon name="play" size={15} /> Kruti Dev test</button>
-            <button className="btn light lg" onClick={() => quick('rg')}><Icon name="play" size={15} /> Remington Gail</button>
-            <button className="btn light lg" onClick={() => quick('en')}><Icon name="play" size={15} /> English</button>
+            {(['hi', 'rg', 'en'] as Lang[]).filter(l => okLangs.includes(l)).map((l, i) => <button key={l} className={`btn ${i === 0 ? 'primary' : 'light'} lg`} onClick={() => quick(l)}><Icon name="play" size={15} /> {l === 'hi' ? 'Kruti Dev test' : l === 'rg' ? 'Remington Gail' : 'English'}</button>)}
           </div>
         </div>
         <div className="ring" aria-label={`${ringPct}% of today's target`}>
@@ -344,6 +347,7 @@ function Setup({ onStart }: { onStart: (c: TestConfig) => void }) {
     onStart({ lang, mode, text, title, source, duration, allowBackspace: backspace && !noBs, hideText: hide, hidePassage, showKeyboard: st.showKeyboard, fontSize: st.fontSize })
   }
 
+  const okLangs = useAllowedLangs()
   const LANGS: [Lang, string, string, string][] = [
     ['hi', 'Kruti Dev', 'Hindi, typewriter font (most govt exams)', 'violet'],
     ['rg', 'Remington Gail', 'Typewriter keys → Unicode Hindi (CPCT, court)', 'teal'],
@@ -362,8 +366,9 @@ function Setup({ onStart }: { onStart: (c: TestConfig) => void }) {
       <div className="setup-grid">
         <div className="panel">
           <div className="field"><span className="field-label"><Icon name="lang" size={14} />Language</span>
-            <div className="choices">{LANGS.map(([l, n, d, tone]) => <button key={l} className={`choice ${lang === l ? 'on' : ''}`} onClick={() => { setLang(l); setPick('') }}>
-              <span className={`badge-ic tone-${tone}`}><Icon name={l === 'en' ? 'font' : 'keyboard'} size={16} /></span><b>{n}</b><span className="muted">{d}</span></button>)}</div></div>
+            <div className="choices">{LANGS.map(([l, n, d, tone]) => okLangs.includes(l) ? <button key={l} className={`choice ${lang === l ? 'on' : ''}`} onClick={() => { setLang(l); setPick('') }}>
+              <span className={`badge-ic tone-${tone}`}><Icon name={l === 'en' ? 'font' : 'keyboard'} size={16} /></span><b>{n}</b><span className="muted">{d}</span></button>
+              : <button key={l} className="choice locked-lang" disabled title={NOT_IN_COURSE}><span className="badge-ic"><Icon name="lock" size={16} /></span><b>{n}</b><span className="muted">{NOT_IN_COURSE}</span></button>)}</div></div>
 
           <div className="field"><span className="field-label"><Icon name="target" size={14} />Mode</span>
             <div className="choices">

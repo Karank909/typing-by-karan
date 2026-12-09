@@ -135,9 +135,23 @@ export function useStore<T>(sel: (s: AppState) => T): T {
 export const useProfile = () => useStore(s => s.data[s.current])
 
 /** Language chosen last on any page; shared by Test, Lessons, Mistakes, Passages and Progress. */
+// ---- languages this student has paid for (Hindi = Kruti Dev + Remington, English, or both) ----
+export const ALL_LANGS: Lang[] = ['hi', 'rg', 'en']
+let allowedLangs: Lang[] = ALL_LANGS
+const langSubs = new Set<() => void>()
+export function setAllowedLangs(l: Lang[]) {
+  const next = l.length ? l : ALL_LANGS
+  if (next.join() === allowedLangs.join()) return
+  allowedLangs = next; langSubs.forEach(f => f())
+}
+export const getAllowedLangs = () => allowedLangs
+export const useAllowedLangs = () => useSyncExternalStore(f => { langSubs.add(f); return () => { langSubs.delete(f) } }, () => allowedLangs)
+
 export function useLang(): [Lang, (l: Lang) => void] {
-  const lang = useProfile().settings.lastLang
-  return [lang, l => updateProfile(p => ({ ...p, settings: { ...p.settings, lastLang: l } }))]
+  const last = useProfile().settings.lastLang
+  const ok = useAllowedLangs()
+  const lang = ok.includes(last) ? last : ok[0]
+  return [lang, l => { if (ok.includes(l)) updateProfile(p => ({ ...p, settings: { ...p.settings, lastLang: l } })) }]
 }
 
 export function updateProfile(fn: (p: ProfileData) => ProfileData) {

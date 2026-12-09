@@ -14,7 +14,7 @@ import { BackupPanel, BatchesPanel, PhotosPanel, PasswordBox, PinGate, useVault 
 import { batchesOf, batchLabel, storeSecret } from './lib/safe'
 import { useEffect, useMemo, useState } from 'react'
 import { useStore, uid, type Lang, type ProfileData, type ClassCfg, type Passage } from './lib/store'
-import { feeInfo, planFor, rupees, adminSetStay, adminAddPayment, todayIST, adminReset, adminList, adminState, adminCreate, adminUpdate, adminDelete, useSiteInfo, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary } from './lib/cloud'
+import { feeInfo, planFor, rupees, adminSetStay, adminSetCourse, COURSE_NAME, adminAddPayment, todayIST, adminReset, adminList, adminState, adminCreate, adminUpdate, adminDelete, useSiteInfo, adminResetProgress, saveClass, useCloud, type StudentRow, type Summary, type Course } from './lib/cloud'
 import { unicodeToKrutidev, krutidevToUnicode, isDevanagari } from './lib/krutidev'
 import { splitWords } from './lib/diff'
 import { activeWeak } from './lib/coach'
@@ -155,7 +155,7 @@ function StudentList({ rows, onOpen, onAdd }: { rows: StudentRow[]; onOpen: (id:
       <thead><tr><th>Student</th><th>Last practice</th><th>Words today</th><th>This week</th><th>Best WPM <span className="muted">KD · RG · EN</span></th><th>Accuracy</th><th>Lessons</th><th /></tr></thead>
       <tbody>{pg.items.map(r => { const s = sm(r); return (
         <tr key={r.id} className={r.active ? '' : 'off'} onClick={() => onOpen(r.id)} style={{ cursor: 'pointer' }}>
-          <td><div className="stu-cell"><span className="stu-av">{r.full_name.trim()[0]?.toUpperCase()}{onlineIds.has(r.id) && <i className="on-dot" title="Online now" />}</span><div><b>{r.full_name}</b>{r.role === 'admin' && <span className="tag">admin</span>}{!r.active && <span className="tag bad">disabled</span>}{r.role !== 'admin' && r.active && <FeeBadge f={feeInfo(r.fees_until ?? null)} />}<div className="muted small">{r.username}{r.batch && ` · ${r.batch}`}</div></div></div></td>
+          <td><div className="stu-cell"><span className="stu-av">{r.full_name.trim()[0]?.toUpperCase()}{onlineIds.has(r.id) && <i className="on-dot" title="Online now" />}</span><div><b>{r.full_name}</b>{r.role === 'admin' && <span className="tag">admin</span>}{!r.active && <span className="tag bad">disabled</span>}{r.role !== 'admin' && r.active && <FeeBadge f={feeInfo(r.fees_until ?? null)} />}<div className="muted small">{r.username}{r.batch && ` · ${r.batch}`}{r.role !== 'admin' && r.course && ` · ${COURSE_NAME[r.course]}`}</div></div></div></td>
           <td className={isToday(s.last) ? 'ok-txt' : ''}>{ago(s.last)}</td>
           <td><TodayWords r={r} /></td>
           <td>{s.tests7 ?? 0} tests · {s.minutes7 ?? 0} min</td>
@@ -175,6 +175,7 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
   const [lang, setLang] = useState<Lang>('hi')
   const [form, setForm] = useState({ full_name: s.full_name, batch: s.batch, phone: s.phone, active: s.active })
   const [stay, setStay] = useState(!!s.stay_signed_in)
+  const [course, setCourse] = useState<Course>(s.course ?? null)
   const [msg, setMsg] = useState('')
   const self = s.id === meId
   const batchNames = batchesOf(useSiteInfo()).map(b => b.name)
@@ -202,6 +203,10 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
       </div>
       <div className="row gap wrap"><button className="btn primary" onClick={() => act(() => adminUpdate(s.id, form), 'Saved.')}><Icon name="check" size={13} />Save details</button></div>
       <PasswordBox userId={s.id} gen={genPassword} />
+      {s.role !== 'admin' && <label className="course-pick"><span><b>Course paid for</b> — the student can practise only these languages</span>
+        <select className="inp" value={course ?? ''} onChange={e => { const c = (e.target.value || null) as Course; setCourse(c); act(() => adminSetCourse(s.id, c), c ? `${s.full_name}: ${COURSE_NAME[c]} now. They see the change within a few minutes (or at once after logging in again).` : `${s.full_name} can practise every language.`) }}>
+          <option value="hi">Hindi only — Kruti Dev + Remington Gail</option><option value="en">English only</option><option value="both">Hindi + English</option><option value="">Everything (no limit)</option>
+        </select></label>}
       {s.role !== 'admin' && <label className="chk stay-one"><input type="checkbox" checked={stay} onChange={e => { const on = e.target.checked; setStay(on); act(() => adminSetStay(s.id, on), on ? `${s.full_name} can now stay signed in (on their own phone or computer).` : `${s.full_name} will be logged out when the browser closes.`) }} />
         Can stay signed in after closing the browser <span className="muted small">— only for a student's own phone or computer. {cls?.staySignedIn ? 'Now ON for all students in Class rules.' : 'Off = logged out when the browser closes (safe on class computers).'}</span></label>}
       <div className="row gap wrap danger-row">
@@ -261,6 +266,7 @@ function AddStudent({ batches, onDone, from: from0 }: { batches: string[]; onDon
     setBusy(true); setErr('')
     try {
       const id = await adminCreate({ ...f, username: f.username.trim().toLowerCase() }) as string
+      if (f.role === 'student' && id) { const k = planFor(info, adm.course)?.key; if (k === 'hi' || k === 'en' || k === 'both') await adminSetCourse(id, k) }
       if (f.role === 'student' && fee.months > 0 && id) await adminAddPayment(id, { amount: +fee.amount || 0, months: fee.months, note: 'At admission', paidOn: todayIST() })
       setSavedCopy(id ? await storeSecret(id, f.password) : false)
       setMade({ name: f.full_name, username: f.username.trim().toLowerCase(), password: f.password }); setMadeBatch(f.batch)

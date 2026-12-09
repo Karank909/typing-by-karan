@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { compact } from './lib/archive'
-import { useProfile, updateProfile, getState, useStore, uid, type Lang, type Passage, type Result } from './lib/store'
+import { useProfile, useAllowedLangs, updateProfile, getState, useStore, uid, type Lang, type Passage, type Result } from './lib/store'
 import { isAdmin, saveClass } from './lib/cloud'
 import { compareWords, computeStats, splitWords, type Op } from './lib/diff'
 import { settle } from './lib/unlock'
@@ -117,7 +117,9 @@ type Phase = { k: 'pick' } | { k: 'run'; paper: Paper; key: number } | { k: 'res
 export function Ctsp({ setBusy }: { setBusy: (b: boolean) => void }) {
   const p = useProfile()
   const passages = usePassages()
-  const [lang, setLang] = useState<Lang>(() => p.settings.lastLang ?? 'hi')
+  const okLangs = useAllowedLangs()
+  const [lang0, setLang] = useState<Lang>(() => p.settings.lastLang ?? 'hi')
+  const lang = okLangs.includes(lang0) ? lang0 : okLangs[0]
   const [level, setLevel] = useState<number>(5000)
   const [q, setQ] = useState('')
   const [onScreen, setOnScreen] = useState(false)
@@ -169,7 +171,8 @@ export function Ctsp({ setBusy }: { setBusy: (b: boolean) => void }) {
             <span className="badge-ic tone-orange"><Icon name="gauge" size={16} /></span><b>{l.kdph.toLocaleString('en-IN')} KDPH</b>
             <span className="muted">Paper ≈ {l.paper.toLocaleString('en-IN')} keys · pass {l.need.toLocaleString('en-IN')} correct</span><span className="muted small">{l.posts}</span></button>)}</div></div>
         <div className="field"><span className="field-label"><Icon name="lang" size={14} />Language</span>
-          <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}><Icon name={l === 'en' ? 'font' : 'keyboard'} size={13} />{LANG_NAME[l]}</button>)}</div></div>
+          <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => okLangs.includes(l) ? <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}><Icon name={l === 'en' ? 'font' : 'keyboard'} size={13} />{LANG_NAME[l]}</button>
+            : <button key={l} className="locked-lang" disabled title="Not in your course — ask sir to add it"><Icon name="lock" size={12} />{LANG_NAME[l]}</button>)}</div></div>
         <div className="row gap wrap">
           <label className="chk"><input type="checkbox" checked={backspace} onChange={e => setBackspace(e.target.checked)} /> Backspace allowed</label>
           <label className="chk"><input type="checkbox" checked={onScreen} onChange={e => setOnScreen(e.target.checked)} /> No printout — show the paper on screen</label>

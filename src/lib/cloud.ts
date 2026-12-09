@@ -1,7 +1,7 @@
 import { useSyncExternalStore, useEffect, useState } from 'react'
 import { bestExam, archivedTests, archivedSeconds } from './archive'
 import { createClient } from '@supabase/supabase-js'
-import { getState, setState, subscribe, normalizeProfile, emptyProfile, type ProfileData, type ClassCfg, type Lang } from './store'
+import { getState, setState, subscribe, setAllowedLangs, ALL_LANGS, normalizeProfile, emptyProfile, type ProfileData, type ClassCfg, type Lang } from './store'
 import { courseFor } from './coach'
 import { lessonStatus, dayKey, wordsOn, settle, countsForSpeed } from './unlock'
 
@@ -26,7 +26,19 @@ export interface Me { id: string; username: string; full_name: string; role: 'ad
   /** typing-class fees paid till this date (YYYY-MM-DD); null = not activated; undefined = unknown (offline) */
   fees_until?: string | null
   /** the admin lets this student stay signed in after the browser closes */
-  stay_signed_in?: boolean }
+  stay_signed_in?: boolean
+  /** paid course: hi = Hindi (Kruti Dev + Remington), en = English, both; null = everything */
+  course?: Course }
+export type Course = 'hi' | 'en' | 'both' | null
+export const langsFor = (c: Course | undefined): Lang[] => c === 'hi' ? ['hi', 'rg'] : c === 'en' ? ['en'] : ['hi', 'rg', 'en']
+export const COURSE_NAME: Record<string, string> = { hi: 'Hindi only', en: 'English only', both: 'Hindi + English' }
+function applyCourse(me: { id: string; role?: string; course?: Course } | null) {
+  if (!me) { setAllowedLangs(ALL_LANGS); return }
+  const c = me.role === 'admin' ? null : me.course ?? null
+  try { localStorage.setItem('tbk-course-' + me.id, c ?? '') } catch { /* ignore */ }
+  setAllowedLangs(langsFor(c))
+}
+export const adminSetCourse = (userId: string, course: Course) => rpc('admin_set_course', { p_user: userId, p_course: course })
 
 // ---------- fees: the typing website works only while the student's fees are paid ----------
 /** Today's date in India (YYYY-MM-DD) — the server uses the same day. */
@@ -202,10 +214,15 @@ async function enter(userId: string, fresh = false) {
   if (error || !me) {
     // offline but a session exists: keep working from the local copy
     const cached = getState().profiles.find(p => p.id === userId && p.cloud)
-    if (cached) { setCs({ status: 'in', me: { id: userId, username: '', full_name: cached.name, role: 'student', batch: '', phone: '', active: true }, sync: 'offline' }); return }
+    if (cached) {
+      let c: Course = null; try { c = (localStorage.getItem('tbk-course-' + userId) || null) as Course } catch { /* ignore */ }
+      setAllowedLangs(langsFor(c))
+      setCs({ status: 'in', me: { id: userId, username: '', full_name: cached.name, role: 'student', batch: '', phone: '', active: true, course: c }, sync: 'offline' }); return
+    }
     await sb.auth.signOut(); setCs({ status: 'guest', me: null, error: friendlyError(error ?? 'Account not found') }); return
   }
   if (!me.active) { await sb.auth.signOut(); setCs({ status: 'guest', me: null, error: 'This account is disabled. Please contact Karan.' }); return }
+  applyCourse(me as Me)
   if (me.role === 'admin' && await needsCode().catch(() => false)) { await sb.auth.signOut(); setCs({ status: 'guest', me: null, error: 'Please log in again and type the two-step code.' }); return }
   // fees not paid: stay logged in but show the "access paused" screen; nothing is loaded or saved
   if (!hasAccess(me as Me)) { setCs({ status: 'in', me: me as Me, error: '', sync: 'idle', locked: true }); startSession(fresh); return }
@@ -368,7 +385,7 @@ export async function logout(force = false) {
     })
   }
   lastPushed = null
-  setCs({ status: 'guest', me: null, sync: 'idle' })
+  setCs({ status: 'guest', me: null, sync: 'idle' }); setAllowedLangs(ALL_LANGS)
 }
 
 export async function changeMyPassword(pw: string) {
@@ -516,6 +533,7 @@ export async function recheckAccess() {
   const { data } = await sb.from('profiles').select('*').eq('id', me.id).maybeSingle()
   if (!data) return
   if (cs.locked && hasAccess(data as Me)) { await enter(me.id); return }
+  applyCourse(data as Me)
   setCs({ me: { ...me, ...(data as Me) }, locked: !hasAccess(data as Me) })
 }
 
