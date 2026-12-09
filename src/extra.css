@@ -68,3 +68,19 @@ details.tools > summary::-webkit-details-marker { display: none; }
   .side nav::-webkit-scrollbar { display: none; }
   .side nav button { flex: 0 0 64px; }
 }
+/* phone bottom bar: 5 buttons that always fit + "More" panel */
+.side .mob-nav, .mob-sheet-bg { display: none; }
+@media (max-width: 900px) {
+  .side nav:not(.mob-nav) { display: none !important; }
+  .side-lang { display: none !important; }
+  .side .mob-nav { display: flex; position: fixed; overflow: visible; justify-content: stretch; left: 0; right: 0; bottom: 0; z-index: 40; background: var(--side); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); gap: 4px; box-shadow: 0 -4px 16px rgba(0,0,0,.18); }
+  .side .mob-nav button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 8px 2px; border: 0; border-radius: 14px; background: transparent; color: var(--side-ink, #c7cbe0); font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+  .side .mob-nav button span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .side .mob-nav button.on { background: var(--grad); color: #fff; box-shadow: var(--shadow); }
+  .mob-sheet-bg { display: block; position: fixed; inset: 0; z-index: 39; background: rgba(10, 14, 30, .35); }
+  .mob-sheet { position: absolute; left: 8px; right: 8px; bottom: calc(76px + env(safe-area-inset-bottom)); background: var(--panel); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 12px 40px rgba(0,0,0,.25); padding: 12px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .mob-sheet button { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 4px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .mob-sheet button svg { color: var(--brand); }
+  .mob-sheet button.on { border-color: var(--brand); background: color-mix(in srgb, var(--brand) 12%, var(--panel)); color: var(--brand); }
+  .main { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+}

@@ -60,7 +60,7 @@ with sync_playwright() as p:
     c=b.new_context(viewport={'width':390,'height':800}); c.add_init_script("localStorage.setItem('tbk-guest-ok','1')")
     pg=c.new_page(); pg.goto('http://localhost:8766/#guide'); pg.wait_for_timeout(600)
     check(pg.evaluate('document.documentElement.scrollWidth') <= 392, 'phone: no sideways scroll')
-    lb = pg.evaluate("[...document.querySelectorAll('.side nav button')].map(e => e.getBoundingClientRect().width)")
+    lb = pg.evaluate("[...document.querySelectorAll('.mob-nav button')].map(e => e.getBoundingClientRect().width)")
     check(min(lb) >= 60, f'phone nav buttons not squeezed ({min(lb):.0f}px)')
     pg.goto('http://localhost:8766/#settings'); pg.wait_for_timeout(500)
     r = pg.evaluate("(() => { const b = document.querySelector('.side nav button.on').getBoundingClientRect(); return [b.left, b.right] })()")

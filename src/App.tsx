@@ -6,7 +6,7 @@ import { LockScreen, FeeReminder } from './fees'
 import type { TestConfig } from './components/Runner'
 import { Icon } from './components/ui'
 import { ClockBanner } from './components/ClockBanner'
-import { t, useUiLang, LangSwitch } from './lib/i18n'
+import { t, useUiLang, LangSwitch, type UiLang } from './lib/i18n'
 import { LogoMark, Wordmark } from './components/Logo'
 import './extra.css'
 import './theme.css'
@@ -19,6 +19,25 @@ applyWarm()
 import { useProfile, useStore, setState, loadSavedFont, loadExtraFonts, saveFontFile, krutidevInstalled } from './lib/store'
 
 const GROUP_START: Record<string, string> = { home: 'Practice', progress: 'Track', settings: 'Account' }
+/** Phone: 4 main buttons + More (the rest in a panel), so nothing is cut off at the bottom of the screen. */
+function MobileNav({ tabs, current, admin, ui, go }: { tabs: readonly (readonly [string, string])[]; current: string; admin: boolean; ui: UiLang; go: (k: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const main = (admin ? ['home', 'practice', 'lessons', 'admin'] : ['home', 'practice', 'lessons', 'progress']).filter(k => tabs.some(([x]) => x === k))
+  const rest = tabs.filter(([k]) => !main.includes(k))
+  const name = (k: string) => { const n = tabs.find(([x]) => x === k)?.[1] ?? k; return t(SHORT[k] ?? n, ui) }
+  const moreOn = rest.some(([k]) => k === current)
+  return <>
+    <div className="mob-nav" role="navigation" aria-label="Main (phone)">
+      {main.map(k => <button key={k} className={current === k && !open ? 'on' : ''} onClick={() => { setOpen(false); go(k) }}><Icon name={k} size={20} /><span>{name(k)}</span></button>)}
+      <button className={moreOn || open ? 'on' : ''} aria-expanded={open} onClick={() => setOpen(o => !o)}><Icon name={open ? 'close' : 'menu'} size={20} /><span>{moreOn && !open ? name(current) : t('More', ui)}</span></button>
+    </div>
+    {open && <div className="mob-sheet-bg" onClick={() => setOpen(false)}>
+      <div className="mob-sheet" onClick={e => e.stopPropagation()} role="dialog" aria-label="More pages">
+        {rest.map(([k]) => <button key={k} className={current === k ? 'on' : ''} onClick={() => { setOpen(false); go(k) }}><Icon name={k} size={22} /><span>{name(k)}</span></button>)}
+      </div></div>}
+  </>
+}
+
 const SHORT: Record<string, string> = { guide: 'Start', mistakes: 'Mistakes', altcodes: 'Alt', library: 'Passages' }
 const TABS = [
   ['home', 'Home'], ['guide', 'How to start'], ['practice', 'Test'], ['ctsp', 'CTSP'], ['lessons', 'Lessons'], ['mistakes', 'My mistakes'],
@@ -169,6 +188,7 @@ export default function App() {
             <Icon name={k} size={18} /><span className="lbl-long">{t(n, ui)}</span><span className="lbl-short">{t(SHORT[k] ?? n, ui)}</span>
           </button></span>
         ))}</nav>
+        <MobileNav tabs={tabs} current={highlighted} admin={admin} ui={ui} go={k => navTo(k as Tab)} />
         <div className="side-foot">
           {me ? <>
             <div className="who"><span className="av">{me.full_name.trim()[0]?.toUpperCase()}</span><div><b>{me.full_name}</b>

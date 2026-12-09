@@ -33,7 +33,7 @@ const HI: Record<string, string> = {
   'Target done for today — great work!': 'आज का लक्ष्य पूरा — बहुत बढ़िया!',
   // common buttons
   'Start test': 'टेस्ट शुरू करें', 'Back': 'वापस', 'Save': 'सेव करें', 'Retry': 'फिर से', 'Next': 'अगला', 'Close': 'बंद करें',
-  'Menu language': 'मेनू की भाषा',
+  'Menu language': 'मेनू की भाषा', 'More': 'और',
 }
 /** Translate a fixed English UI text; unknown texts stay in English. */
 export function t(en: string, l: UiLang = cur): string {
