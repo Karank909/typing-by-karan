@@ -739,3 +739,10 @@ input[type='checkbox'], input[type='radio'] { flex: none; accent-color: var(--br
 .passage > span { white-space: nowrap; }
 .clock-banner { justify-content: flex-start; align-items: flex-start; } .clock-banner > svg { color: var(--warn); margin-top: 2px; flex: none; } .clock-banner .small { display: block; margin-top: 3px; }
 .clock-banner { flex-wrap: nowrap; } .clock-banner > div { flex: 1; min-width: 0; }
+/* PIN box on phones: text on top, then PIN boxes and button full width (no sideways scrolling) */
+.pin-gate .pin-inp::placeholder { letter-spacing: normal; }
+@media (max-width: 760px) {
+  .pin-gate, .pin-gate.compact { grid-template-columns: auto minmax(0, 1fr); }
+  .pin-gate .pin-txt { min-width: 0; }
+  .pin-gate .pin-inp, .pin-gate > .btn { grid-column: 1 / -1; width: 100%; justify-content: center; }
+}

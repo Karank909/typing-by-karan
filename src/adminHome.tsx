@@ -110,7 +110,7 @@ export function TodayPanel({ rows, go, openStudent, admit }: { rows: StudentRow[
     [!!info.photos?.hero, 'Real photo of your institute', 'Photos', 'photos'],
     [batchesOf(info).length > 0, 'Batches and timings', 'Batches', 'batches'],
     [pin === true, 'Password PIN set', 'Backup → Security', 'backup'],
-    [bkDays !== null && bkDays <= 7, bkDays === null ? 'First backup downloaded' : `Backup this week (last: ${bkDays} day${bkDays === 1 ? '' : 's'} ago)`, 'Backup', 'backup'],
+    [bkDays !== null && bkDays <= 7, bkDays === null ? 'First backup downloaded' : `Backup this week (last: ${bkDays === 0 ? 'today' : bkDays === 1 ? 'yesterday' : `${bkDays} days ago`})`, 'Backup', 'backup'],
   ]
   const left = setup.filter(s => !s[0]).length
   const remind = (r: StudentRow, f: ReturnType<typeof feeInfo>) => `https://wa.me/${waNo(r.phone)}?text=${encodeURIComponent(f.state === 'expired'
