@@ -750,3 +750,6 @@ input[type='checkbox'], input[type='radio'] { flex: none; accent-color: var(--br
 .seg button.locked-lang, .choice.locked-lang { opacity: .5; cursor: not-allowed; }
 .choice.locked-lang .badge-ic { background: var(--line); color: var(--muted); }
 .course-pick { display: flex; flex-direction: column; gap: 6px; max-width: 460px; font-size: 13.5px; }
+.sd-jump { display: flex; gap: 8px; flex-wrap: wrap; position: sticky; top: 8px; z-index: 5; padding: 8px; border-radius: 12px; background: color-mix(in srgb, var(--panel) 92%, transparent); border: 1px solid var(--line); backdrop-filter: blur(6px); }
+#adm-card, #fees-card, #report-card, #danger-zone { scroll-margin-top: 70px; }
+.adm-row-btns { flex-wrap: nowrap; }

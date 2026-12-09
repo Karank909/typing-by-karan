@@ -58,6 +58,7 @@ export function Admin() {
   const [rows, setRows] = useState<StudentRow[] | null>(null)
   const [err, setErr] = useState('')
   const [open, setOpen] = useState<string | null>(null)
+  const [editAdm, setEditAdm] = useState(false)
   const reload = () => adminList().then(r => { setRows(r); setErr('') }).catch(e => setErr((e as Error).message))
   useEffect(() => { reload() }, [])
   const counts = useAdminCounts(rows)
@@ -84,11 +85,11 @@ export function Admin() {
       <div className="admin-main">
       {err && <div className="banner"><span>✖ {err}</span><button className="btn sm" onClick={reload}>Try again</button></div>}
       {view === 'today' && <TodayPanel rows={rows} go={v => { setView(v as View); setOpen(null) }} openStudent={id => { setView('students'); setOpen(id) }} admit={e => { setFromEnq(e); setAddKey(k => k + 1); setView('add') }} />}
-      {view === 'students' && (student ? <StudentDetail s={student} onBack={() => setOpen(null)} onChanged={reload} meId={me.id} /> :
+      {view === 'students' && (student ? <StudentDetail key={student.id} s={student} editAdm={editAdm} onBack={() => { setOpen(null); setEditAdm(false) }} onChanged={reload} meId={me.id} /> :
         rows ? <StudentList rows={rows} onOpen={setOpen} onAdd={() => setView('add')} /> : !err && <p className="muted">Loading students…</p>)}
       {view === 'online' && <OnlinePanel onOpen={id => { setView('students'); setOpen(id) }} />}
       {view === 'fees' && <FeesOverview onOpen={id => { setView('students'); setOpen(id) }} />}
-      {view === 'admissions' && <AdmissionsPanel onOpen={id => { setView('students'); setOpen(id) }} onAdmit={e => { setFromEnq(e); setAddKey(k => k + 1); setView('add') }} />}
+      {view === 'admissions' && <AdmissionsPanel onOpen={(id, ed) => { setView('students'); setEditAdm(!!ed); setOpen(id) }} onAdmit={e => { setFromEnq(e); setAddKey(k => k + 1); setView('add') }} />}
       {view === 'add' && <AddStudent key={addKey} from={fromEnq} batches={[...new Set((rows ?? []).map(r => r.batch).filter(Boolean))]} onDone={reload} />}
       {view === 'class' && <ClassRules />}
       {view === 'unlock' && <UnlockRules />}
@@ -170,7 +171,7 @@ function StudentList({ rows, onOpen, onAdd }: { rows: StudentRow[]; onOpen: (id:
 }
 
 // ---------------------------------------------------------------- one student
-function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: () => void; onChanged: () => void; meId: string }) {
+function StudentDetail({ s, onBack, onChanged, meId, editAdm = false }: { s: StudentRow; onBack: () => void; onChanged: () => void; meId: string; editAdm?: boolean }) {
   const [data, setData] = useState<ProfileData | null>(null)
   const [lang, setLang] = useState<Lang>('hi')
   const [form, setForm] = useState({ full_name: s.full_name, batch: s.batch, phone: s.phone, active: s.active })
@@ -191,6 +192,10 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
       <button className="btn ghost" onClick={onBack}><Icon name="back" size={13} />All students</button>
       {msg && <span className={msg.startsWith('✔') ? 'ok-txt' : 'bad-txt'}>{msg}</span>}
     </div>
+    {s.role !== 'admin' && <div className="sd-jump">
+      {([['adm-card', 'idcard', 'Admission form & photo'], ['fees-card', 'wallet', 'Fees & bills'], ['report-card', 'award', 'Monthly report'], ['danger-zone', 'trash', 'Delete']] as const).map(([id, ic, t]) =>
+        <button key={id} className={'btn sm ' + (id === 'danger-zone' ? 'ghost danger' : 'ghost')} onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Icon name={ic} size={12} />{t}</button>)}
+    </div>}
     <div className="panel">
       <div className="row gap wrap between"><div><h2 className="h-sub" style={{ margin: 0 }}>{s.full_name}</h2>
         <span className="muted">username <code>{s.username}</code> · joined {new Date(s.created_at).toLocaleDateString('en-IN')} · last practice {ago(sm.last)}</span></div>
@@ -209,14 +214,16 @@ function StudentDetail({ s, onBack, onChanged, meId }: { s: StudentRow; onBack: 
         </select></label>}
       {s.role !== 'admin' && <label className="chk stay-one"><input type="checkbox" checked={stay} onChange={e => { const on = e.target.checked; setStay(on); act(() => adminSetStay(s.id, on), on ? `${s.full_name} can now stay signed in (on their own phone or computer).` : `${s.full_name} will be logged out when the browser closes.`) }} />
         Can stay signed in after closing the browser <span className="muted small">— only for a student's own phone or computer. {cls?.staySignedIn ? 'Now ON for all students in Class rules.' : 'Off = logged out when the browser closes (safe on class computers).'}</span></label>}
-      <div className="row gap wrap danger-row">
+      <div className="row gap wrap danger-row" id="danger-zone">
         <button className="btn ghost" onClick={() => confirm(`Delete all practice results and mistakes of ${s.full_name}? The login stays.`) && act(async () => { await adminResetProgress(s.id); setData(await adminState(s.id)) }, 'Progress cleared.')}><Icon name="eraser" size={13} />Clear progress</button>
         {!self && <button className="btn ghost danger" onClick={() => confirm(`Delete ALL data of ${s.full_name}?\n\nThis removes the login, results, fee records, admission form, photo and enquiry. Use it when the student or a parent asks for their data to be deleted. It cannot be undone — download a backup first if you need the fee records for your accounts.`) && act(async () => { await eraseAdmissionData(s.id); const r = await adminDelete(s.id); if (r === 'typing_only') { alert(`${s.full_name} also uses the Test Series website, so the login was kept. Only the typing-class data (progress, fees, saved password) was removed.`) } onBack() }, 'Deleted.')}><Icon name="trash" size={13} />Delete all data</button>}
       </div>
     </div>
 
-    {s.role !== 'admin' && <AdmissionCard userId={s.id} student={{ full_name: s.full_name, username: s.username, batch: s.batch, phone: s.phone }} />}
+    {s.role !== 'admin' && <AdmissionCard userId={s.id} startEdit={editAdm} student={{ full_name: s.full_name, username: s.username, batch: s.batch, phone: s.phone }} />}
+    {s.role !== 'admin' && <div id="fees-card" />}
     {s.role !== 'admin' && <FeesPanel userId={s.id} name={s.full_name} until={s.fees_until ?? null} onChange={onChanged} student={{ full_name: s.full_name, username: s.username, batch: s.batch, phone: s.phone }} />}
+    {s.role !== 'admin' && <div id="report-card" />}
     {s.role !== 'admin' && data && <MonthlyReport data={data} s={{ full_name: s.full_name, batch: s.batch, username: s.username, phone: s.phone }} />}
 
     <div className="seg">{(['hi', 'rg', 'en'] as Lang[]).map(l => <button key={l} className={lang === l ? 'on' : ''} onClick={() => setLang(l)}>{LN[l]}</button>)}</div>

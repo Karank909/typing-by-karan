@@ -159,7 +159,7 @@ td.big { font: 700 14pt 'Courier New', monospace; letter-spacing: 1px; } .tip { 
 }
 
 // ---------------------------------------------------------------- Admin → Admissions
-export function AdmissionsPanel({ onOpen, onAdmit }: { onOpen: (userId: string) => void; onAdmit: (e: Enquiry) => void }) {
+export function AdmissionsPanel({ onOpen, onAdmit }: { onOpen: (userId: string, edit?: boolean) => void; onAdmit: (e: Enquiry) => void }) {
   const [view, setView] = useState<'enq' | 'adm'>('enq')
   return <>
     <div className="seg adm-seg" role="tablist">
@@ -229,13 +229,28 @@ function Enquiries({ onAdmit }: { onAdmit: (e: Enquiry) => void }) {
   </>
 }
 
-function AdmissionList({ onOpen }: { onOpen: (userId: string) => void }) {
+function AdmissionList({ onOpen }: { onOpen: (userId: string, edit?: boolean) => void }) {
   const info = useSiteInfo()
   const [list, setList] = useState<Admission[] | null>(null)
+  const [editing, setEditing] = useState<Admission | null>(null)
+  const [photo, setPhoto] = useState<Blob | null>(null)
+  const [busy, setBusy] = useState(false), [msg, setMsg] = useState('')
   const [q, setQ] = useState('')
   useEffect(() => { listAdmissions().then(setList).catch(() => setList([])) }, [])
   const rows = useMemo(() => (list ?? []).filter(a => !q || [a.full_name, a.adm_no, a.father_name, a.phone].join(' ').toLowerCase().includes(q.toLowerCase())), [list, q])
   const pg = usePaged(rows, 25, q)
+  if (editing) return <div className="panel adm-card-panel">
+    <div className="row between wrap gap"><h2 className="h-sub"><Icon name="idcard" size={16} />Edit admission form — {editing.adm_no}</h2>
+      <button className="btn sm ghost" onClick={() => { setEditing(null); setPhoto(null) }}><Icon name="back" size={12} />Back to the list</button></div>
+    <AdmissionFields v={editing} set={v => setEditing({ ...editing, ...v })} photo={photo} setPhoto={setPhoto} />
+    {msg && <p className="bad-txt">{msg}</p>}
+    <div className="row gap"><button className="btn primary" disabled={busy || !consentOk(editing)} onClick={async () => {
+      setBusy(true); setMsg('')
+      try { const saved = await storeAdmission(editing, photo); setList(l => l?.map(x => x.id === saved.id ? saved : x) ?? l); setEditing(null); setPhoto(null) }
+      catch (e) { setMsg('✖ ' + (e as Error).message) } finally { setBusy(false) }
+    }}><Icon name="check" size={13} />{busy ? 'Saving…' : 'Save admission form'}</button>
+      <button className="btn ghost" onClick={() => { setEditing(null); setPhoto(null) }}>Cancel</button></div>
+  </div>
   return <div className="panel">
     <div className="row between wrap gap"><h2 className="h-sub"><Icon name="idcard" size={16} />Admission forms ({list?.length ?? 0})</h2>
       <input className="inp search" placeholder="Search name, admission no., phone" value={q} onChange={e => setQ(e.target.value)} style={{ maxWidth: 260 }} /></div>
@@ -247,13 +262,17 @@ function AdmissionList({ onOpen }: { onOpen: (userId: string) => void }) {
           <td>{a.user_id ? <button className="link" onClick={() => onOpen(a.user_id!)}><b>{a.full_name}</b></button> : <b>{a.full_name}</b>}<div className="muted small">{a.father_name && `S/D/o ${a.father_name} · `}{a.phone}</div>{!a.user_id && <span className="tag">no login</span>}</td>
           <td><code>{a.adm_no}</code><div className="muted small">{fmtDate(a.admission_date)}</div></td>
           <td>{a.course || '—'}<div className="muted small">{a.batch}</div></td>
-          <td><button className="btn sm ghost" onClick={() => printAdmission(a, info)}><Icon name="print" size={12} />Form</button></td></tr>)}</tbody></table>
+          <td><div className="row gap adm-row-btns">
+            <button className="btn sm primary" onClick={() => a.user_id ? onOpen(a.user_id, true) : setEditing({ ...a })}><Icon name="edit" size={12} />Edit</button>
+            <button className="btn sm ghost" onClick={() => printAdmission(a, info)}><Icon name="print" size={12} />Print</button>
+            {!a.user_id && <button className="btn sm ghost danger" onClick={async () => { if (confirm(`Delete the admission form of ${a.full_name}? (There is no login for this form.)`)) { await deleteAdmission(a); setList(l => l?.filter(x => x.id !== a.id) ?? l) } }}><Icon name="trash" size={12} /></button>}
+          </div></td></tr>)}</tbody></table>
       <Pager page={pg.page} pages={pg.pages} total={pg.total} onPage={pg.setPage} label="admissions" /></>}
   </div>
 }
 
 /** On a student's page: their admission form — view, edit, print, and print the login slip. */
-export function AdmissionCard({ userId, student }: { userId: string; student: { full_name: string; username: string; batch: string; phone: string } }) {
+export function AdmissionCard({ userId, student, startEdit = false }: { userId: string; student: { full_name: string; username: string; batch: string; phone: string }; startEdit?: boolean }) {
   const info = useSiteInfo()
   const vaultOpen = useVault()
   const [a, setA] = useState<Admission | null | undefined>(undefined)
@@ -261,7 +280,10 @@ export function AdmissionCard({ userId, student }: { userId: string; student: { 
   const [photo, setPhoto] = useState<Blob | null>(null)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
-  useEffect(() => { admissionOf(userId).then(setA).catch(() => setA(null)) }, [userId])
+  useEffect(() => { admissionOf(userId).then(x => {
+    setA(x)
+    if (startEdit) { setEdit(x ? { ...x } : { ...EMPTY_ADMISSION, full_name: student.full_name, phone: student.phone, batch: student.batch, admission_date: todayIST() }); setTimeout(() => document.getElementById('adm-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80) }
+  }).catch(() => setA(null)) }, [userId]) // eslint-disable-line react-hooks/exhaustive-deps
   const timing = (() => { const b = batchesOf(info).find(x => x.name === student.batch); return b ? batchLabel(b) : '' })()
   const slip = async () => {
     setMsg('')
@@ -278,18 +300,18 @@ export function AdmissionCard({ userId, student }: { userId: string; student: { 
     } catch (e) { setMsg('✖ ' + (e as Error).message) } finally { setBusy(false) }
   }
   if (a === undefined) return null
-  return <div className="panel adm-card-panel">
+  return <div className="panel adm-card-panel" id="adm-card">
     <div className="row between wrap gap"><h2 className="h-sub"><Icon name="idcard" size={16} />Admission form</h2>
       <div className="row gap wrap">
         {a && !edit && <button className="btn sm" onClick={() => printAdmission(a, info, { username: student.username })}><Icon name="print" size={12} />Print form</button>}
         <button className="btn sm" onClick={slip} disabled={!vaultOpen} title={vaultOpen ? '' : 'Unlock passwords first'}><Icon name="print" size={12} />Print login slip</button>
-        {!edit && <button className="btn sm ghost" onClick={() => { setEdit(a ? { ...a } : { ...EMPTY_ADMISSION, full_name: student.full_name, phone: student.phone, batch: student.batch, admission_date: todayIST() }); setPhoto(null) }}><Icon name="edit" size={12} />{a ? 'Edit' : 'Fill admission form'}</button>}
+        {!edit && <button className="btn sm primary" onClick={() => { setEdit(a ? { ...a } : { ...EMPTY_ADMISSION, full_name: student.full_name, phone: student.phone, batch: student.batch, admission_date: todayIST() }); setPhoto(null) }}><Icon name="edit" size={12} />{a ? 'Edit details & photo' : 'Fill admission form'}</button>}
       </div></div>
     {!vaultOpen && <p className="muted small"><Icon name="lock" size={11} /> To print the login slip, unlock passwords (PIN) in the Password box above.</p>}
     {edit ? <>
       <AdmissionFields v={edit} set={v => setEdit({ ...edit, ...v })} photo={photo} setPhoto={setPhoto} />
       <div className="row gap"><button className="btn primary" disabled={busy || !consentOk(edit)} title={consentOk(edit) ? '' : 'Tick the consent box first'} onClick={save}><Icon name="check" size={13} />{busy ? 'Saving…' : 'Save admission form'}</button><button className="btn ghost" onClick={() => { setEdit(null); setPhoto(null) }}>Cancel</button>
-        {a && <button className="btn ghost danger" onClick={async () => { if (confirm('Delete this admission form and photo? The login stays.')) { await deleteAdmission(a); setA(null); setEdit(null) } }}><Icon name="trash" size={12} />Delete form</button>}</div>
+        {a && <button className="btn ghost danger" onClick={async () => { if (confirm('Delete this admission form and photo? The login stays.')) { await deleteAdmission(a); setA(null); setEdit(null); setMsg('✔ Admission form deleted.') } }}><Icon name="trash" size={12} />Delete form</button>}</div>
     </> : a ? <div className="adm-view">
       <StudentPhoto path={a.photo} size={84} name={a.full_name} />
       <dl>
